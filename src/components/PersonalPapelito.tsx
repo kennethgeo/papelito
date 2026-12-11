@@ -4,6 +4,7 @@ import { callServerAction, callServerRead } from "@/lib/client-actions";
 import { choosePersonalPapelitoWishAction, openPersonalPapelitoAction, previewPersonalPapelitoAction } from "@/lib/data/personal-link-actions";
 import { formatTimestamp } from "@/lib/date/timestamps";
 import { formatEventDate, formatMoney } from "@/lib/event-dates";
+import { ideasElsewhere } from "@/lib/exchange-settings";
 import type { PersonalLinkPreview, PersonalPapelito as Papelito } from "@/lib/repositories/personal-links";
 
 const TOKEN = /^[0-9a-f]{64}$/;
@@ -231,7 +232,7 @@ export function PersonalPapelito() {
           {papelito.ideasEnabled === false ? (
             <section className="personal-section">
               <h3>Sus ideas de regalo</h3>
-              <p>{papelito.ideasNote ? `Las ideas se comparten fuera de Papelito: ${papelito.ideasNote}` : "En este intercambio, las ideas de regalo se comparten fuera de Papelito. Preguntale a quien organiza."}</p>
+              <p>{papelito.ideasNote ? ideasElsewhere(papelito.ideasNote) :"En este intercambio, las ideas de regalo se comparten fuera de Papelito. Preguntale a quien organiza."}</p>
             </section>
           ) : (
           <section className="personal-section">

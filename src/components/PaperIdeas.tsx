@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import type { Assignment } from "@/types";
 import { formatMoney as money } from "@/lib/event-dates";
+import { endSentence } from "@/lib/exchange-settings";
 import { GIFT_FIELDS } from "@/lib/gift-preferences";
 import { WishPhoto } from "./WishPhoto";
 
@@ -66,7 +67,7 @@ export function PaperIdeas({
             <h2>Las ideas van por otro lado.</h2>
             <p>
               {assignment.ideasNote
-                ? `Quien organiza indicó dónde se comparten: ${assignment.ideasNote}`
+                ? `Quien organiza indicó dónde se comparten: ${endSentence(assignment.ideasNote)}`
                 : "Quien organiza eligió que las ideas de regalo de este intercambio se compartan fuera de Papelito."}
             </p>
           </>

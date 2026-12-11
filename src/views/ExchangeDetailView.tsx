@@ -19,7 +19,7 @@ import { OrganizationTools } from '@/components/OrganizationTools';
 import { ExchangeSettingsPanel } from '@/components/ExchangeSettingsPanel';
 import { GroupIdeas } from '@/components/GroupIdeas';
 import { PaperIdeas } from '@/components/PaperIdeas';
-import { DEFAULT_EXCHANGE_SETTINGS } from '@/lib/exchange-settings';
+import { DEFAULT_EXCHANGE_SETTINGS, ideasElsewhere } from '@/lib/exchange-settings';
 import { NameEditor } from '@/components/NameEditor';
 import { renameExchangeAction } from '@/lib/data/name-actions';
 import { callServerAction } from '@/lib/client-actions';
@@ -689,7 +689,7 @@ export function ExchangeDetailView() {
                 ) : (
                   <p className="field-help">
                     {settings.ideasNote
-                      ? `Las ideas de regalo se comparten fuera de Papelito: ${settings.ideasNote}`
+                      ? ideasElsewhere(settings.ideasNote)
                       : "En este intercambio no hace falta preparar ideas de regalo en Papelito."}
                   </p>
                 )}

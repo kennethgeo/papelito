@@ -71,7 +71,11 @@ try {
   assert.equal(settingsLib.levelFor({ ideas: true, tastes: true, messages: false, gathering: false }), 'con_ideas');
   assert.equal(settingsLib.levelFor({ ideas: false, tastes: true, messages: false, gathering: false }), 'a_medida');
   assert.deepEqual(settingsLib.describeChanges(settingsLib.DEFAULT_EXCHANGE_SETTINGS, { ...base, ideas: false, ideasNote: 'por el grupo' }),
-    ['Se apagaron las ideas de regalo en Papelito.', 'Dónde se comparten las ideas: por el grupo']);
+    ['Se apagaron las ideas de regalo en Papelito.', 'Dónde se comparten las ideas: por el grupo.']);
+  assert.equal(settingsLib.endSentence('por el WhatsApp del grupo '), 'por el WhatsApp del grupo.');
+  assert.equal(settingsLib.endSentence('¡En la hoja de la oficina!'), '¡En la hoja de la oficina!');
+  assert.equal(settingsLib.settingsSummary({ ...base, level: 'solo_sorteo', ideas: false, tastes: false, messages: false, gathering: false, ideasNote: 'por el WhatsApp del grupo' }),
+    'Cada persona ve a quién le toca, el presupuesto y la fecha. Nada más. Las ideas de regalo se comparten fuera de Papelito: por el WhatsApp del grupo.');
   assert.match(settingsLib.settingsSummary({ ...base, level: 'solo_sorteo', ideas: false, tastes: false, messages: false, gathering: false }), /no usa ideas/);
   assert.equal(settingsLib.settingsSummary({ ...base, level: 'a_medida', tastes: false, messages: false, ideasPublic: true }),
     'Incluye: ideas de regalo (con fotos), encuesta de presupuesto y asistencia. Todo el grupo ve las ideas de regalo.');

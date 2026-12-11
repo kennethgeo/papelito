@@ -5,6 +5,7 @@ import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { useOptionalRealData } from "@/context/RealDataContext";
 import { newRequestId } from "@/lib/request-id";
 import { formatMoney } from "@/lib/event-dates";
+import { ideasElsewhere } from "@/lib/exchange-settings";
 import type { Currency, Wish } from "@/types";
 import { WishPhoto } from '@/components/WishPhoto';
 import { LinkPreview } from '@/components/LinkPreview';
@@ -448,7 +449,7 @@ export function WishesListView() {
                               ) : ideasOff ? (
                                 <small>
                                   {ex.settings?.ideasNote
-                                    ? `Las ideas se comparten fuera de Papelito: ${ex.settings.ideasNote}`
+                                    ? ideasElsewhere(ex.settings.ideasNote)
                                     : "Quien organiza eligió compartir las ideas fuera de Papelito."}
                                 </small>
                               ) : ex.settings?.ideasPublic ? (

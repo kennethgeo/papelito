@@ -102,13 +102,24 @@ export function parseSettingsInput(raw: unknown): SettingsInput {
   return { level, ...parts, ideasPublic: value.ideasPublic as boolean, ideasNote, revision: value.revision as number };
 }
 
+/** Ends free text written by the organizer with a period unless it already closes a sentence. */
+export function endSentence(text: string) {
+  const trimmed = text.trim();
+  return /[.!?…)»"]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+/** Where the gift ideas are shared when they are off in Papelito, as a full sentence. */
+export function ideasElsewhere(note: string) {
+  return `Las ideas de regalo se comparten fuera de Papelito: ${endSentence(note)}`;
+}
+
 /** One sentence per change, for the notice participants see after the draw. */
 export function describeChanges(before: ExchangeSettings, after: Omit<ExchangeSettings, 'revision'>): string[] {
   const changes: string[] = [];
   const turned = (on: boolean, what: string) => changes.push(`${on ? 'Se activaron' : 'Se apagaron'} ${what}.`);
   if (before.ideas !== after.ideas) turned(after.ideas, 'las ideas de regalo en Papelito');
   if (after.ideas && before.ideasPublic !== after.ideasPublic) changes.push(after.ideasPublic ? 'Ahora todo el grupo ve las ideas de regalo.' : 'Las ideas de regalo vuelven a verse solo por quien regala.');
-  if (!after.ideas && after.ideasNote && before.ideasNote !== after.ideasNote) changes.push(`Dónde se comparten las ideas: ${after.ideasNote}`);
+  if (!after.ideas && after.ideasNote && before.ideasNote !== after.ideasNote) changes.push(`Dónde se comparten las ideas: ${endSentence(after.ideasNote)}`);
   if (before.tastes !== after.tastes) turned(after.tastes, 'los gustos y preferencias en el papelito');
   if (before.messages !== after.messages) turned(after.messages, 'los mensajes anónimos');
   if (before.gathering !== after.gathering) turned(after.gathering, 'la encuesta de presupuesto y la asistencia');
@@ -123,6 +134,6 @@ export function settingsSummary(settings: Omit<ExchangeSettings, 'revision'>) {
         return on.length ? `Incluye: ${on.join(', ')}.` : 'Cada persona ve a quién le toca, el presupuesto y la fecha.';
       })()
     : LEVELS.find((item) => item.key === settings.level)?.summary ?? '';
-  if (!settings.ideas) return settings.ideasNote ? `${base} Las ideas de regalo se comparten fuera de Papelito: ${settings.ideasNote}` : `${base} Este intercambio no usa ideas de regalo en Papelito.`;
+  if (!settings.ideas) return settings.ideasNote ? `${base} ${ideasElsewhere(settings.ideasNote)}` : `${base} Este intercambio no usa ideas de regalo en Papelito.`;
   return settings.ideasPublic ? `${base} Todo el grupo ve las ideas de regalo.` : base;
 }
