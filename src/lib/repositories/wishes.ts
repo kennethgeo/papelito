@@ -2,6 +2,7 @@ import 'server-only';
 import { PublicError } from '@/lib/data/errors';
 import { dbQuery, dbTransaction } from '@/lib/db/client';
 import { toIsoTimestamp } from '@/lib/date/timestamps';
+import { assertIdeasEnabled } from './exchange-settings';
 
 export interface WishRow {
   has_photo: boolean;
@@ -171,6 +172,8 @@ export async function toggleWishInExchange(
   }
 
   if (selected) {
+    // Taking an idea out stays possible; sharing a new one needs ideas on.
+    await assertIdeasEnabled(exchangeId);
     await dbQuery(
       `INSERT INTO wish_selections (exchange_id, wish_id, user_id)
        VALUES ($1, $2, $3)

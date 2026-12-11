@@ -8,6 +8,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import {
+  Assignment,
   Exchange,
   OwnPaperState,
   UserProfile,
@@ -22,6 +23,13 @@ import {
   INITIAL_USER_WISHES,
 } from "@/lib/demo-data";
 import { inferThemeFromDate } from "@/lib/theme";
+import {
+  DEFAULT_EXCHANGE_SETTINGS,
+  LEVEL_PRESETS,
+  describeChanges,
+  parseSettingsInput,
+  type ExchangeSettings,
+} from "@/lib/exchange-settings";
 import { goBackOr, pushView, readViewFromUrl, replaceView } from "@/lib/view-history";
 
 function prefersReducedMotion() {
@@ -51,8 +59,11 @@ interface DemoDataContextType {
     currency: "CRC" | "USD";
     requiresApproval: boolean;
     manualThemeOverride?: ThemeKey;
+    level?: "solo_sorteo" | "con_ideas" | "completo";
   }) => string;
   updateExchangeTheme: (id: string, theme: ThemeKey) => void;
+  /** Saves the exchange settings in this browser; returns the group notice when one applies. */
+  updateExchangeSettings: (id: string, input: unknown) => string | null;
   renameExchange: (id: string, name: string) => void;
   revealAssignment: (exchangeId: string) => void;
   toggleWishPurchased: (exchangeId: string, wishId: string) => void;
@@ -90,6 +101,18 @@ function getStoredOrDefault<T>(key: string, defaultValue: T): T {
 
 const emptySubscribe = () => () => {};
 
+
+/** What the giver sees, with the parts the organizer turned off hidden (as on the server). */
+function withSettings(assignment: Assignment, settings?: ExchangeSettings): Assignment {
+  const current = settings ?? DEFAULT_EXCHANGE_SETTINGS;
+  return {
+    ...assignment,
+    wishes: current.ideas ? assignment.wishes : [],
+    receiverPreferences: current.tastes ? assignment.receiverPreferences : undefined,
+    ideasEnabled: current.ideas,
+    ideasNote: current.ideas ? "" : current.ideasNote,
+  };
+}
 
 /** The facts `getMyExchanges` computes on the server, derived from the demo's own data. */
 function demoDashboardFacts(ex: Exchange, userId: string, wishes: Wish[]) {
@@ -155,6 +178,7 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const visibleExchanges = exchanges.map((ex) => ({
     ...ex,
     ...demoDashboardFacts(ex, userProfile.id, userWishes),
+    assignment: ex.assignment ? withSettings(ex.assignment, ex.settings) : undefined,
     participants: ex.participants.map((p) => {
       if (p.id !== userProfile.id) return p;
       const count = userWishes.filter((w) =>
@@ -233,6 +257,7 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
     currency: "CRC" | "USD";
     requiresApproval: boolean;
     manualThemeOverride?: ThemeKey;
+    level?: "solo_sorteo" | "con_ideas" | "completo";
   }): string => {
     const newId = `exc-custom-${Date.now()}`;
     const suggested = inferThemeFromDate(data.eventDate).theme;
@@ -256,6 +281,9 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
       inviteCode: `LAZO-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
       requiresApproval: data.requiresApproval,
       minParticipants: 3,
+      settings: data.level && data.level !== "completo"
+        ? { ...DEFAULT_EXCHANGE_SETTINGS, level: data.level, ...LEVEL_PRESETS[data.level] }
+        : undefined,
       participants: [
         {
           id: userProfile.id,
@@ -287,6 +315,24 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
         return exc;
       }),
     );
+  };
+
+  const updateExchangeSettings = (id: string, input: unknown): string | null => {
+    const exchange = exchanges.find((item) => item.id === id);
+    if (!exchange) throw new Error("No encontramos este intercambio.");
+    if (!exchange.isCurrentUserOrganizer) throw new Error("Solo quien organiza puede cambiar cómo funciona el intercambio.");
+    if (["finalizado", "cancelado"].includes(exchange.status)) throw new Error("Este intercambio ya cerró; su configuración no cambia.");
+    const parsed = parseSettingsInput(input);
+    const before = exchange.settings ?? DEFAULT_EXCHANGE_SETTINGS;
+    if (before.revision !== parsed.revision) throw new Error("Alguien cambió la configuración mientras la editabas. Actualizá el intercambio y revisala de nuevo.");
+    const changes = describeChanges(before, parsed);
+    const notice = exchange.status === "sorteado" && changes.length ? `Quien organiza cambió el intercambio. ${changes.join(" ")}` : null;
+    setExchanges((prev) => prev.map((item) => item.id === id ? {
+      ...item,
+      settings: { ...parsed, revision: before.revision + 1 },
+      settingsNotice: notice ?? item.settingsNotice ?? null,
+    } : item));
+    return notice;
   };
 
   const revealAssignment = (exchangeId: string) => {
@@ -411,6 +457,7 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
         setCurrentExchangeId,
         createExchange,
         updateExchangeTheme,
+        updateExchangeSettings,
         renameExchange: (id, name) => setExchanges(previous => previous.map(exchange => exchange.id === id ? { ...exchange, name } : exchange)),
         revealAssignment,
         toggleWishPurchased,

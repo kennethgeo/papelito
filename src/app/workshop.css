@@ -1123,3 +1123,20 @@ html:has(.install-welcome[open]) { overflow:hidden; }
 .personal-wish-choice { display:flex;align-items:center;gap:12px;min-height:56px;margin-top:12px;padding:10px;border-top:1px dashed #cebed9;cursor:pointer;font-weight:700; }
 .personal-wish-choice input { width:24px;height:24px;flex-shrink:0;accent-color:#7043a2; }
 .personal-wishes li:has(.personal-wish-choice input:checked) { border:2px solid #7043a2;background:#f3edf8; }
+/* Exchange settings: how detailed the exchange is. */
+.level-picker,.level-parts { border:0;padding:0;margin:22px 0 8px;min-width:0; }
+.level-picker legend,.level-parts legend { font-weight:650;padding:0;margin-bottom:10px; }
+.level-choice { display:flex;align-items:flex-start;gap:12px;min-height:48px;padding:12px;margin:0 0 8px;border:1px solid #C6B7D0;border-radius:6px;background:var(--paper-white);cursor:pointer; }
+.level-choice:has(input:checked) { border:2px solid var(--paper-purple);padding:11px;background:#F7F1FB; }
+.level-choice input { width:21px;height:21px;margin:2px 0 0;flex-shrink:0;accent-color:var(--paper-purple);cursor:pointer; }
+.level-choice strong { display:block; }
+.level-choice small,.level-parts small { display:block;color:var(--text-secondary);margin-top:4px;font-size:14px;line-height:1.35; }
+.exchange-settings { margin-top:1rem;border-left:5px solid #C6B7D0; }
+.exchange-settings form .paper-button { margin-top:.5rem; }
+.paper-ideas-shortcut { margin-top:1rem; }
+.paper-ideas-shortcut > summary { min-height:44px;padding:.6rem 0;cursor:pointer;font-weight:700; }
+.group-ideas { margin-top:1rem; }
+.group-ideas-person { padding:1rem 0;border-top:1px solid #EDE5F5;overflow-wrap:anywhere; }
+.group-ideas-person h3 { margin:.25rem 0 .5rem; }
+.group-ideas-person ul { list-style:none;padding:0;margin:0; }
+.group-ideas-person li { padding:.6rem 0;display:grid;gap:.3rem; }

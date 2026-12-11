@@ -79,3 +79,23 @@ ALTER TABLE profiles DROP COLUMN IF EXISTS represented_access;
 DELETE FROM papelito_schema_migrations WHERE name = '20261113_represented_personal_links.sql';
 COMMIT;
 ```
+
+## `20261211_exchange_settings.sql`
+
+| | |
+| --- | --- |
+| Cambios | Tabla `exchange_settings` (una fila por intercambio, borrada en cascada con él): nivel (`solo_sorteo`, `con_ideas`, `completo`, `a_medida`), interruptores de ideas, ideas visibles para todo el grupo, gustos, mensajes anónimos y encuesta/asistencia, nota de dónde se comparten las ideas (hasta 160 caracteres), revisión para cambios concurrentes y último aviso de cambio (hasta 600 caracteres) con su fecha |
+| Datos existentes | No se modifican. Un intercambio sin fila funciona como «Completo», igual que antes: con ideas solo para quien regala, gustos, mensajes, encuesta y asistencia |
+| Para qué | Quien organiza elige qué tan detallado es su intercambio. Apagar una parte la oculta y bloquea cambios nuevos sobre ella; no borra ideas, fotos, marcas de compra, mensajes, votos ni respuestas, que vuelven a verse al encenderla |
+| Esquema | 29 tablas de aplicación, además del registro administrativo. `db:migrate` reconoce la tabla nueva como propia |
+
+**Orden:** aplicar y registrar la migración **antes** de fusionar. El código nuevo consulta `exchange_settings` en la lista de intercambios, el detalle, el papelito, las fotos, los mensajes, la encuesta y la asistencia; sin la tabla, esas pantallas fallan. La migración es compatible con el código anterior, que la ignora.
+
+**Recuperación:** revertir el código no requiere tocar la base. Reversión de emergencia del esquema, solo después de revertir el código (se pierde la configuración elegida: todos los intercambios vuelven a funcionar como «Completo» y las ideas vuelven a verse solo por quien regala):
+
+```sql
+BEGIN;
+DROP TABLE IF EXISTS exchange_settings;
+DELETE FROM papelito_schema_migrations WHERE name = '20261211_exchange_settings.sql';
+COMMIT;
+```

@@ -3,6 +3,7 @@ import { PublicError } from '@/lib/data/errors';
 import { dbQuery, dbTransaction } from '@/lib/db/client';
 import { parseGiftPreferences } from '@/lib/gift-preferences';
 import { toIsoTimestamp } from '@/lib/date/timestamps';
+import { assertPartEnabled } from './exchange-settings';
 
 export async function getGiftPreferences(userId: string) {
   const res = await dbQuery<{ gift_preferences: Record<string, string> }>('SELECT gift_preferences FROM profiles WHERE user_id = $1', [userId]);
@@ -15,13 +16,16 @@ export async function saveGiftPreferences(userId: string, value: unknown) {
 }
 
 // This query deliberately never returns the giver identity in the receiver's inbox.
+// With messages turned off by the organizer there are no threads; the messages stay stored.
 const THREADS_SQL = `SELECT a.id, (a.giver_id = $2) AS am_giver
   FROM assignments a JOIN exchanges e ON e.id = a.exchange_id
+  LEFT JOIN exchange_settings s ON s.exchange_id = e.id
   JOIN draw_versions dv ON dv.id = a.draw_version_id
   JOIN memberships me ON me.exchange_id = e.id AND me.user_id = $2 AND me.status = 'approved'
   JOIN memberships mg ON mg.exchange_id = e.id AND mg.user_id = a.giver_id AND mg.status = 'approved'
   JOIN memberships mr ON mr.exchange_id = e.id AND mr.user_id = a.receiver_id AND mr.status = 'approved'
   WHERE e.id = $1 AND e.status = 'sorteado' AND dv.version_number = e.current_draw_version
+    AND COALESCE(s.messages_enabled, true)
     AND (a.giver_id = $2 OR a.receiver_id = $2)`;
 
 export interface AnonymousThread {
@@ -46,6 +50,7 @@ export async function sendAnonymousMessage(exchangeId: string, threadId: string,
   return dbTransaction(async client => {
     // Serialize with draw/close operations so an old thread cannot receive a late message.
     await client.query('SELECT id FROM exchanges WHERE id = $1 FOR UPDATE', [exchangeId]);
+    await assertPartEnabled(exchangeId, 'messages', client);
     const threads = await client.query<{ id: string; am_giver: boolean }>(THREADS_SQL, [exchangeId, userId]);
     const thread = threads.rows.find(t => t.id === threadId);
     if (!thread) throw new PublicError('Esta conversación no está disponible. Actualizá el intercambio.');

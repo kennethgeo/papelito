@@ -9,7 +9,7 @@ const ORGANIZER_STEPS = [
 ] as const;
 const PARTICIPANT_STEPS = [
   ['Ya estás en el intercambio.', 'Si el grupo pide aprobación, quien organiza confirma tu lugar. Lo vas a ver en Mis intercambios.'],
-  ['Dejá unas ideas para regalar.', 'En Mis deseos guardás tus ideas y elegís en cuáles grupos compartirlas. Solo las ve quien te regala.'],
+  ['Dejá unas ideas para regalar.', 'En Mis deseos guardás tus ideas y elegís en cuáles grupos compartirlas. Las ve quien te regala, o todo el grupo si quien organiza lo eligió.'],
   ['Abrí tu papelito.', 'Después del sorteo, entrá al grupo y tocá «Abrir mi papelito». Solo vos ves a quién le regalás.'],
   ['Volvé cuando lo necesités.', 'En Mi cuenta podés instalar la app, activar notificaciones y consultar ayuda.'],
 ] as const;

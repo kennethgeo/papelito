@@ -100,6 +100,7 @@ interface RealDataContextType {
     selectedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
     requiresApproval: boolean;
     clientRequestId?: string;
+    level?: "solo_sorteo" | "con_ideas" | "completo";
   }) => Promise<{ success: boolean; exchangeId?: string; error?: string }>;
   manageMember: (
     targetUserId: string,
@@ -250,6 +251,7 @@ export function RealDataProvider({
         pendingRequestCount: item.pendingRequestCount,
         myWishCount: item.myWishCount,
         ownPaperState: item.ownPaperState,
+        settings: item.settings,
         participants: [],
       })),
     );
@@ -289,6 +291,8 @@ export function RealDataProvider({
         currentDrawVersion: ex.currentDrawVersion,
         closedAt: ex.closedAt,
         drawNotice: "drawNotice" in ex ? ex.drawNotice : null,
+        settings: ex.settings,
+        settingsNotice: "settingsNotice" in ex ? ex.settingsNotice : null,
         currentUserMemberStatus: ex.currentUserMemberStatus,
         participantCount: participants.filter((p) => p.status === "approved")
           .length,
@@ -450,6 +454,7 @@ export function RealDataProvider({
     selectedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
     requiresApproval: boolean;
     clientRequestId?: string;
+    level?: "solo_sorteo" | "con_ideas" | "completo";
   }) => {
     setIsLoading(true);
     setErrorMessage(null);

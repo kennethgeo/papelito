@@ -4,6 +4,7 @@ import { callServerAction, callServerRead } from "@/lib/client-actions";
 import { choosePersonalPapelitoWishAction, openPersonalPapelitoAction, previewPersonalPapelitoAction } from "@/lib/data/personal-link-actions";
 import { formatTimestamp } from "@/lib/date/timestamps";
 import { formatEventDate, formatMoney } from "@/lib/event-dates";
+import { ideasElsewhere } from "@/lib/exchange-settings";
 import type { PersonalLinkPreview, PersonalPapelito as Papelito } from "@/lib/repositories/personal-links";
 
 const TOKEN = /^[0-9a-f]{64}$/;
@@ -219,6 +220,7 @@ export function PersonalPapelito() {
           {papelito.receiverName && papelito.receiverName !== papelito.receiverAlias && <p className="personal-receiver-name">{papelito.receiverName}</p>}
           <p>Presupuesto acordado: <strong>{formatMoney(papelito.budgetAmount, papelito.currency)}</strong></p>
           {papelito.drawNotice && <p className="confirmation-note">Aviso del sorteo: {papelito.drawNotice}</p>}
+          {papelito.settingsNotice && <p className="confirmation-note">{papelito.settingsNotice}</p>}
 
           {tastes.length > 0 && (
             <section className="personal-section">
@@ -227,6 +229,12 @@ export function PersonalPapelito() {
             </section>
           )}
 
+          {papelito.ideasEnabled === false ? (
+            <section className="personal-section">
+              <h3>Sus ideas de regalo</h3>
+              <p>{papelito.ideasNote ? ideasElsewhere(papelito.ideasNote) :"En este intercambio, las ideas de regalo se comparten fuera de Papelito. Preguntale a quien organiza."}</p>
+            </section>
+          ) : (
           <section className="personal-section">
             <h3>Sus ideas de regalo</h3>
             {papelito.wishes.length > 0 && <p className="field-help">Marcá las ideas que pensás regalar. Se guardan en este papelito; no avisamos a la persona que recibe el regalo ni mostramos tu elección en la cuenta de quien te inscribió. Quien tenga este enlace puede verla.</p>}
@@ -249,6 +257,7 @@ export function PersonalPapelito() {
               </ul>
             )}
           </section>
+          )}
           {choiceMessage && <p role="status" className="workshop-success">{choiceMessage}</p>}
           {error && <p role="alert" className="workshop-error">{error}</p>}
 

@@ -87,7 +87,8 @@ export function nextAction(exchange: Exchange, today: string): NextAction {
 
   const owner = exchange.isCurrentUserOrganizer;
   const pending = owner ? (exchange.pendingRequestCount ?? 0) : 0;
-  const hasWishes = (exchange.myWishCount ?? 0) > 0;
+  // With ideas off, nobody needs to add wishes in Papelito for this exchange.
+  const hasWishes = exchange.settings?.ideas === false || (exchange.myWishCount ?? 0) > 0;
   const eventDays = daysUntil(exchange.eventDate, today);
   const addWishes = task('add_wishes', 'Agregar mis deseos', `Entrega el ${shortDate(exchange.eventDate)}`, false);
 

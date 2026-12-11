@@ -5,6 +5,7 @@ import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { useOptionalRealData } from "@/context/RealDataContext";
 import { newRequestId } from "@/lib/request-id";
 import { formatMoney } from "@/lib/event-dates";
+import { ideasElsewhere } from "@/lib/exchange-settings";
 import type { Currency, Wish } from "@/types";
 import { WishPhoto } from '@/components/WishPhoto';
 import { LinkPreview } from '@/components/LinkPreview';
@@ -356,7 +357,7 @@ export function WishesListView() {
             <h2>Tu lista de ilusiones</h2>
             <span className="count-stamp">{wishes.length}</span>
           </div>
-          <p className="field-help wish-photo-note">Podés sumar una foto por idea: se comprime, se guarda sin metadatos y solo la ve quien te regala. Hasta 20 por cuenta durante el piloto.</p>
+          <p className="field-help wish-photo-note">Podés sumar una foto por idea: se comprime, se guarda sin metadatos y la ve quien te regala, o todo el grupo si quien organiza eligió compartir las ideas con todos. Hasta 20 por cuenta durante el piloto.</p>
           <div aria-live="polite" aria-atomic="true">
             {message && <p className="workshop-success">{message}</p>}
           </div>
@@ -422,29 +423,38 @@ export function WishesListView() {
                     </summary>
                     <p className="field-help">
                       En cada intercambio seleccionado podrá verla la persona a
-                      quien le toque regalarte.
+                      quien le toque regalarte, o todo el grupo si quien
+                      organiza lo eligió.
                     </p>
                     {exchanges.length ? (
                       exchanges.map((ex) => {
                         const key = `${wish.id}:${ex.id}`;
+                        const shared = selectedGroups(wish).includes(ex.id);
+                        // Ideas off: it can be taken out, not shared again.
+                        const ideasOff = ex.settings?.ideas === false;
                         return (
                           <label className="workshop-check" key={key}>
                             <input
                               type="checkbox"
-                              checked={
-                                pending[key] ??
-                                selectedGroups(wish).includes(ex.id)
-                              }
-                              disabled={Object.keys(pending).length > 0 || busy}
+                              checked={pending[key] ?? shared}
+                              disabled={Object.keys(pending).length > 0 || busy || (ideasOff && !shared)}
                               onChange={(e) =>
                                 void select(wish, ex.id, e.target.checked)
                               }
                             />
                             <span>
                               {ex.name}
-                              {key in pending && (
+                              {key in pending ? (
                                 <small>Guardando selección…</small>
-                              )}
+                              ) : ideasOff ? (
+                                <small>
+                                  {ex.settings?.ideasNote
+                                    ? ideasElsewhere(ex.settings.ideasNote)
+                                    : "Quien organiza eligió compartir las ideas fuera de Papelito."}
+                                </small>
+                              ) : ex.settings?.ideasPublic ? (
+                                <small>Todo el grupo ve las ideas de este intercambio.</small>
+                              ) : null}
                             </span>
                           </label>
                         );
