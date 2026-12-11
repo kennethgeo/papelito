@@ -57,6 +57,8 @@ export default function PrivacidadPage() {
 
         <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           Versión legal {LEGAL_CONSTANTS.VERSION} · Ley No. 8968 de Costa Rica.
+          <br />
+          Última actualización: {LEGAL_CONSTANTS.LAST_UPDATED}.
         </p>
 
         <hr style={{ border: 'none', borderTop: '1px solid #EDF2F7', margin: '1.5rem 0' }} />

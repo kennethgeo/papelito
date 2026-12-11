@@ -45,6 +45,7 @@ next-env.d.ts
 
 # Local deployment tools and machine metadata
 .netlify/
+.release-work/
 desktop.ini
 Thumbs.db
 .codex/
