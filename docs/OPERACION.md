@@ -87,6 +87,7 @@ Límites de Workers Free (documentación oficial de Cloudflare, revisada el 2 de
 
 - Cada ejecución envía como máximo `PUSH_MAX_SENDS_PER_RUN` avisos (15 por defecto, máximo 45; variable opcional del Worker). Lo que no cabe queda sin reclamar y sale en la siguiente hora del mismo día de Costa Rica. `notification_deliveries` garantiza un aviso por dispositivo y recordatorio. Si la ejecución se interrumpe a mitad, un aviso puede repetirse una vez.
 - Las personas sin consentimiento vigente no ocupan el lote. Quien todavía no recibió el recordatorio va antes que un dispositivo que falló.
+- **Cuando cambia la versión legal** (`LEGAL_CONSTANTS.VERSION`), este Worker se vuelve a publicar desde `main` justo después de `deploy-web`, con el mismo valor de `activate` que la publicación anterior. La versión queda fija al compilar: hasta publicarlo, los recordatorios siguen saliendo solo para quienes aceptaron la versión anterior y no para quienes ya aceptaron la nueva.
 - Cada ejecución registra `{"job":"push-reminders","delivered","failed","pending"}`. Si `pending` es `true` en la última ejecución del día (17:00), hubo más avisos que capacidad: revisar el tope.
 - **Ajuste:** en las métricas del Worker, revisar el tiempo de CPU y los errores `exceededCpu` o `exceededResources` de los primeros días con recordatorios. Si la CPU queda holgada, se puede subir el tope; si aparecen esos errores, bajarlo.
 
