@@ -16,6 +16,10 @@ import { RepeatExchange } from '@/components/RepeatExchange';
 import { ExchangeCalendar } from '@/components/ExchangeCalendar';
 import { BudgetPoll, RepresentedParticipants } from '@/components/SelectedExchangeTools';
 import { OrganizationTools } from '@/components/OrganizationTools';
+import { ExchangeSettingsPanel } from '@/components/ExchangeSettingsPanel';
+import { GroupIdeas } from '@/components/GroupIdeas';
+import { PaperIdeas } from '@/components/PaperIdeas';
+import { DEFAULT_EXCHANGE_SETTINGS } from '@/lib/exchange-settings';
 import { NameEditor } from '@/components/NameEditor';
 import { renameExchangeAction } from '@/lib/data/name-actions';
 import { callServerAction } from '@/lib/client-actions';
@@ -107,6 +111,9 @@ export function ExchangeDetailView() {
     );
 
   const ex = exchange;
+  const settings = ex.settings ?? DEFAULT_EXCHANGE_SETTINGS;
+  const togglePurchased = (wishId: string) =>
+    real ? real.toggleWishPurchased(ex.id, wishId) : demo?.toggleWishPurchased(ex.id, wishId);
   const approved = ex.participants.filter(
     (p) => (p.status ?? "approved") === "approved",
   );
@@ -340,6 +347,11 @@ export function ExchangeDetailView() {
               {ex.drawNotice}
             </p>
           )}
+          {ex.settingsNotice && (
+            <p className="next-note" role="status">
+              {ex.settingsNotice}
+            </p>
+          )}
           {drawn && ex.assignment && (
             <section className="secret-strip">
               <div>
@@ -357,6 +369,17 @@ export function ExchangeDetailView() {
                   : "Abrir mi papelito"}
               </button>
             </section>
+          )}
+          {/* Once opened, the ideas are one tap away here; closed by default so the name is not on screen at a glance. */}
+          {drawn && ex.assignment?.revealed && (settings.ideas || ex.assignment.receiverPreferences) && (
+            <details className="workshop-sheet paper-ideas-shortcut">
+              <summary>
+                {settings.ideas
+                  ? `Ideas de tu papelito · ${ex.assignment.wishes.length} ${ex.assignment.wishes.length === 1 ? "idea" : "ideas"}`
+                  : "Gustos de tu papelito"}
+              </summary>
+              <PaperIdeas assignment={ex.assignment} onTogglePurchased={togglePurchased} />
+            </details>
           )}
           {/* While people can still join, inviting is the organizer's next step: first on every screen size. */}
           {canInvite && (
@@ -501,12 +524,14 @@ export function ExchangeDetailView() {
                         {pending.length === 1 ? "por aprobar" : "por aprobar"}
                       </span>
                     )}
-                    <span>
-                      <strong>{missing.length}</strong> sin ideas de regalo
-                    </span>
+                    {settings.ideas && (
+                      <span>
+                        <strong>{missing.length}</strong> sin ideas de regalo
+                      </span>
+                    )}
                   </div>
                   <p className="field-help">
-                    Las ideas de regalo son opcionales. Para sortear hacen falta al menos{" "}
+                    {settings.ideas ? "Las ideas de regalo son opcionales. " : ""}Para sortear hacen falta al menos{" "}
                     {ex.minParticipants} personas aprobadas.
                   </p>
                   <p className="field-help">
@@ -633,11 +658,13 @@ export function ExchangeDetailView() {
                           {p.isOrganizer && <small> · Organiza</small>}
                           {p.represented && <small> · A cargo de un adulto</small>}
                         </strong>
-                        <span>
-                          {p.wishCount
-                            ? `${p.wishCount} ${p.wishCount === 1 ? "idea compartida" : "ideas compartidas"}`
-                            : "Todavía sin ideas de regalo"}
-                        </span>
+                        {settings.ideas && (
+                          <span>
+                            {p.wishCount
+                              ? `${p.wishCount} ${p.wishCount === 1 ? "idea compartida" : "ideas compartidas"}`
+                              : "Todavía sin ideas de regalo"}
+                          </span>
+                        )}
                       </div>
                       {canManageMembers && !p.isOrganizer && (
                         <button
@@ -652,12 +679,20 @@ export function ExchangeDetailView() {
                     </li>
                   ))}
                 </ul>
-                <button
-                  className="paper-outline-button"
-                  onClick={() => navigate?.("deseos_lista")}
-                >
-                  Preparar mis deseos
-                </button>
+                {settings.ideas ? (
+                  <button
+                    className="paper-outline-button"
+                    onClick={() => navigate?.("deseos_lista")}
+                  >
+                    Preparar mis deseos
+                  </button>
+                ) : (
+                  <p className="field-help">
+                    {settings.ideasNote
+                      ? `Las ideas de regalo se comparten fuera de Papelito: ${settings.ideasNote}`
+                      : "En este intercambio no hace falta preparar ideas de regalo en Papelito."}
+                  </p>
+                )}
                 {confirmingMember && memberConfirm && (
                   <div className="confirmation-note" role="group" aria-labelledby="member-confirm-title">
                     <h3 id="member-confirm-title" tabIndex={-1} ref={memberConfirmTitle}>
@@ -875,8 +910,10 @@ export function ExchangeDetailView() {
           </div>
         </>
       )}
-      {ex.status === 'sorteado' && <AnonymousMessages key={`${ex.id}:${ex.currentDrawVersion}`} exchangeId={ex.id} version={ex.currentDrawVersion || 1} />}
-      {canEnter && <><ExchangeCalendar exchange={ex} /><BudgetPoll key={`poll:${ex.id}`} exchange={ex} /><RepresentedParticipants key={`represented:${ex.id}`} exchange={ex} /></>}
+      {ex.status === 'sorteado' && settings.messages && <AnonymousMessages key={`${ex.id}:${ex.currentDrawVersion}`} exchangeId={ex.id} version={ex.currentDrawVersion || 1} />}
+      {canEnter && settings.ideas && settings.ideasPublic && !closed && <GroupIdeas key={`group-ideas:${ex.id}`} exchange={ex} />}
+      {canEnter && <><ExchangeCalendar exchange={ex} />{settings.gathering && <BudgetPoll key={`poll:${ex.id}`} exchange={ex} />}<RepresentedParticipants key={`represented:${ex.id}`} exchange={ex} /></>}
+      {canEnter && <ExchangeSettingsPanel key={`settings:${ex.id}`} exchange={ex} />}
       {(canEnter||ex.currentUserMemberStatus==='pending')&&<OrganizationTools key={`organization:${ex.id}`} exchange={ex}/>}
     </div>
   );

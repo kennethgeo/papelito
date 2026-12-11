@@ -68,6 +68,8 @@ jobs:
 
       - name: Attendance, waitlist and group rules privacy
         run: npm run test:organization
+      - name: Exchange settings, group ideas and photo resizing
+        run: npm run test:settings
 
       - name: Lifecycle, deletion and retention integration tests
         run: npm run test:lifecycle

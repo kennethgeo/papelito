@@ -1,6 +1,7 @@
 import 'server-only';
 import { dbQuery, dbTransaction, type DbClient } from '@/lib/db/client';
 import { PublicError } from '@/lib/data/errors';
+import { assertPartEnabled, getExchangeSettings } from './exchange-settings';
 
 type Config = { capacity: number; rules: string; rules_version: number; revision: number };
 export type Organization = Config & {
@@ -9,6 +10,8 @@ export type Organization = Config & {
   people:Array<{user_id:string;alias:string;guardian:string|null;read_version:number;response:'yes'|'maybe'|'no'|null}>;
   attendance:Array<{user_id:string;alias:string;response:'yes'|'maybe'|'no'|null}>;
   totals:{yes:number;maybe:number;no:number;unanswered:number};
+  /** False when the organizer turned the poll and attendance off: answers stay stored but hidden. */
+  gathering:boolean;
 };
 const defaults: Config = { capacity: 100, rules: '', rules_version: 1, revision: 0 };
 async function config(exchangeId: string, client: DbClient = { query: dbQuery }) {
@@ -51,15 +54,17 @@ export async function getOrganization(exchangeId: string, userId: string):Promis
   const settings = await config(exchangeId);
   const waiting = await dbQuery<{ user_id: string; alias: string; queued_at: string }>(`SELECT q.user_id,p.alias,q.queued_at::text FROM exchange_waitlist q JOIN memberships m ON m.exchange_id=q.exchange_id AND m.user_id=q.user_id JOIN profiles p ON p.user_id=q.user_id WHERE q.exchange_id=$1 AND m.status='pending' ORDER BY q.queued_at,q.user_id`,[exchangeId]);
   const position = waiting.rows.findIndex(p=>p.user_id===userId);
-  if (access.member_status !== 'approved') return { ...settings, approved: false, owner: false, myPosition: position<0?null:position+1, waiting: [], people: [], attendance: [], totals: {yes:0,maybe:0,no:0,unanswered:0}, approvedCount: 0, readCount: 0, waitingCount: 0 };
+  const gathering = (await getExchangeSettings(exchangeId)).gathering;
+  if (access.member_status !== 'approved') return { ...settings, approved: false, owner: false, myPosition: position<0?null:position+1, waiting: [], people: [], attendance: [], totals: {yes:0,maybe:0,no:0,unanswered:0}, approvedCount: 0, readCount: 0, waitingCount: 0, gathering };
   const people = await dbQuery<{ user_id: string; alias: string; guardian: string | null; read_version: number; response: 'yes'|'maybe'|'no'|null }>(`SELECT m.user_id,p.alias,p.guardian_user_id AS guardian,m.rules_read_version AS read_version,a.response FROM memberships m JOIN profiles p ON p.user_id=m.user_id LEFT JOIN exchange_attendance a ON a.exchange_id=m.exchange_id AND a.user_id=m.user_id WHERE m.exchange_id=$1 AND m.status='approved' ORDER BY p.alias,m.user_id`,[exchangeId]);
   const owner = access.organizer_id === userId;
+  const rows = gathering ? people.rows : people.rows.map(p=>({...p,response:null}));
   const totals = {yes:0,maybe:0,no:0,unanswered:0};
-  for (const p of people.rows) totals[p.response || 'unanswered']++;
+  if (gathering) for (const p of rows) totals[p.response || 'unanswered']++;
   return { ...settings, approved:true, owner, myPosition:null, waiting:owner?waiting.rows:[], waitingCount:waiting.rowCount,
-    people: people.rows.filter(p=>p.user_id===userId || p.guardian===userId),
-    attendance:owner?people.rows.map(p=>({user_id:p.user_id,alias:p.alias,response:p.response})):[],
-    totals, approvedCount:people.rowCount, readCount:people.rows.filter(p=>p.read_version===settings.rules_version).length };
+    people: rows.filter(p=>p.user_id===userId || p.guardian===userId),
+    attendance:owner&&gathering?rows.map(p=>({user_id:p.user_id,alias:p.alias,response:p.response})):[],
+    totals, approvedCount:people.rowCount, readCount:rows.filter(p=>p.read_version===settings.rules_version).length, gathering };
 }
 export async function saveOrganization(exchangeId: string,userId: string,input: {capacity:number;rules:string;revision:number}) {
   if (!input || !Number.isInteger(input.capacity) || input.capacity<3 || input.capacity>100 || typeof input.rules!=='string' || input.rules.length>1500 || !Number.isInteger(input.revision)) throw new PublicError('Elegí entre 3 y 100 cupos y reglas de hasta 1500 caracteres.');
@@ -84,6 +89,7 @@ export async function respondAttendance(exchangeId:string,userId:string,target:s
     await c.query('SELECT id FROM exchanges WHERE id=$1 FOR UPDATE',[exchangeId]);
     const a=await actor(exchangeId,userId,c);
     if(['finalizado','cancelado'].includes(a.status)) throw new PublicError('La asistencia de este intercambio ya está cerrada.');
+    await assertPartEnabled(exchangeId,'gathering',c);
     await managedPerson(exchangeId,userId,target,c);
     const m=await c.query("SELECT user_id FROM memberships WHERE exchange_id=$1 AND user_id=$2 AND status='approved'",[exchangeId,target]);
     if(!m.rowCount) throw new PublicError('La persona debe estar aprobada antes de responder.');

@@ -56,6 +56,10 @@ export interface Assignment {
   revealed: boolean;
   revealedAt?: string;
   wishes: Wish[];
+  /** False when the organizer chose to share ideas outside Papelito. */
+  ideasEnabled?: boolean;
+  /** Where ideas are shared instead, when ideas are off. */
+  ideasNote?: string;
 }
 
 export interface Exchange {
@@ -88,6 +92,10 @@ export interface Exchange {
   pendingRequestCount?: number;
   myWishCount?: number;
   ownPaperState?: OwnPaperState;
+  /** What the exchange includes; absent means «Completo». */
+  settings?: import('@/lib/exchange-settings').ExchangeSettings;
+  /** The last settings change made after the current draw. */
+  settingsNotice?: string | null;
 }
 
 export interface UserProfile {

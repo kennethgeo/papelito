@@ -35,8 +35,16 @@ export async function executeAndCommitDraw(
     if (ex.organizer_id !== actorUserId) {
       throw new PublicError('Solo el organizador puede realizar el sorteo.');
     }
-    const poll = await client.query('SELECT exchange_id FROM budget_polls WHERE exchange_id = $1 AND closed_at IS NULL', [exchangeId]);
-    if (poll.rowCount) throw new PublicError('Cerrá la encuesta de presupuesto antes de realizar el sorteo.');
+    // An open poll blocks the draw while the poll is on. With the poll turned
+    // off nobody can see or close it, so the draw closes it as it is: votes are
+    // kept and the budget does not change.
+    const poll = await client.query<{ gathering: boolean }>(
+      `SELECT COALESCE(s.gathering_enabled, true) AS gathering FROM budget_polls p
+       LEFT JOIN exchange_settings s ON s.exchange_id = p.exchange_id
+       WHERE p.exchange_id = $1 AND p.closed_at IS NULL`,
+      [exchangeId],
+    );
+    if (poll.rows[0]?.gathering) throw new PublicError('Cerrá la encuesta de presupuesto antes de realizar el sorteo.');
 
     // Strict expected version check for idempotency / concurrency conflict prevention
     if (ex.current_draw_version !== expectedVersion) {
@@ -128,6 +136,9 @@ export async function executeAndCommitDraw(
     if (givers.size !== participantIds.length || receivers.size !== participantIds.length) {
       throw new Error('Invariante violada: el sorteo no es una biyección completa.');
     }
+
+    // A poll left open while turned off closes with the draw (see above).
+    if (poll.rowCount) await client.query('UPDATE budget_polls SET closed_at = now() WHERE exchange_id = $1 AND closed_at IS NULL', [exchangeId]);
 
     // 6. Record new draw version
     const newVersion = ex.current_draw_version + 1;

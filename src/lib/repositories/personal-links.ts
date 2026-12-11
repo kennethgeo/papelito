@@ -5,6 +5,7 @@ import { PublicError } from '@/lib/data/errors';
 import { toIsoTimestamp } from '@/lib/date/timestamps';
 import { EMPTY_GIFT_PREFERENCES, type GiftPreferences } from '@/lib/gift-preferences';
 import { getMyAssignment } from './assignments';
+import { IDEAS_OFF_MESSAGE, settingsNoticeColumn } from './exchange-settings';
 import type { Currency } from '@/types';
 
 /**
@@ -130,6 +131,7 @@ type LinkTarget = {
   current_draw_version: number;
   membership_status: string | null;
   draw_notice: string | null;
+  settings_notice: string | null;
 };
 
 /** Looks the link up by its hash. With `lock`, the link row stays locked until the transaction ends. */
@@ -139,11 +141,13 @@ async function findTarget(client: DbClient, tokenHash: string, lock = false): Pr
             e.status AS exchange_status, e.event_date::text, e.budget_amount::text, e.currency, e.current_draw_version,
             m.status AS membership_status,
             (SELECT dv.invalidation_reason FROM draw_versions dv
-             WHERE dv.exchange_id = e.id AND dv.version_number = e.current_draw_version) AS draw_notice
+             WHERE dv.exchange_id = e.id AND dv.version_number = e.current_draw_version) AS draw_notice,
+            ${settingsNoticeColumn('s', 'e')} AS settings_notice
      FROM represented_access_links l
      JOIN profiles p ON p.user_id = l.represented_user_id AND p.represented_access = 'personal'
      JOIN exchanges e ON e.id = p.represented_exchange_id
      LEFT JOIN memberships m ON m.exchange_id = e.id AND m.user_id = p.user_id
+     LEFT JOIN exchange_settings s ON s.exchange_id = e.id
      WHERE l.token_hash = $1 AND l.revoked_at IS NULL${lock ? ' FOR UPDATE OF l' : ''}`,
     [tokenHash],
   );
@@ -188,6 +192,11 @@ export type PersonalPapelito = {
   firstOpenedAt: string | null;
   firstTimeNow: boolean;
   drawNotice: string | null;
+  /** False when the organizer chose to share ideas outside Papelito. */
+  ideasEnabled: boolean;
+  ideasNote: string;
+  tastesEnabled: boolean;
+  settingsNotice: string | null;
 };
 
 /**
@@ -246,6 +255,10 @@ export async function openPersonalLink(token: unknown): Promise<{ preview: Perso
         firstOpenedAt,
         firstTimeNow: !assignment.revealed,
         drawNotice: target.draw_notice,
+        ideasEnabled: assignment.ideasEnabled !== false,
+        ideasNote: assignment.ideasNote ?? '',
+        tastesEnabled: Boolean(assignment.receiverPreferences),
+        settingsNotice: target.settings_notice,
       },
     };
   });
@@ -264,6 +277,7 @@ export async function choosePersonalLinkWish(token: unknown, wishId: unknown, ch
     if (!target || describe(target).state !== 'ready') throw new PublicError('Este papelito ya no está disponible.');
     const assignment = await getMyAssignment(target.exchange_id, target.represented_id, client);
     if (!assignment?.revealed || assignment.id !== assignmentId) throw new PublicError('Volvé a abrir tu papelito antes de elegir una idea; el sorteo pudo haber cambiado.');
+    if (assignment.ideasEnabled === false) throw new PublicError(IDEAS_OFF_MESSAGE);
     const selected = await client.query(`SELECT ws.id FROM wish_selections ws
       JOIN wishes w ON w.id=ws.wish_id AND w.user_id=ws.user_id
       JOIN memberships m ON m.exchange_id=ws.exchange_id AND m.user_id=ws.user_id AND m.status='approved'
@@ -289,6 +303,7 @@ export async function readPersonalLinkPhoto(token: unknown, wishId: unknown): Pr
      FROM represented_access_links l
      JOIN profiles p ON p.user_id = l.represented_user_id AND p.represented_access = 'personal'
      JOIN exchanges e ON e.id = p.represented_exchange_id AND e.status = 'sorteado' AND e.current_draw_version > 0
+     LEFT JOIN exchange_settings s ON s.exchange_id = e.id
      JOIN draw_versions dv ON dv.exchange_id = e.id AND dv.version_number = e.current_draw_version
      JOIN assignments a ON a.draw_version_id = dv.id AND a.giver_id = p.user_id AND a.revealed_at IS NOT NULL
      JOIN memberships mg ON mg.exchange_id = e.id AND mg.user_id = a.giver_id AND mg.status = 'approved'
@@ -296,7 +311,7 @@ export async function readPersonalLinkPhoto(token: unknown, wishId: unknown): Pr
      JOIN wish_selections ws ON ws.exchange_id = e.id AND ws.user_id = a.receiver_id AND ws.wish_id = $2
      JOIN wishes w ON w.id = ws.wish_id AND w.user_id = a.receiver_id
      JOIN wish_photos f ON f.wish_id = w.id
-     WHERE l.token_hash = $1 AND l.revoked_at IS NULL`,
+     WHERE l.token_hash = $1 AND l.revoked_at IS NULL AND COALESCE(s.ideas_enabled, true)`,
     [hashToken(token), wishId],
   );
   return res.rows[0]?.image ?? null;

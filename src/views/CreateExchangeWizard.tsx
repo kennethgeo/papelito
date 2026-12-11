@@ -15,6 +15,10 @@ import {
   suggestedEventDates,
   validateExchangeDraft,
 } from "@/lib/event-dates";
+import { LEVELS } from "@/lib/exchange-settings";
+
+type StartLevel = "solo_sorteo" | "con_ideas" | "completo";
+const START_LEVELS = LEVELS.filter((item): item is (typeof LEVELS)[number] & { key: StartLevel } => item.key !== "a_medida");
 
 export function CreateExchangeWizard() {
   const real = useOptionalRealData();
@@ -31,6 +35,7 @@ export function CreateExchangeWizard() {
   const [budget, setBudget] = useState("15000");
   const [currency, setCurrency] = useState<Currency>("CRC");
   const [requiresApproval, setRequiresApproval] = useState(true);
+  const [level, setLevel] = useState<StartLevel>("completo");
   const [manualTheme, setManualTheme] = useState<ThemeKey | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -91,7 +96,7 @@ export function CreateExchangeWizard() {
     try {
       if (real) {
         // Same attempt id while retrying identical details; new details, new attempt.
-        const fingerprint = JSON.stringify([name.trim(), description.trim(), eventDate, deadline, budget, currency, requiresApproval, theme]);
+        const fingerprint = JSON.stringify([name.trim(), description.trim(), eventDate, deadline, budget, currency, requiresApproval, theme, level]);
         if (attemptFor.current !== fingerprint) {
           attempt.current = newRequestId() ?? null;
           attemptFor.current = fingerprint;
@@ -107,6 +112,7 @@ export function CreateExchangeWizard() {
           suggestedTheme: inferred.theme,
           selectedTheme: theme,
           clientRequestId: attempt.current ?? undefined,
+          level,
         });
         if (!res.success || !res.exchangeId) {
           setError(
@@ -125,6 +131,7 @@ export function CreateExchangeWizard() {
           currency,
           requiresApproval,
           manualThemeOverride: manualTheme ?? undefined,
+          level,
         });
         navigate?.("intercambio_detalle", id);
       }
@@ -279,6 +286,27 @@ export function CreateExchangeWizard() {
                   )}
                 </p>
               </fieldset>
+              <fieldset className="level-picker">
+                <legend>¿Qué tan detallado lo quieren?</legend>
+                {START_LEVELS.map((item) => (
+                  <label className="level-choice" key={item.key}>
+                    <input
+                      type="radio"
+                      name="create-level"
+                      value={item.key}
+                      checked={level === item.key}
+                      onChange={() => setLevel(item.key)}
+                    />
+                    <span>
+                      <strong>{item.title}</strong>
+                      <small>{item.summary}</small>
+                    </span>
+                  </label>
+                ))}
+                <p className="field-help">
+                  Después podés cambiarlo o elegir cada parte por separado desde el intercambio.
+                </p>
+              </fieldset>
               <details
                 className="workshop-options"
                 open={!!errors.registrationDeadline}
@@ -350,6 +378,10 @@ export function CreateExchangeWizard() {
                 <div>
                   <dt>Último día para unirse</dt>
                   <dd>{formatEventDate(deadline)}</dd>
+                </div>
+                <div>
+                  <dt>Qué incluye</dt>
+                  <dd>{START_LEVELS.find((item) => item.key === level)?.title}</dd>
                 </div>
                 <div>
                   <dt>Participantes</dt>

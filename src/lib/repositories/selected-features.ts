@@ -5,6 +5,7 @@ import { dbQuery, dbTransaction, type DbClient } from '@/lib/db/client';
 import { PublicError } from '@/lib/data/errors';
 import { getMyAssignment, revealAssignment } from './assignments';
 import { saveWish, toggleWishInExchange, getMyWishes, deleteWish } from './wishes';
+import { assertIdeasEnabled, assertPartEnabled, getExchangeSettings } from './exchange-settings';
 import { accessOf, assertRepresentativeMaySeeAssignment, hasOpenedCurrentPapelito, parseRepresentedAccess, personalLinkStatus } from './personal-links';
 export async function approvedMember(exchangeId: string, userId: string, client: DbClient = { query: dbQuery }) {
   const result = await client.query<{ organizer_id: string; status: string; requires_approval: boolean }>(`SELECT e.organizer_id, e.status, e.requires_approval FROM exchanges e JOIN memberships m ON m.exchange_id = e.id WHERE e.id = $1 AND m.user_id = $2 AND m.status = 'approved'`, [exchangeId, userId]);
@@ -13,6 +14,8 @@ export async function approvedMember(exchangeId: string, userId: string, client:
 }
 export async function getBudgetPoll(exchangeId: string, userId: string) {
   await approvedMember(exchangeId, userId);
+  // Turned off by the organizer: hidden, but the votes stay stored.
+  if (!(await getExchangeSettings(exchangeId)).gathering) return null;
   const poll = await dbQuery<{ options: number[]; closed_at: string | null; chosen_amount: string | null }>('SELECT options, closed_at::text, chosen_amount::text FROM budget_polls WHERE exchange_id = $1', [exchangeId]);
   if (!poll.rows[0]) return null;
   const votes = await dbQuery<{ amount: string; count: string }>(`SELECT v.amount::text, count(*)::text FROM budget_votes v JOIN memberships m ON m.exchange_id = v.exchange_id AND m.user_id = v.user_id AND m.status = 'approved' WHERE v.exchange_id = $1 GROUP BY v.amount`, [exchangeId]);
@@ -25,6 +28,7 @@ export async function mutateBudgetPoll(exchangeId: string, userId: string, opera
   return dbTransaction(async client => {
     await client.query('SELECT id FROM exchanges WHERE id = $1 FOR UPDATE', [exchangeId]);
     const ex = await approvedMember(exchangeId, userId, client);
+    await assertPartEnabled(exchangeId, 'gathering', client);
     if (ex.status !== 'inscripcion_abierta') throw new PublicError('El presupuesto solo se acuerda antes del sorteo.');
     if (operation !== 'vote' && ex.organizer_id !== userId) throw new PublicError('Solo quien organiza puede configurar o cerrar la encuesta.');
     if (operation === 'create') {
@@ -87,6 +91,7 @@ export async function representedWish(exchangeId: string, userId: string, repres
   const owned = await dbQuery('SELECT user_id FROM profiles WHERE user_id = $1 AND guardian_user_id = $2 AND represented_exchange_id = $3', [representedId, userId, exchangeId]);
   if (!owned.rowCount) throw new PublicError('Esta persona no está a tu cargo en el intercambio.');
   if (typeof title !== 'string' || !title.trim() || title.length > 150) throw new PublicError('Escribí una idea de hasta 150 caracteres.');
+  await assertIdeasEnabled(exchangeId);
   const wish = await saveWish(representedId, { title });
   try { await toggleWishInExchange(representedId, exchangeId, wish.wishId, true); }
   catch { throw new PublicError('Guardamos la idea. La aprobación de quien organiza es necesaria para compartirla.'); }

@@ -132,6 +132,9 @@ function validateCreateExchange(input: CreateExchangeInput): string | null {
   if (typeof input.requiresApproval !== "boolean") {
     return "El indicador de aprobación es inválido.";
   }
+  if (input.level !== undefined && !["solo_sorteo", "con_ideas", "completo"].includes(input.level)) {
+    return "Elegí cómo querés el intercambio: solo el sorteo, con ideas o completo.";
+  }
   return null;
 }
 

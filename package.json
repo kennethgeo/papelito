@@ -32,6 +32,7 @@
     "test:workerd": "node scripts/test-workerd.mjs && node scripts/test-workerd-push.mjs",
     "test:selected": "node --conditions=react-server --experimental-strip-types scripts/test-selected.mjs",
     "test:organization": "node --conditions=react-server --experimental-strip-types scripts/test-organization.mjs",
+    "test:settings": "node --conditions=react-server --experimental-strip-types scripts/test-exchange-settings.mjs",
     "support:list": "node scripts/support-list.mjs",
     "test:social": "node --conditions=react-server --experimental-strip-types scripts/test-social.mjs",
     "test:message-notifications": "node --experimental-test-module-mocks --conditions=react-server --experimental-strip-types scripts/test-message-notifications.mjs",

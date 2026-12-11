@@ -3,6 +3,7 @@ import { PublicError } from '@/lib/data/errors';
 import { EMPTY_GIFT_PREFERENCES } from '@/lib/gift-preferences';
 import { dbQuery, dbTransaction, type DbClient } from '@/lib/db/client';
 import { toIsoTimestamp } from '@/lib/date/timestamps';
+import { assertIdeasEnabled } from './exchange-settings';
 import type { Assignment, Wish, Currency } from '@/types';
 
 export async function getMyAssignment(
@@ -23,14 +24,20 @@ export async function getMyAssignment(
     full_name: string | null;
     avatar_color: string | null;
     gift_preferences: Record<string, string> | null;
+    ideas_enabled: boolean;
+    ideas_note: string;
+    tastes_enabled: boolean;
   }>(
     `SELECT a.id, a.receiver_id, a.revealed_at::text, e.budget_amount::text, e.currency,
-            p.alias, p.full_name, p.avatar_color, p.gift_preferences
+            p.alias, p.full_name, p.avatar_color, p.gift_preferences,
+            COALESCE(s.ideas_enabled, true) AS ideas_enabled, COALESCE(s.ideas_note, '') AS ideas_note,
+            COALESCE(s.tastes_enabled, true) AS tastes_enabled
      FROM exchanges e
      JOIN draw_versions dv ON dv.exchange_id = e.id AND dv.version_number = e.current_draw_version
      JOIN assignments a ON a.draw_version_id = dv.id AND a.giver_id = $2
      JOIN memberships m ON m.exchange_id = a.exchange_id AND m.user_id = a.giver_id AND m.status = 'approved'
      LEFT JOIN profiles p ON p.user_id = a.receiver_id
+     LEFT JOIN exchange_settings s ON s.exchange_id = e.id
      WHERE e.id = $1 AND e.status = 'sorteado' AND e.current_draw_version > 0`,
     [exchangeId, userId]
   );
@@ -47,8 +54,9 @@ export async function getMyAssignment(
     avatar_color: assignment.avatar_color ?? '#46245D',
   };
 
-  // 5. Fetch receiver's selected wishes for this exchange with buyer purchase marks
-  const wishesRes = await client.query<{
+  // 5. Fetch receiver's selected wishes for this exchange with buyer purchase
+  // marks. When the organizer turned ideas off, they stay stored but are not sent.
+  const wishesRes = !assignment.ideas_enabled ? { rows: [] } : await client.query<{
     id: string;
     title: string;
     description: string;
@@ -103,13 +111,15 @@ export async function getMyAssignment(
     receiverId: assignment.receiver_id,
     receiverName: receiver.full_name,
     receiverAlias: receiver.alias,
-    receiverPreferences: { ...EMPTY_GIFT_PREFERENCES, ...(assignment.gift_preferences ?? {}) },
+    receiverPreferences: assignment.tastes_enabled ? { ...EMPTY_GIFT_PREFERENCES, ...(assignment.gift_preferences ?? {}) } : undefined,
     receiverAvatarColor: receiver.avatar_color,
     budgetAmount: Number(ex.budget_amount),
     currency: ex.currency,
     revealed: Boolean(assignment.revealed_at),
     revealedAt: toIsoTimestamp(assignment.revealed_at) ?? undefined,
     wishes,
+    ideasEnabled: assignment.ideas_enabled,
+    ideasNote: assignment.ideas_enabled ? '' : assignment.ideas_note,
   };
 }
 
@@ -175,6 +185,7 @@ export async function toggleWishPurchase(
     if (exRes.rows[0].status !== 'sorteado' || exRes.rows[0].current_draw_version === 0) {
       throw new PublicError('No hay un sorteo activo para este intercambio.');
     }
+    await assertIdeasEnabled(exchangeId, client);
 
     const verRes = await client.query<{ id: string }>(
       `SELECT id FROM draw_versions WHERE exchange_id = $1 AND version_number = $2`,

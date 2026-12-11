@@ -1,5 +1,6 @@
 import 'server-only';
 import { PublicError } from '@/lib/data/errors';
+import { insertInitialSettings, settingsColumns, settingsFromRow, settingsNoticeColumn, type SettingsRow } from './exchange-settings';
 import { needsWaitingSlot, assertApprovalSlot, queueMember, syncFullWaitlist } from './organization';
 import crypto from 'node:crypto';
 import { dbQuery, dbTransaction } from '@/lib/db/client';
@@ -25,6 +26,8 @@ export interface CreateExchangeInput {
   previousExchangeId?: string;
   /** Client-generated id of this creation attempt; retries return the same exchange. */
   clientRequestId?: string;
+  /** How complete the exchange is; «completo» when absent (or copied when repeating one). */
+  level?: 'solo_sorteo' | 'con_ideas' | 'completo';
 }
 
 /**
@@ -161,6 +164,18 @@ export async function createExchangeWithInvitation(
       [exchangeId, organizerId]
     );
 
+    // What the exchange includes: the level chosen, or the settings of the
+    // exchange it repeats (without its change notice).
+    if (input.level) await insertInitialSettings(client, exchangeId, input.level);
+    else if (input.previousExchangeId) {
+      await client.query(
+        `INSERT INTO exchange_settings (exchange_id, level, ideas_enabled, ideas_public, ideas_note, tastes_enabled, messages_enabled, gathering_enabled)
+         SELECT $1, level, ideas_enabled, ideas_public, ideas_note, tastes_enabled, messages_enabled, gathering_enabled
+         FROM exchange_settings WHERE exchange_id = $2`,
+        [exchangeId, input.previousExchangeId]
+      );
+    }
+
     // 3. Generate cryptographic invitation token; store SHA-256 hash + AES-256-GCM ciphertext (never plaintext)
     const inviteToken = crypto.randomBytes(24).toString('base64url');
     const tokenHash = hashInviteToken(inviteToken);
@@ -251,7 +266,7 @@ export async function getMyExchanges(userId: string) {
     pending_request_count: number;
     my_wish_count: number;
     own_paper_state: OwnPaperState;
-  }>(
+  } & SettingsRow>(
     // One statement whatever the number of groups. The own assignment only joins
     // for an approved member of a drawn group, on the current draw version, and
     // only its state leaves this query: never the receiver or other people's openings.
@@ -280,10 +295,12 @@ export async function getMyExchanges(userId: string) {
        (SELECT count(*)::int FROM wish_selections ws WHERE ws.exchange_id = e.id AND ws.user_id = $1) as my_wish_count,
        CASE WHEN own.id IS NULL THEN 'sin_asignacion'
             WHEN own.revealed_at IS NULL THEN 'sin_abrir'
-            ELSE 'abierto' END as own_paper_state
+            ELSE 'abierto' END as own_paper_state,
+       ${settingsColumns('s')}
      FROM memberships m
      JOIN exchanges e ON e.id = m.exchange_id
      JOIN profiles p ON p.user_id = e.organizer_id
+     LEFT JOIN exchange_settings s ON s.exchange_id = e.id
      LEFT JOIN LATERAL (
        SELECT a.id, a.revealed_at
        FROM draw_versions dv
@@ -317,6 +334,7 @@ export async function getMyExchanges(userId: string) {
     pendingRequestCount: row.pending_request_count,
     myWishCount: row.my_wish_count,
     ownPaperState: row.own_paper_state,
+    settings: settingsFromRow(row),
   }));
 }
 
@@ -343,9 +361,10 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
     organizer_alias: string;
     organizer_avatar: string;
     draw_notice: string | null;
+    settings_notice: string | null;
     member_is_organizer: boolean;
     member_status: 'approved' | 'pending' | 'rejected';
-  }>(
+  } & SettingsRow>(
     `SELECT
        e.id,
        e.organizer_id,
@@ -367,11 +386,14 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
        p.avatar_color as organizer_avatar,
        (SELECT dv.invalidation_reason FROM draw_versions dv
         WHERE dv.exchange_id = e.id AND dv.version_number = e.current_draw_version) AS draw_notice,
+       ${settingsNoticeColumn('s', 'e')} AS settings_notice,
+       ${settingsColumns('s')},
        m.is_organizer AS member_is_organizer,
        m.status AS member_status
      FROM exchanges e
      JOIN profiles p ON p.user_id = e.organizer_id
      JOIN memberships m ON m.exchange_id = e.id AND m.user_id = $2
+     LEFT JOIN exchange_settings s ON s.exchange_id = e.id
      WHERE e.id = $1`,
     [exchangeId, userId]
   );
@@ -407,6 +429,7 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
         organizerAlias: ex.organizer_alias,
         isCurrentUserOrganizer: false,
         currentUserMemberStatus: userMembership.status,
+        settings: settingsFromRow(ex),
       },
       participants: [],
       exclusions: [],
@@ -499,9 +522,11 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
       currentDrawVersion: ex.current_draw_version,
       closedAt: toIsoTimestamp(ex.closed_at),
       drawNotice: ex.draw_notice,
+      settingsNotice: ex.settings_notice,
       organizerAlias: ex.organizer_alias,
       isCurrentUserOrganizer: isOrganizer,
       currentUserMemberStatus: userMembership.status,
+      settings: settingsFromRow(ex),
     },
     participants: partRes.rows.map((p) => ({
       membershipId: p.membership_id,
