@@ -1,6 +1,6 @@
 export const LEGAL_CONSTANTS = {
-  VERSION: '2026-10-31.1',
-  LAST_UPDATED: '31 de octubre de 2026',
+  VERSION: '2026-12-11.1',
+  LAST_UPDATED: '11 de diciembre de 2026',
   PUBLIC_NAME: 'Papelito Costa Rica',
   CONTACT_EMAIL: 'kennethgeo97@gmail.com',
   GOOGLE_OAUTH_SUPPORT_EMAIL: 'kgcalderon1997@gmail.com',

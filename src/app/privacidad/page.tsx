@@ -89,10 +89,16 @@ export default function PrivacidadPage() {
           </p>
           <ul>
             <li>Tu cuenta conserva el registro de aceptación de los documentos legales con su versión y fecha.</li>
-            <li>Los demás miembros solo ven tu alias y avatar en la lista del evento.</li>
+            <li>Los demás miembros ven tu alias y avatar en la lista del evento.</li>
             <li>Tu asignación secreta solo la ves vos. Si participás mediante una persona adulta que te representa, esa persona también puede consultarla, salvo que haya elegido que abrás tu papelito personalmente: en ese caso tu asignación no aparece en su cuenta y la abrís con un enlace personal. Esa persona recibe el enlace para entregártelo; si alguien lo abre antes que vos, tu papelito te muestra cuándo se abrió por primera vez.</li>
             <li>
-              Tus deseos seleccionados solo son accesibles para la persona a quien le tocó regalarte.
+              Los deseos que seleccionás para un intercambio los ve la persona a quien le tocó regalarte.
+              Quien organiza puede elegir que todo el grupo vea las ideas de regalo: en ese caso, cada
+              persona aprobada en ese intercambio ve los deseos que seleccionaste para él, con sus fotos,
+              incluidos los que ya habías compartido, mientras el intercambio siga abierto. Tus marcas de
+              regalo elegido siguen siendo privadas. Quien organiza también puede apagar las ideas, los
+              gustos, los mensajes anónimos o la encuesta y la asistencia: lo apagado queda guardado pero
+              oculto, y vuelve a verse si se enciende otra vez.
             </li>
             <li>
               El organizador no tiene facultades para consultar la matriz de resultados en la aplicación.
@@ -102,8 +108,9 @@ export default function PrivacidadPage() {
           <h3>4. Ejercicio de derechos ARCO y eliminación</h3>
           <p>
             Si elegís adjuntar una foto a un deseo, se comprime, se eliminan sus metadatos y se guarda
-            en la base privada de Papelito en Neon. Solo acceden su propietario, su representante autorizado
-            y quien le regala mediante una asignación vigente. Las encuestas guardan un voto por persona;
+            en la base privada de Papelito en Neon. Solo acceden su propietario, su representante autorizado,
+            quien le regala mediante una asignación vigente y, si quien organiza eligió que todo el grupo vea
+            las ideas, las personas aprobadas del intercambio donde seleccionaste ese deseo. Las encuestas guardan un voto por persona;
             la aplicación muestra únicamente los totales y tu propio voto. La representación conserva un alias,
             su vínculo con la cuenta adulta, la fecha de autorización y si esa persona gestiona el papelito o
             se abre personalmente, sin solicitar correo ni fecha de nacimiento. El enlace personal se guarda
@@ -117,6 +124,9 @@ export default function PrivacidadPage() {
             individuales y los demás participantes solo los totales. Los cupos conservan una lista de espera
             con el orden de las solicitudes. Si marcás las reglas del grupo como leídas, guardamos la versión
             y la fecha de esa lectura. Las reglas son visibles para quienes ya solicitaron ingresar.
+            La configuración de cada intercambio (qué partes incluye, si todo el grupo ve las ideas y dónde
+            se comparten cuando no se usan en Papelito) la define quien organiza y la ven quienes ya solicitaron ingresar;
+            si la cambia después del sorteo, el grupo ve un aviso con lo que cambió.
             Estos registros se incluyen en tu exportación personal y se eliminan con la cuenta o el intercambio.
           </p>
           <p>

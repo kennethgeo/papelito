@@ -62,8 +62,9 @@ export default function ConsentimientoPage() {
             </li>
             <li>
               <strong>Destinatarios:</strong> Su alias y avatar serán visibles para los demás miembros de sus
-              intercambios. Su asignación secreta y sus deseos solo serán consultados por la persona a quien le
-              corresponda regalarle.
+              intercambios. Su asignación secreta es solo para usted. Sus deseos los consulta la persona a quien
+              le corresponda regalarle y, si quien organiza lo elige, todas las personas aprobadas del intercambio
+              donde los comparta.
             </li>
             <li>
               <strong>Proveedores:</strong> Neon administra la base de datos, el acceso y los correos
