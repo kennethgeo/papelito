@@ -131,11 +131,11 @@ export async function saveExchangeSettings(exchangeId: string, userId: string, r
   });
 }
 
-/** SQL for the notice of the current draw: only a change made after it. */
+/** SQL for the latest notice, cleared by a subsequent draw. */
 export function settingsNoticeColumn(settingsAlias = 's', exchangeAlias = 'e') {
-  return `CASE WHEN ${settingsAlias}.change_notice_at IS NOT NULL AND ${settingsAlias}.change_notice_at > (
+  return `CASE WHEN ${settingsAlias}.change_notice_at IS NOT NULL AND (${exchangeAlias}.current_draw_version = 0 OR ${settingsAlias}.change_notice_at > (
       SELECT dv.created_at FROM draw_versions dv
-      WHERE dv.exchange_id = ${exchangeAlias}.id AND dv.version_number = ${exchangeAlias}.current_draw_version)
+      WHERE dv.exchange_id = ${exchangeAlias}.id AND dv.version_number = ${exchangeAlias}.current_draw_version))
     THEN ${settingsAlias}.change_notice END`;
 }
 

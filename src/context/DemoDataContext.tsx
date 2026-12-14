@@ -23,6 +23,7 @@ import {
   INITIAL_USER_WISHES,
 } from "@/lib/demo-data";
 import { inferThemeFromDate } from "@/lib/theme";
+import { detailsChangeNotice, type ExchangeDetails } from "@/lib/exchange-details";
 import {
   DEFAULT_EXCHANGE_SETTINGS,
   LEVEL_PRESETS,
@@ -65,6 +66,7 @@ interface DemoDataContextType {
   /** Saves the exchange settings in this browser; returns the group notice when one applies. */
   updateExchangeSettings: (id: string, input: unknown) => string | null;
   renameExchange: (id: string, name: string) => void;
+  updateExchangeDetails: (id: string, details: ExchangeDetails) => void;
   revealAssignment: (exchangeId: string) => void;
   toggleWishPurchased: (exchangeId: string, wishId: string) => void;
   addUserWish: (wish: Omit<Wish, "id" | "createdAt">) => void;
@@ -459,6 +461,12 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updateExchangeTheme,
         updateExchangeSettings,
         renameExchange: (id, name) => setExchanges(previous => previous.map(exchange => exchange.id === id ? { ...exchange, name } : exchange)),
+        updateExchangeDetails: (id, details) => setExchanges(previous => previous.map(exchange => exchange.id === id ? {
+          ...exchange,
+          ...details,
+          settingsNotice: detailsChangeNotice(exchange, details),
+          assignment: exchange.assignment ? { ...exchange.assignment, budgetAmount: details.budgetAmount } : undefined,
+        } : exchange)),
         revealAssignment,
         toggleWishPurchased,
         addUserWish,

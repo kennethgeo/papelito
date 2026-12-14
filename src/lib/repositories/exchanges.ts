@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { dbQuery, dbTransaction } from '@/lib/db/client';
 import { getCostaRicaTodayDate } from '@/lib/date/costa-rica';
 import { toIsoTimestamp } from '@/lib/date/timestamps';
+import { detailsChangeNotice, validateExchangeDetails, type ExchangeDetails } from '@/lib/exchange-details';
 import type { OwnPaperState } from '@/types';
 import {
   purgeExpiredClosedExchangesWithClient,
@@ -28,6 +29,75 @@ export interface CreateExchangeInput {
   clientRequestId?: string;
   /** How complete the exchange is; «completo» when absent (or copied when repeating one). */
   level?: 'solo_sorteo' | 'con_ideas' | 'completo';
+}
+
+export async function updateExchangeDetails(
+  exchangeId: string,
+  actorId: string,
+  next: ExchangeDetails,
+  previous: ExchangeDetails,
+) {
+  if (!next || typeof next !== 'object' || !previous || typeof previous !== 'object') {
+    throw new PublicError('Revisá los datos del intercambio antes de guardar.');
+  }
+  return dbTransaction(async client => {
+    await client.query('SELECT id FROM exchanges WHERE id = $1 FOR UPDATE', [exchangeId]);
+    const result = await client.query<{
+      organizer_id: string;
+      status: string;
+      event_date: string;
+      registration_deadline: string;
+      budget_amount: string;
+      description: string | null;
+    }>(
+      `SELECT e.organizer_id, e.status, e.event_date::text, e.registration_deadline::text,
+              e.budget_amount::text, e.description
+       FROM exchanges e JOIN memberships m ON m.exchange_id = e.id
+       WHERE e.id = $1 AND m.user_id = $2 AND m.status = 'approved'`,
+      [exchangeId, actorId],
+    );
+    const exchange = result.rows[0];
+    if (!exchange) throw new PublicError('Este intercambio no está disponible para tu cuenta.');
+    if (exchange.organizer_id !== actorId) throw new PublicError('Solo quien organiza puede editar los datos del intercambio.');
+    if (exchange.status === 'finalizado' || exchange.status === 'cancelado') {
+      throw new PublicError('Este intercambio ya cerró y sus datos se conservan en el historial.');
+    }
+    const current = {
+      eventDate: exchange.event_date,
+      registrationDeadline: exchange.registration_deadline,
+      budgetAmount: Number(exchange.budget_amount),
+      description: exchange.description ?? '',
+    };
+    const invalid = validateExchangeDetails(next, current, exchange.status === 'inscripcion_abierta', getCostaRicaTodayDate());
+    if (invalid) throw new PublicError(invalid);
+    const updated = { ...next, description: next.description.trim() };
+    const notice = detailsChangeNotice(current, updated);
+    if (!notice) return;
+    if (detailsChangeNotice(current, previous)) {
+      throw new PublicError('Los datos cambiaron en otra pantalla. Actualizá el intercambio antes de volver a guardar.');
+    }
+
+    await client.query(
+      `UPDATE exchanges SET event_date = $2, registration_deadline = $3, budget_amount = $4,
+              description = $5, updated_at = now() WHERE id = $1`,
+      [exchangeId, updated.eventDate, updated.registrationDeadline, updated.budgetAmount, updated.description],
+    );
+    if (updated.registrationDeadline > current.registrationDeadline) {
+      await client.query(
+        `UPDATE invitations
+         SET expires_at = GREATEST(expires_at, (($2::date + 31)::timestamp AT TIME ZONE 'America/Costa_Rica') - interval '1 millisecond')
+         WHERE exchange_id = $1 AND revoked_at IS NULL`,
+        [exchangeId, updated.registrationDeadline],
+      );
+    }
+    await client.query(
+      `INSERT INTO exchange_settings (exchange_id, change_notice, change_notice_at)
+       VALUES ($1, $2, now())
+       ON CONFLICT (exchange_id) DO UPDATE
+       SET change_notice = EXCLUDED.change_notice, change_notice_at = EXCLUDED.change_notice_at`,
+      [exchangeId, notice],
+    );
+  });
 }
 
 /**
