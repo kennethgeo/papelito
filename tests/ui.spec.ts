@@ -51,6 +51,23 @@ test('calendario privado y presupuesto acordado con confirmación',async({page})
   await expect(page.getByRole('heading',{name:'Fiesta con mi gente',exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading',{name:'Fiesta con mi gente',exact:true})).toBeVisible();
+  await page.getByText(/^Cómo funciona este intercambio/).click();
+  const details = page.locator('.exchange-details-editor');
+  await details.getByLabel('Fecha de entrega o reunión').fill('2099-12-26');
+  await details.getByLabel('Cierre de inscripciones').fill('2099-12-27');
+  await details.getByRole('button', {name:'Guardar datos del intercambio'}).click();
+  await expect(details.getByRole('alert')).toContainText('La inscripción debe cerrar antes');
+  await details.getByLabel('Cierre de inscripciones').fill('2099-12-20');
+  await details.getByLabel('Presupuesto por regalo (CRC)', {exact:true}).fill('17500');
+  await details.getByLabel('Descripción (opcional)', {exact:true}).fill('Podemos reunirnos en el salón.');
+  await details.getByRole('button', {name:'Guardar datos del intercambio'}).click();
+  await expect(details.getByRole('status')).toHaveText('Datos del intercambio guardados.');
+  await page.reload();
+  await expect(page.locator('.exchange-invitation')).toContainText('Podemos reunirnos en el salón.');
+  await expect(page.locator('.event-facts')).toContainText(/17\s?500/);
+  await page.getByText(/^Cómo funciona este intercambio/).click();
+  await expect(details.getByLabel('Fecha de entrega o reunión')).toHaveValue('2099-12-26');
+  await expect(details.getByLabel('Cierre de inscripciones')).toHaveValue('2099-12-20');
   await noOverflow(page);
 });
 

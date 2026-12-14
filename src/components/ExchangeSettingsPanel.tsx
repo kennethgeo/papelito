@@ -4,6 +4,7 @@ import { useOptionalRealData } from "@/context/RealDataContext";
 import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { callServerAction } from "@/lib/client-actions";
 import { saveExchangeSettingsAction } from "@/lib/data/organization-actions";
+import { ExchangeDetailsEditor } from "./ExchangeDetailsEditor";
 import {
   DEFAULT_EXCHANGE_SETTINGS,
   IDEAS_NOTE_MAX,
@@ -104,6 +105,7 @@ export function ExchangeSettingsPanel({ exchange }: { exchange: Exchange }) {
       <details>
         <summary>Cómo funciona este intercambio · {LEVELS.find((item) => item.key === saved.level)?.title}</summary>
         <p>{summary}</p>
+        {editable && <ExchangeDetailsEditor exchange={exchange} />}
         {!saved.ideas && !editable && (
           <p className="field-help">No hace falta preparar ideas de regalo en Papelito para este intercambio.</p>
         )}

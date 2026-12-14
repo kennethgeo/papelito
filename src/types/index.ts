@@ -94,7 +94,7 @@ export interface Exchange {
   ownPaperState?: OwnPaperState;
   /** What the exchange includes; absent means «Completo». */
   settings?: import('@/lib/exchange-settings').ExchangeSettings;
-  /** The last settings change made after the current draw. */
+  /** The last change announced to the group since the current draw, if any. */
   settingsNotice?: string | null;
 }
 

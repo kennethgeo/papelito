@@ -9,7 +9,8 @@ process.env.NODE_ENV = 'test';
 process.env.INVITATION_TOKEN_SECRET = randomBytes(32).toString('hex');
 const { setTestDbAdapter } = await import('../src/lib/db/client.ts');
 const { getOrCreateProfile, recordConsent, exportUserData, revokeConsent } = await import('../src/lib/repositories/profiles.ts');
-const { createExchangeWithInvitation, acceptInvitationAtomic, manageMemberStatus } = await import('../src/lib/repositories/exchanges.ts');
+const { createExchangeWithInvitation, acceptInvitationAtomic, manageMemberStatus, updateExchangeDetails, getExchangeDetails, getInvitationPreview, regenerateExchangeInvitation } = await import('../src/lib/repositories/exchanges.ts');
+const { exchangeDetailsOf } = await import('../src/lib/exchange-details.ts');
 const { executeAndCommitDraw } = await import('../src/lib/repositories/draw.ts');
 const { getMyAssignment } = await import('../src/lib/repositories/assignments.ts');
 const { getAnonymousThreads, sendAnonymousMessage, saveGiftPreferences } = await import('../src/lib/repositories/social.ts');
@@ -101,6 +102,52 @@ try {
   const afterThreeDays = deliveries;
   await service.sendDueReminders(new Date('2099-12-23T15:00:00Z'), mock); assert(deliveries > afterThreeDays);
   console.log('PASS recordatorios: horario de Costa Rica, cierre de inscripción, entrega a tres/un día y ejecución repetida sin duplicados.');
+
+  const beforeEdit = { eventDate: '2099-08-24', registrationDeadline: '2099-08-10', budgetAmount: 10000, description: '' };
+  const edited = await createExchangeWithInvitation('a', { ...input, ...beforeEdit });
+  const editedId = edited.exchangeId;
+  const renewed = await regenerateExchangeInvitation(editedId, 'a');
+  const schedule = { ...beforeEdit, eventDate: '2099-10-24', registrationDeadline: '2099-10-10' };
+  await acceptInvitationAtomic(renewed.inviteToken, 'b');
+  await manageMemberStatus(editedId, 'b', 'approved', 'a');
+  await assert.rejects(() => updateExchangeDetails(editedId, 'b', schedule, beforeEdit), /organiza/);
+  await assert.rejects(() => updateExchangeDetails(editedId, 'outsider', schedule, beforeEdit), /disponible/);
+  await assert.rejects(() => updateExchangeDetails(editedId, 'a', { ...schedule, registrationDeadline: '2099-10-25' }, beforeEdit), /antes o el día/);
+  await assert.rejects(() => updateExchangeDetails(editedId, 'a', { ...schedule, eventDate: '2099-09-31' }, beforeEdit), /válida/);
+  await assert.rejects(() => updateExchangeDetails(editedId, 'a', { ...schedule, budgetAmount: 0.001 }, beforeEdit), /presupuesto/);
+  await assert.rejects(() => updateExchangeDetails(editedId, 'a', { ...schedule, description: 'x'.repeat(501) }, beforeEdit), /descripción/);
+  await updateExchangeDetails(editedId, 'a', schedule, beforeEdit);
+  await assert.rejects(() => updateExchangeDetails(editedId, 'a', { ...schedule, description: 'Edición obsoleta' }, beforeEdit), /cambiaron/);
+  assert.match((await getExchangeDetails(editedId, 'b')).exchange.settingsNotice, /cierre de inscripción/);
+  const extendedDate = new Date('2099-10-09T15:00:00Z');
+  assert.equal((await getInvitationPreview(edited.inviteToken, extendedDate)).valid, false, 'El enlace revocado no reaparece.');
+  assert.equal((await getInvitationPreview(renewed.inviteToken, extendedDate)).valid, true, 'El enlace vigente acompaña la ampliación del plazo.');
+  assert.equal((await service.sendDueReminders(new Date('2099-08-09T15:00:00Z'), mock)).delivered, 0);
+  assert.equal((await service.sendDueReminders(extendedDate, mock)).delivered, 1);
+  await acceptInvitationAtomic(renewed.inviteToken, 'c', extendedDate);
+  await manageMemberStatus(editedId, 'c', 'approved', 'a');
+  await executeAndCommitDraw(editedId, 'a', 0);
+  const assignmentState = async () => (await query(
+    'SELECT id, giver_id, receiver_id, draw_version_id, revealed_at FROM assignments WHERE exchange_id = $1 ORDER BY id',
+    [editedId],
+  )).rows;
+  const originalPairs = await assignmentState();
+  const rescheduled = { ...schedule, eventDate: '2099-11-02', budgetAmount: 17500, description: 'Nos vemos en el salón.' };
+  await updateExchangeDetails(editedId, 'a', rescheduled, schedule);
+  assert.deepEqual(await assignmentState(), originalPairs);
+  const memberView = (await getExchangeDetails(editedId, 'b')).exchange;
+  assert.deepEqual(exchangeDetailsOf(memberView), rescheduled);
+  assert.match(memberView.settingsNotice, /fecha de entrega.*presupuesto.*descripción/);
+  assert.equal((await getMyAssignment(editedId, 'b')).budgetAmount, 17500);
+  await assert.rejects(() => updateExchangeDetails(editedId, 'a', { ...rescheduled, registrationDeadline: '2099-10-11' }, rescheduled), /antes de cerrar/);
+  assert.equal((await service.sendDueReminders(new Date('2099-10-21T15:00:00Z'), mock)).delivered, 0);
+  const newReminder = new Date('2099-10-30T15:00:00Z');
+  assert.equal((await service.sendDueReminders(newReminder, mock)).delivered, 1);
+  assert.equal((await service.sendDueReminders(newReminder, mock)).delivered, 0);
+  assert.equal((await service.sendDueReminders(new Date('2099-11-01T15:00:00Z'), mock)).delivered, 1);
+  await query("UPDATE exchanges SET status = 'finalizado' WHERE id = $1", [editedId]);
+  await assert.rejects(() => updateExchangeDetails(editedId, 'a', schedule, rescheduled), /cerró/);
+  console.log('PASS edición por organizador: permisos, validación, conflicto, enlace vigente, sorteo intacto y recordatorios en las fechas nuevas.');
 
   // Bounded runs: a cap per run, the rest on the next run, no duplicates,
   // never-attempted people first and no batch slots taken by people without consent.

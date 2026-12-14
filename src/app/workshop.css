@@ -1133,6 +1133,9 @@ html:has(.install-welcome[open]) { overflow:hidden; }
 .level-choice small,.level-parts small { display:block;color:var(--text-secondary);margin-top:4px;font-size:14px;line-height:1.35; }
 .exchange-settings { margin-top:1rem;border-left:5px solid #C6B7D0; }
 .exchange-settings form .paper-button { margin-top:.5rem; }
+.exchange-details-editor { margin: 1rem 0 1.5rem; }
+.exchange-details-editor fieldset { border: 1px solid var(--border-subtle); border-radius: 8px; padding: 16px; margin: 0; min-width: 0; }
+.exchange-details-editor legend { font-weight: 700; padding: 0 6px; }
 .paper-ideas-shortcut { margin-top:1rem; }
 .paper-ideas-shortcut > summary { min-height:44px;padding:.6rem 0;cursor:pointer;font-weight:700; }
 .group-ideas { margin-top:1rem; }
