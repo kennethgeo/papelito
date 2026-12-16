@@ -3,11 +3,12 @@
 import { useEffect } from "react";
 import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { useOptionalRealData } from "@/context/RealDataContext";
-import { THEME_CONFIG } from "@/lib/theme";
+import { getThemeMeta, THEME_CONFIG, themeClassNames, themeVariantForId } from "@/lib/theme";
 import { formatEventDate, formatMoney } from "@/lib/event-dates";
 import { getCostaRicaTodayDate } from "@/lib/date/costa-rica";
 import { countdownText } from "@/lib/calendar";
 import { PaperIllustration } from "@/components/PaperIllustration";
+import { ThemeCornerMotifs } from "@/components/themes";
 import { AnonymousMessages } from "@/components/AnonymousMessages";
 import { ExchangeCalendar } from "@/components/ExchangeCalendar";
 import { BudgetPoll, POLL_CONTROL_ID, POLL_SECTION_ID, RepresentedParticipants, useBudgetPoll } from "@/components/SelectedExchangeTools";
@@ -126,8 +127,15 @@ export function ExchangeDetailView() {
   const stageOffersWish = stage.action?.kind === "add_wishes";
   const showWishShortcut = canAddWish && !stageOffersWish;
 
+  const variant = themeVariantForId(ex.id);
+  const themeMeta = getThemeMeta(ex.selectedTheme);
+
   return (
-    <div className={`workshop-page occasion-${ex.selectedTheme}`}>
+    <div
+      className={`workshop-page ${themeClassNames(ex.selectedTheme, ex.id)}`}
+      data-theme={ex.selectedTheme}
+      data-theme-variant={variant}
+    >
       <div className="section-heading">
         <button className="paper-text-button back-link" onClick={() => goBack?.("intercambios_lista")}>
           ← Mis intercambios
@@ -139,9 +147,14 @@ export function ExchangeDetailView() {
         )}
       </div>
       <header className={`exchange-invitation${showWishShortcut ? " has-wish" : ""}`}>
+        <ThemeCornerMotifs theme={ex.selectedTheme} variant={variant} exchangeId={ex.id} surface="header" />
         <div>
           <p className="workshop-step">
-            {closed ? "Un recuerdo compartido" : drawn ? "El secreto ya está repartido" : "Reuní a tu gente"}
+            {closed
+              ? themeMeta.phrases.detailKickerClosed
+              : drawn
+                ? themeMeta.phrases.detailKickerDrawn
+                : themeMeta.phrases.detailKickerOpen}
           </p>
           <h1>{ex.name}</h1>
           <p className="occasion-label">{THEME_CONFIG[ex.selectedTheme].label}</p>
@@ -172,7 +185,7 @@ export function ExchangeDetailView() {
             </div>
           )}
         </div>
-        <PaperIllustration theme={ex.selectedTheme} />
+        <PaperIllustration theme={ex.selectedTheme} exchangeId={ex.id} />
       </header>
       {canEnter && ex.drawNotice && (
         <p className="next-note" role="status">

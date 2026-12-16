@@ -6,7 +6,9 @@ import { useOptionalRealData } from '@/context/RealDataContext';
 import { buildDashboard, type DashboardItem } from '@/lib/dashboard/next-action';
 import { getCostaRicaTodayDate } from '@/lib/date/costa-rica';
 import { PaperIllustration } from '@/components/PaperIllustration';
+import { ThemeCardMotif, ThemeCornerMotifs } from '@/components/themes';
 import { InstallGuide } from '@/components/InstallGuide';
+import { themeVariantForId } from '@/lib/theme';
 
 type RoleFilter = 'todos' | 'organizo' | 'invitaron';
 
@@ -34,12 +36,16 @@ function ExchangeCard({ item, onOpen }: { item: DashboardItem; onOpen: () => voi
   const people = `${count} ${count === 1 ? 'persona' : 'personas'}`;
   const role = exchange.isCurrentUserOrganizer ? 'Organizás' : `Te invitó ${exchange.organizerName}`;
   const unopened = action.kind === 'open_paper';
+  const variant = themeVariantForId(exchange.id);
   return (
     <button
-      className={`paper-invitation paper-invitation--${exchange.selectedTheme}${unopened ? ' paper-invitation--unopened' : ''}`}
+      className={`paper-invitation paper-invitation--${exchange.selectedTheme} occasion-${exchange.selectedTheme} theme-variant-${variant}${unopened ? ' paper-invitation--unopened' : ''}`}
+      data-theme={exchange.selectedTheme}
+      data-theme-variant={variant}
       aria-label={`${exchange.name}. Entrega el ${date.full}. ${role}, ${people}. ${[action.text, action.due].filter(Boolean).join('. ')}.`}
       onClick={onOpen}
     >
+      <ThemeCardMotif theme={exchange.selectedTheme} variant={variant} />
       <span className="paper-date-stamp" aria-hidden="true"><strong>{date.day}</strong><span>{date.month}</span></span>
       <span className="paper-invitation-body">
         <strong>{exchange.name}</strong>
@@ -101,21 +107,32 @@ export function PaperDashboard() {
       ) : (
         <div className="paper-board">
           <div className="paper-board-now">
-            {envelope && (
-              <section className="paper-envelope" aria-label="Tu papelito sin abrir">
-                <div className="paper-envelope-art"><PaperIllustration theme={envelope.selectedTheme} /></div>
-                <div className="paper-envelope-body">
-                  <div className="paper-envelope-text">
-                    <p>Tu papelito sin abrir</p>
-                    <h2>{envelope.name}</h2>
+            {envelope && (() => {
+              const envelopeVariant = themeVariantForId(envelope.id);
+              return (
+                <section
+                  className={`paper-envelope occasion-${envelope.selectedTheme} theme-variant-${envelopeVariant}`}
+                  data-theme={envelope.selectedTheme}
+                  data-theme-variant={envelopeVariant}
+                  aria-label="Tu papelito sin abrir"
+                >
+                  <ThemeCornerMotifs theme={envelope.selectedTheme} variant={envelopeVariant} surface="header" />
+                  <div className="paper-envelope-art">
+                    <PaperIllustration theme={envelope.selectedTheme} exchangeId={envelope.id} />
                   </div>
-                  <div className="paper-envelope-actions">
-                    <button className="paper-button" onClick={() => navigate?.('asignacion_revelar', envelope.id)}>Abrir mi papelito</button>
-                    <button className="paper-text-button" onClick={() => navigate?.('intercambio_detalle', envelope.id)}>Ver intercambio</button>
+                  <div className="paper-envelope-body">
+                    <div className="paper-envelope-text">
+                      <p>Tu papelito sin abrir</p>
+                      <h2>{envelope.name}</h2>
+                    </div>
+                    <div className="paper-envelope-actions">
+                      <button className="paper-button" onClick={() => navigate?.('asignacion_revelar', envelope.id)}>Abrir mi papelito</button>
+                      <button className="paper-text-button" onClick={() => navigate?.('intercambio_detalle', envelope.id)}>Ver intercambio</button>
+                    </div>
                   </div>
-                </div>
-              </section>
-            )}
+                </section>
+              );
+            })()}
             {tasks.length > 0 && (
               <section className="paper-tasks" aria-labelledby="board-tasks">
                 <div className="paper-tasks-heading">

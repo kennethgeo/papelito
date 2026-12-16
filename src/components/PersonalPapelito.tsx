@@ -5,7 +5,10 @@ import { choosePersonalPapelitoWishAction, openPersonalPapelitoAction, previewPe
 import { formatTimestamp } from "@/lib/date/timestamps";
 import { formatEventDate, formatMoney } from "@/lib/event-dates";
 import { ideasElsewhere } from "@/lib/exchange-settings";
+import { getThemeMeta, getThemeVariant, normalizeThemeKey, type ThemeVariant } from "@/lib/theme";
 import type { PersonalLinkPreview, PersonalPapelito as Papelito } from "@/lib/repositories/personal-links";
+import { PaperIllustration } from "./PaperIllustration";
+import { ThemeCornerMotifs, ThemeSealEmblem } from "./themes";
 
 const TOKEN = /^[0-9a-f]{64}$/;
 const TASTES = [
@@ -71,9 +74,19 @@ function Facts({ preview }: { preview: Extract<PersonalLinkPreview, { eventDate:
  * adult). Opening is an explicit tap: it records the time, and the page shows
  * when the papelito was first opened, so an opening by someone else is visible.
  */
-export function PersonalPapelito() {
-  const [view, setView] = useState<View>({ phase: "loading" });
-  const [papelito, setPapelito] = useState<Papelito | null>(null);
+export function PersonalPapelito({
+  initialPreview,
+  initialPapelito = null,
+}: {
+  initialPreview?: PersonalLinkPreview;
+  initialPapelito?: Papelito | null;
+} = {}) {
+  const [view, setView] = useState<View>(() =>
+    initialPreview
+      ? { phase: "ready", token: "preview-token", preview: initialPreview }
+      : { phase: "loading" }
+  );
+  const [papelito, setPapelito] = useState<Papelito | null>(initialPapelito);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [choiceMessage, setChoiceMessage] = useState("");
@@ -91,11 +104,12 @@ export function PersonalPapelito() {
   }, []);
 
   useEffect(() => {
+    if (initialPreview) return;
     queueMicrotask(() => void check());
     const onHashChange = () => void check();
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
-  }, [check]);
+  }, [check, initialPreview]);
 
   async function open(token: string) {
     if (inFlight.current) return;
@@ -168,9 +182,21 @@ export function PersonalPapelito() {
       </div>
     );
   }
+
+  const themeKey = normalizeThemeKey(preview.theme);
+  const variant: ThemeVariant = preview.themeVariant ?? 0;
+  const meta = getThemeMeta(themeKey);
+  const spec = getThemeVariant(themeKey, undefined, variant);
+
   if (preview.state === "closed") {
     return (
-      <div className="join-body">
+      <div
+        className={`join-body personal-themed-card occasion-${themeKey} theme-variant-${variant}`}
+        data-theme={themeKey}
+        data-theme-variant={variant}
+      >
+        <ThemeCornerMotifs theme={themeKey} variant={variant} surface="personal" />
+        <span className="join-theme-badge">{meta.label}</span>
         <p className="workshop-step">{preview.exchangeName}</p>
         <h1>Este intercambio ya terminó.</h1>
         <p>Gracias por participar, {preview.alias}.</p>
@@ -179,7 +205,13 @@ export function PersonalPapelito() {
   }
   if (preview.state === "waiting") {
     return (
-      <div className="join-body">
+      <div
+        className={`join-body personal-themed-card occasion-${themeKey} theme-variant-${variant}`}
+        data-theme={themeKey}
+        data-theme-variant={variant}
+      >
+        <ThemeCornerMotifs theme={themeKey} variant={variant} surface="personal" />
+        <span className="join-theme-badge">{meta.label}</span>
         <p className="workshop-step">{preview.exchangeName}</p>
         <h1>Hola, {preview.alias}.</h1>
         <p>
@@ -198,13 +230,22 @@ export function PersonalPapelito() {
   const tastes = papelito ? TASTES.filter(([key]) => papelito.preferences[key]) : [];
   const firstOpened = papelito ? formatTimestamp(papelito.firstOpenedAt, { dateStyle: "long", timeStyle: "short" }) : "";
   return (
-    <div className="join-body">
+    <div
+      className={`join-body personal-themed-card occasion-${themeKey} theme-variant-${variant}`}
+      data-theme={themeKey}
+      data-theme-variant={variant}
+    >
+      <ThemeCornerMotifs theme={themeKey} variant={variant} surface="personal" />
+      <span className="join-theme-badge">{meta.label}</span>
       <p className="workshop-step">{preview.exchangeName}</p>
       <h1>Hola, {preview.alias}.</h1>
       {!papelito ? (
         <>
-          <p>Tu papelito está listo. Tocá el botón para ver a quién le regalás.</p>
+          <p>{meta.phrases.personalClosedLead}</p>
           <Facts preview={preview} />
+          <div className="personal-envelope-wrap" aria-hidden="true">
+            <PaperIllustration theme={themeKey} variant={variant} className="personal-envelope-art" />
+          </div>
           <div className="personal-open">
             <button className="paper-button" type="button" onClick={() => void open(token)} disabled={busy}>
               {busy ? "Abriendo…" : "Abrir mi papelito"}
@@ -215,9 +256,14 @@ export function PersonalPapelito() {
         </>
       ) : (
         <section className="personal-result" aria-live="polite">
+          <span className="personal-result-ribbon" aria-hidden="true" />
+          <span className="personal-result-seal" aria-hidden="true">
+            <ThemeSealEmblem theme={themeKey} ink={spec.sealInk} />
+          </span>
           <p className="personal-label">Le regalás a</p>
           <h2 className="personal-receiver">{papelito.receiverAlias}</h2>
           {papelito.receiverName && papelito.receiverName !== papelito.receiverAlias && <p className="personal-receiver-name">{papelito.receiverName}</p>}
+          <p className="personal-theme-lead">{meta.phrases.personalOpenLead}</p>
           <p>Presupuesto acordado: <strong>{formatMoney(papelito.budgetAmount, papelito.currency)}</strong></p>
           {papelito.drawNotice && <p className="confirmation-note">Aviso del sorteo: {papelito.drawNotice}</p>}
           {papelito.settingsNotice && <p className="confirmation-note">{papelito.settingsNotice}</p>}
@@ -232,31 +278,31 @@ export function PersonalPapelito() {
           {papelito.ideasEnabled === false ? (
             <section className="personal-section">
               <h3>Sus ideas de regalo</h3>
-              <p>{papelito.ideasNote ? ideasElsewhere(papelito.ideasNote) :"En este intercambio, las ideas de regalo se comparten fuera de Papelito. Preguntale a quien organiza."}</p>
+              <p>{papelito.ideasNote ? ideasElsewhere(papelito.ideasNote) : "En este intercambio, las ideas de regalo se comparten fuera de Papelito. Preguntale a quien organiza."}</p>
             </section>
           ) : (
-          <section className="personal-section">
-            <h3>Sus ideas de regalo</h3>
-            {papelito.wishes.length > 0 && <p className="field-help">Marcá las ideas que pensás regalar. Se guardan en este papelito; no avisamos a la persona que recibe el regalo ni mostramos tu elección en la cuenta de quien te inscribió. Quien tenga este enlace puede verla.</p>}
-            {papelito.wishes.length === 0 ? (
-              <p>Todavía no compartió ideas. Podés guiarte por sus gustos o preguntarle a quien organiza.</p>
-            ) : (
-              <ul className="personal-wishes">
-                {papelito.wishes.map((wish) => (
-                  <li key={wish.id}>
-                    <strong>{wish.title}</strong>
-                    {wish.description && <p>{wish.description}</p>}
-                    {wish.hasPhoto && <WishPhotoByLink token={token} wishId={wish.id} title={wish.title} />}
-                    {wish.url && <a href={wish.url} target="_blank" rel="noopener noreferrer">Ver referencia en la tienda</a>}
-                    <label className="personal-wish-choice">
-                      <input type="checkbox" checked={wish.chosen} disabled={busy} onChange={event => void choose(token, wish.id, event.target.checked)} />
-                      <span>{wish.chosen ? "Regalo elegido" : "Elegir este regalo"}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+            <section className="personal-section">
+              <h3>Sus ideas de regalo</h3>
+              {papelito.wishes.length > 0 && <p className="field-help">Marcá las ideas que pensás regalar. Se guardan en este papelito; no avisamos a la persona que recibe el regalo ni mostramos tu elección en la cuenta de quien te inscribió. Quien tenga este enlace puede verla.</p>}
+              {papelito.wishes.length === 0 ? (
+                <p>Todavía no compartió ideas. Podés guiarte por sus gustos o preguntarle a quien organiza.</p>
+              ) : (
+                <ul className="personal-wishes">
+                  {papelito.wishes.map((wish) => (
+                    <li key={wish.id}>
+                      <strong>{wish.title}</strong>
+                      {wish.description && <p>{wish.description}</p>}
+                      {wish.hasPhoto && <WishPhotoByLink token={token} wishId={wish.id} title={wish.title} />}
+                      {wish.url && <a href={wish.url} target="_blank" rel="noopener noreferrer">Ver referencia en la tienda</a>}
+                      <label className="personal-wish-choice">
+                        <input type="checkbox" checked={wish.chosen} disabled={busy} onChange={event => void choose(token, wish.id, event.target.checked)} />
+                        <span>{wish.chosen ? "Regalo elegido" : "Elegir este regalo"}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
           {choiceMessage && <p role="status" className="workshop-success">{choiceMessage}</p>}
           {error && <p role="alert" className="workshop-error">{error}</p>}

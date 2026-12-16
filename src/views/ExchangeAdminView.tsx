@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { useOptionalRealData } from "@/context/RealDataContext";
-import { THEME_CONFIG } from "@/lib/theme";
+import { themeClassNames } from "@/lib/theme";
+import { ThemePicker } from "@/components/ThemePicker";
 import { formatEventDate } from "@/lib/event-dates";
 import { getCostaRicaTodayDate } from "@/lib/date/costa-rica";
-import type { Exchange, ThemeKey } from "@/types";
+import type { Exchange } from "@/types";
 import { ExchangeLifecycleControls } from "@/components/ExchangeLifecycleControls";
 import { InvitationQR } from "@/components/InvitationQR";
 import { RepeatExchange } from "@/components/RepeatExchange";
@@ -425,34 +426,24 @@ export function ExchangeAdminView() {
             <ExchangeDetailsEditor exchange={ex} />
           </div>
           <div className="admin-block">
-            <fieldset className="theme-picker">
-              <legend>Tema de la celebración</legend>
-              <div>
-                {(Object.keys(THEME_CONFIG) as ThemeKey[]).map((t) => (
-                  <button
-                    className={`theme-choice occasion-${t}`}
-                    aria-pressed={ex.selectedTheme === t}
-                    disabled={!!busy}
-                    key={t}
-                    onClick={() =>
-                      void run(
-                        "theme",
-                        "theme",
-                        async () => {
-                          if (real) return real.updateExchangeTheme(ex.id, t);
-                          demo?.updateExchangeTheme(ex.id, t);
-                          return true;
-                        },
-                        "Tema actualizado.",
-                      )
-                    }
-                  >
-                    <span className="theme-swatch" aria-hidden="true" />
-                    {THEME_CONFIG[t].label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <ThemePicker
+              value={ex.selectedTheme}
+              onChange={(t) =>
+                void run(
+                  "theme",
+                  "theme",
+                  async () => {
+                    if (real) return real.updateExchangeTheme(ex.id, t);
+                    demo?.updateExchangeTheme(ex.id, t);
+                    return true;
+                  },
+                  "Tema actualizado.",
+                )
+              }
+              legend="Tema de la celebración"
+              labelMode="full"
+              disabled={!!busy}
+            />
             {feedbackAt("theme")}
           </div>
         </>
@@ -779,7 +770,7 @@ export function ExchangeAdminView() {
   };
 
   return (
-    <div className={`workshop-page admin-page occasion-${ex.selectedTheme}`}>
+    <div className={`workshop-page admin-page ${themeClassNames(ex.selectedTheme, ex.id)}`} data-theme={ex.selectedTheme}>
       <div className="admin-topbar">
         {section ? (
           <button className="paper-text-button back-link" onClick={backToMenu}>

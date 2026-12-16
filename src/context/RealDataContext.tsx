@@ -110,8 +110,8 @@ interface RealDataContextType {
     registrationDeadline: string;
     budgetAmount: number;
     currency: "CRC" | "USD";
-    suggestedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
-    selectedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
+    suggestedTheme: ThemeKey;
+    selectedTheme: ThemeKey;
     requiresApproval: boolean;
     clientRequestId?: string;
     level?: "solo_sorteo" | "con_ideas" | "completo";
@@ -486,8 +486,8 @@ export function RealDataProvider({
     registrationDeadline: string;
     budgetAmount: number;
     currency: "CRC" | "USD";
-    suggestedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
-    selectedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
+    suggestedTheme: ThemeKey;
+    selectedTheme: ThemeKey;
     requiresApproval: boolean;
     clientRequestId?: string;
     level?: "solo_sorteo" | "con_ideas" | "completo";

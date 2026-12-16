@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./paper.css";
 import "./workshop.css";
+import "./themes.css";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { VersionWatcher } from "@/components/VersionWatcher";
 import { SHARE_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";

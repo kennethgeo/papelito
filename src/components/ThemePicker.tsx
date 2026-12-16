@@ -1,0 +1,54 @@
+"use client";
+
+import type { ReactNode } from "react";
+import type { ThemeKey } from "@/types";
+import { THEME_CONFIG, THEME_KEYS } from "@/lib/theme";
+import { ThemeMiniPreview } from "./themes";
+
+interface ThemePickerProps {
+  value: ThemeKey;
+  onChange: (theme: ThemeKey) => void;
+  legend: string;
+  labelMode?: "short" | "full";
+  disabled?: boolean;
+  help?: ReactNode;
+}
+
+export function ThemePicker({
+  value,
+  onChange,
+  legend,
+  labelMode = "full",
+  disabled = false,
+  help,
+}: ThemePickerProps) {
+  return (
+    <fieldset className="theme-picker">
+      <legend>{legend}</legend>
+      <div className="theme-picker-grid">
+        {THEME_KEYS.map((key) => {
+          const meta = THEME_CONFIG[key];
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={value === key}
+              disabled={disabled}
+              data-theme-option={key}
+              className={`theme-choice theme-choice--rich occasion-${key} theme-variant-0`}
+              onClick={() => onChange(key)}
+            >
+              <span className="theme-mini" aria-hidden="true">
+                <ThemeMiniPreview theme={key} variant={0} />
+              </span>
+              <span className="theme-choice-text">
+                {labelMode === "full" ? meta.label : meta.shortLabel}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {help && <p className="field-help">{help}</p>}
+    </fieldset>
+  );
+}

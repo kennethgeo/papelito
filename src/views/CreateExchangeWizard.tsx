@@ -5,8 +5,10 @@ import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { useOptionalRealData } from "@/context/RealDataContext";
 import { newRequestId } from "@/lib/request-id";
 import { PaperIllustration } from "@/components/PaperIllustration";
+import { ThemePicker } from "@/components/ThemePicker";
+import { ThemeCornerMotifs } from "@/components/themes";
 import type { ThemeKey, Currency } from "@/types";
-import { inferThemeFromDate, THEME_CONFIG } from "@/lib/theme";
+import { inferThemeFromDate, THEME_CONFIG, themeVariantForId } from "@/lib/theme";
 import {
   addCalendarDays,
   costaRicaDate,
@@ -250,30 +252,13 @@ export function CreateExchangeWizard() {
                   </select>
                 </label>
               </div>
-              <fieldset className="theme-picker">
-                <legend>Una ocasión, su propio papelito</legend>
-                <div>
-                  {(Object.keys(THEME_CONFIG) as ThemeKey[]).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={theme === key}
-                      className={`theme-choice occasion-${key}`}
-                      onClick={() => setManualTheme(key)}
-                    >
-                      <span className="theme-swatch" aria-hidden="true" />
-                      {key === "general"
-                        ? "Para celebrar"
-                        : key === "amistad"
-                          ? "Amistad"
-                          : key === "cumpleanos"
-                            ? "Cumpleaños"
-                            : "Navidad"}
-                    </button>
-                  ))}
-                </div>
-                <p className="field-help">
-                  {manualTheme ? (
+              <ThemePicker
+                value={theme}
+                onChange={setManualTheme}
+                legend="Una ocasión, su propio papelito"
+                labelMode="short"
+                help={
+                  manualTheme ? (
                     <button
                       className="paper-text-button"
                       type="button"
@@ -283,9 +268,9 @@ export function CreateExchangeWizard() {
                     </button>
                   ) : (
                     inferred.reason
-                  )}
-                </p>
-              </fieldset>
+                  )
+                }
+              />
               <fieldset className="level-picker">
                 <legend>¿Qué tan detallado lo quieren?</legend>
                 {START_LEVELS.map((item) => (
@@ -432,12 +417,21 @@ export function CreateExchangeWizard() {
           )}
         </section>
         <aside
-          className="invitation-preview"
+          className={`invitation-preview occasion-${theme} theme-variant-${themeVariantForId(name.trim() || "preview")}`}
           aria-label="Vista previa del tema"
+          data-theme={theme}
         >
+          <ThemeCornerMotifs
+            theme={theme}
+            variant={themeVariantForId(name.trim() || "preview")}
+            surface="join"
+          />
           <div className="preview-pin" aria-hidden="true" />
           <p>Hay un papelito para tu gente.</p>
-          <PaperIllustration theme={theme} />
+          <PaperIllustration
+            theme={theme}
+            variant={themeVariantForId(name.trim() || "preview")}
+          />
           <strong>{name.trim() || "Tu próxima celebración"}</strong>
           <span>{formatEventDate(eventDate)}</span>
           <small>{THEME_CONFIG[theme].tagline}</small>

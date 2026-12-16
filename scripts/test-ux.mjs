@@ -8,8 +8,17 @@ const {
   suggestedEventDates,
   validateExchangeDraft,
 } = await import("../src/lib/event-dates.ts");
-const { inferThemeFromDate, resolveExchangeTheme } =
-  await import("../src/lib/theme.ts");
+const {
+  inferThemeFromDate,
+  resolveExchangeTheme,
+  THEME_CONFIG,
+  THEME_KEYS,
+  isThemeKey,
+  getThemeMeta,
+  getThemeVariant,
+  themeVariantForId,
+  themeClassNames,
+} = await import("../src/lib/theme.ts");
 const { callServerAction, callServerRead } = await import("../src/lib/client-actions.ts");
 
 assert.equal(isCalendarDate("2028-02-29"), true);
@@ -154,3 +163,58 @@ const outcome = await dest.shareInEach(["g-futbol", "g-oficina", "g-soporte", "g
 assert.deepEqual(shareCalls, ["g-futbol", "g-oficina", "g-soporte"]);
 assert.deepEqual(outcome, { shared: ["g-futbol"], failed: [{ exchangeId: "g-oficina", error: "Sin conexión ficticia." }, { exchangeId: "g-soporte", error: "Se perdió la conexión." }] });
 console.log("PASS destinos de un deseo nuevo: elegibles marcados, ninguno agregado sin verse, avisos, botón y reparto por grupo con pendientes");
+
+// --- Deterministic theme variants, modular catalog & WCAG contrast ---
+function hexLum(hex) {
+  const [r, g, b] = hex.slice(1).match(/../g).map((p) => {
+    const v = parseInt(p, 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function hexContrast(a, b) {
+  const l1 = hexLum(a);
+  const l2 = hexLum(b);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+assert.equal(themeVariantForId(undefined), 0);
+assert.equal(themeVariantForId(null), 0);
+assert.equal(themeVariantForId(""), 0);
+assert.equal(themeVariantForId("exc-navidad-2026"), themeVariantForId("exc-navidad-2026"));
+
+const probeIds = Array.from({ length: 24 }, (_, idx) => `exc-grupo-${idx + 1}`);
+const seenVariants = new Set(probeIds.map((id) => themeVariantForId(id)));
+assert.deepEqual([...seenVariants].sort(), [0, 1, 2], "FNV-1a debe repartir en las 3 variantes");
+assert.equal(
+  themeClassNames("navidad", "exc-navidad-2026"),
+  `occasion-navidad theme-variant-${themeVariantForId("exc-navidad-2026")}`,
+);
+assert.equal(isThemeKey("inexistente"), false);
+assert.equal(getThemeMeta("inexistente").key, "general");
+
+for (const key of THEME_KEYS) {
+  const meta = THEME_CONFIG[key];
+  assert.ok(isThemeKey(key));
+  assert.ok(meta.motifs.length >= 4, `${key} debe tener al menos 4 motivos`);
+  assert.equal(meta.variants.length, 3, `${key} debe tener 3 variantes`);
+  assert.equal(new Set(meta.variants.map((v) => v.name)).size, 3, `${key} variantes con nombre propio`);
+  for (const colorKey of ["paper", "accent", "ribbon", "seal", "detail"]) {
+    assert.ok(meta.palette[colorKey].name.trim().length > 0, `${key}.palette.${colorKey}.name`);
+    assert.match(meta.palette[colorKey].hex, /^#[0-9A-Fa-f]{6}$/);
+  }
+  for (const phrase of Object.values(meta.phrases)) {
+    assert.ok(phrase.trim().length > 0, `${key} frases no vacías`);
+  }
+  assert.ok(hexContrast("#46245D", meta.palette.paper.hex) >= 4.5, `${key} tinta #46245D sobre paper`);
+  assert.ok(hexContrast(meta.palette.accent.hex, meta.palette.paper.hex) >= 4.5, `${key} accent sobre paper`);
+  assert.ok(hexContrast(meta.badgeText, meta.badgeBg) >= 4.5, `${key} badgeText sobre badgeBg`);
+  for (const variantSpec of meta.variants) {
+    assert.ok(hexContrast("#46245D", variantSpec.paper) >= 4.5, `${key} v${variantSpec.id} ink sobre paper`);
+    assert.ok(hexContrast(variantSpec.sealInk, variantSpec.seal) >= 4.5, `${key} v${variantSpec.id} seal contrast`);
+    assert.ok(hexContrast("#FFFEFC", variantSpec.ribbon) >= 4.5, `${key} v${variantSpec.id} ribbon contrast`);
+  }
+  assert.equal(getThemeVariant(key, "exc-navidad-2026").id, themeVariantForId("exc-navidad-2026"));
+}
+console.log(`PASS temas visuales: ${THEME_KEYS.length} temas x 3 variantes estables, paleta nombrada y contraste >= 4.5:1`);
+

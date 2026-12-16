@@ -1,0 +1,1116 @@
+/* ==========================================================================
+   Papelito — Visual Themes & Deterministic Variants
+   Kept separate from workshop.css to avoid merge friction and cleanly isolate
+   theme tokens, background patterns, seals, ribbons, and accessibility rules.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Theme Tokens & Variant Overrides (WCAG AA >= 4.5:1 verified)
+   -------------------------------------------------------------------------- */
+
+.occasion-navidad {
+  --occasion: #921D1D;
+  --occasion-paper: #FBF4E4;
+  --occasion-paper-alt: #F1E4CA;
+  --occasion-ribbon: #A12323;
+  --occasion-ribbon-alt: #1E5338;
+  --occasion-seal: #921D1D;
+  --occasion-seal-ink: #FFFEFC;
+  --occasion-detail: #B97D10;
+  --occasion-badge-bg: #F8E1DA;
+  --occasion-badge-ink: #921D1D;
+  --occasion-border: #C46B5C;
+  --occasion-shadow: #EDD7C5;
+  --occasion-pattern:
+    repeating-linear-gradient(
+      135deg,
+      rgba(161, 35, 35, 0.045) 0 12px,
+      transparent 12px 26px
+    );
+  --occasion-pattern-size: auto;
+}
+
+.occasion-navidad.theme-variant-1 {
+  --occasion: #1E5338;
+  --occasion-paper: #F5EFE1;
+  --occasion-paper-alt: #DCEAD8;
+  --occasion-ribbon: #1E5338;
+  --occasion-ribbon-alt: #A12323;
+  --occasion-seal: #921D1D;
+  --occasion-badge-bg: #DCEAD8;
+  --occasion-badge-ink: #1E5338;
+  --occasion-border: #6E9E7F;
+  --occasion-shadow: #D8E6D2;
+  --occasion-pattern:
+    radial-gradient(circle at 18px 18px, rgba(161, 35, 35, 0.08) 2px, transparent 2.5px),
+    radial-gradient(circle at 46px 38px, rgba(30, 83, 56, 0.08) 2.2px, transparent 2.6px);
+  --occasion-pattern-size: 64px 56px;
+}
+
+.occasion-navidad.theme-variant-2 {
+  --occasion: #7B4E16;
+  --occasion-paper: #F7F3E8;
+  --occasion-paper-alt: #F4E9C9;
+  --occasion-ribbon: #7B4E16;
+  --occasion-ribbon-alt: #1E5338;
+  --occasion-seal: #1E5338;
+  --occasion-badge-bg: #F4E9C9;
+  --occasion-badge-ink: #7B4E16;
+  --occasion-border: #BD9755;
+  --occasion-shadow: #EFE1BA;
+  --occasion-pattern:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(123, 78, 22, 0.05) 0 2px,
+      transparent 2px 18px
+    );
+  --occasion-pattern-size: auto;
+}
+
+.occasion-amistad {
+  --occasion: #8C2353;
+  --occasion-paper: #FDF3F6;
+  --occasion-paper-alt: #F9E1EB;
+  --occasion-ribbon: #9C2B5E;
+  --occasion-ribbon-alt: #703087;
+  --occasion-seal: #8C2353;
+  --occasion-seal-ink: #FFFEFC;
+  --occasion-detail: #D65D7A;
+  --occasion-badge-bg: #F9E1EB;
+  --occasion-badge-ink: #8C2353;
+  --occasion-border: #D296B2;
+  --occasion-shadow: #F3D9E5;
+  --occasion-pattern:
+    radial-gradient(circle at 16px 18px, rgba(156, 43, 94, 0.07) 2px, transparent 2.5px),
+    radial-gradient(circle at 42px 38px, rgba(112, 48, 135, 0.06) 2px, transparent 2.5px);
+  --occasion-pattern-size: 56px 56px;
+}
+
+.occasion-amistad.theme-variant-1 {
+  --occasion: #6A2E80;
+  --occasion-paper: #F8EFF9;
+  --occasion-paper-alt: #EDE2F6;
+  --occasion-ribbon: #703087;
+  --occasion-ribbon-alt: #9C2B5E;
+  --occasion-seal: #703087;
+  --occasion-badge-bg: #EDE2F6;
+  --occasion-badge-ink: #6A2E80;
+  --occasion-border: #B393CE;
+  --occasion-shadow: #E6D7F2;
+  --occasion-pattern:
+    linear-gradient(90deg, rgba(112, 48, 135, 0.04) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(112, 48, 135, 0.04) 1px, transparent 1px);
+  --occasion-pattern-size: 26px 26px;
+}
+
+.occasion-amistad.theme-variant-2 {
+  --occasion: #8C2353;
+  --occasion-paper: #FDF4EE;
+  --occasion-paper-alt: #FAE5E0;
+  --occasion-ribbon: #9C2B5E;
+  --occasion-ribbon-alt: #703087;
+  --occasion-seal: #8C2353;
+  --occasion-badge-bg: #FAE5E0;
+  --occasion-badge-ink: #8C2353;
+  --occasion-border: #D7A098;
+  --occasion-shadow: #F5DDD6;
+  --occasion-pattern:
+    repeating-linear-gradient(
+      120deg,
+      rgba(214, 93, 122, 0.05) 0 10px,
+      transparent 10px 24px
+    );
+  --occasion-pattern-size: auto;
+}
+
+.occasion-cumpleanos {
+  --occasion: #A33418;
+  --occasion-paper: #FFF7E4;
+  --occasion-paper-alt: #FFE8C2;
+  --occasion-ribbon: #B83C1C;
+  --occasion-ribbon-alt: #9E5306;
+  --occasion-seal: #A33418;
+  --occasion-seal-ink: #FFFEFC;
+  --occasion-detail: #E5A01D;
+  --occasion-badge-bg: #FFE8C2;
+  --occasion-badge-ink: #8A4E00;
+  --occasion-border: #DF9E63;
+  --occasion-shadow: #FCE6BE;
+  --occasion-pattern:
+    radial-gradient(circle at 14px 16px, rgba(184, 60, 28, 0.08) 2px, transparent 2.5px),
+    radial-gradient(circle at 38px 34px, rgba(229, 160, 29, 0.14) 2.5px, transparent 3px);
+  --occasion-pattern-size: 52px 48px;
+}
+
+.occasion-cumpleanos.theme-variant-1 {
+  --occasion: #9E5306;
+  --occasion-paper: #FFF1EE;
+  --occasion-paper-alt: #FFE2D9;
+  --occasion-ribbon: #B83C1C;
+  --occasion-ribbon-alt: #9E5306;
+  --occasion-seal: #B83C1C;
+  --occasion-badge-bg: #FFE2D9;
+  --occasion-badge-ink: #8A3918;
+  --occasion-border: #DC947A;
+  --occasion-shadow: #FAD4C9;
+  --occasion-pattern:
+    repeating-linear-gradient(
+      135deg,
+      rgba(184, 60, 28, 0.05) 0 12px,
+      rgba(229, 160, 29, 0.06) 12px 24px
+    );
+  --occasion-pattern-size: auto;
+}
+
+.occasion-cumpleanos.theme-variant-2 {
+  --occasion: #205B7A;
+  --occasion-paper: #F4F7FF;
+  --occasion-paper-alt: #E3EEFF;
+  --occasion-ribbon: #205B7A;
+  --occasion-ribbon-alt: #B83C1C;
+  --occasion-seal: #A33418;
+  --occasion-badge-bg: #E3EEFF;
+  --occasion-badge-ink: #1D4F6B;
+  --occasion-border: #8EB2D9;
+  --occasion-shadow: #D8E6FB;
+  --occasion-pattern:
+    radial-gradient(circle at 12px 14px, rgba(32, 91, 122, 0.07) 2px, transparent 2.5px),
+    radial-gradient(circle at 36px 28px, rgba(184, 60, 28, 0.08) 2px, transparent 2.5px);
+  --occasion-pattern-size: 48px 44px;
+}
+
+.occasion-general {
+  --occasion: #46245D;
+  --occasion-paper: #F6F1FB;
+  --occasion-paper-alt: #EDE5F5;
+  --occasion-ribbon: #5A317A;
+  --occasion-ribbon-alt: #46245D;
+  --occasion-seal: #46245D;
+  --occasion-seal-ink: #FFFEFC;
+  --occasion-detail: #E6B830;
+  --occasion-badge-bg: #EDE5F5;
+  --occasion-badge-ink: #46245D;
+  --occasion-border: #B89FD0;
+  --occasion-shadow: #E7DBF3;
+  --occasion-pattern:
+    linear-gradient(135deg, rgba(112, 67, 162, 0.04) 25%, transparent 25%);
+  --occasion-pattern-size: 32px 32px;
+}
+
+.occasion-general.theme-variant-1 {
+  --occasion-paper: #FBF9FF;
+  --occasion-paper-alt: #EDE5F5;
+  --occasion-pattern:
+    linear-gradient(180deg, rgba(237, 229, 245, 0.5) 0, transparent 48px);
+  --occasion-pattern-size: auto;
+}
+
+.occasion-general.theme-variant-2 {
+  --occasion-paper: #F2F5EC;
+  --occasion-paper-alt: #E6F0DF;
+  --occasion-border: #9EB58E;
+  --occasion-shadow: #E2EAD9;
+  --occasion-pattern:
+    radial-gradient(circle at 14px 14px, rgba(70, 36, 93, 0.06) 1.5px, transparent 2px);
+  --occasion-pattern-size: 24px 24px;
+}
+
+/* --------------------------------------------------------------------------
+   2. Decorative Corner & Band Motifs (aria-hidden, non-interactive)
+   -------------------------------------------------------------------------- */
+
+.theme-motifs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.theme-motif {
+  position: absolute;
+  opacity: 0.88;
+}
+
+.theme-motif--tl {
+  top: 4px;
+  left: 6px;
+  width: 96px;
+  height: auto;
+}
+
+.theme-motif--tr {
+  top: 4px;
+  right: 6px;
+  width: 100px;
+  height: auto;
+}
+
+.theme-motif--bl {
+  bottom: 4px;
+  left: 8px;
+  width: 88px;
+  height: auto;
+}
+
+.theme-motif--br {
+  bottom: 4px;
+  right: 8px;
+  width: 94px;
+  height: auto;
+}
+
+.theme-motif--top-band {
+  top: -3px;
+  left: 0;
+  width: 100%;
+  height: 26px;
+  opacity: 0.82;
+}
+
+/* --------------------------------------------------------------------------
+   3. Dashboard Invitation Cards & Pending Envelope
+   -------------------------------------------------------------------------- */
+
+.paper-invitation {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 1.5px solid var(--occasion-border, #DED3E5);
+  border-left: 6px solid var(--occasion-ribbon, #7043A2);
+}
+
+.paper-invitation:hover {
+  border-color: var(--occasion, #A88BBC);
+  background-color: var(--occasion-paper, #FEFCFF);
+}
+
+.paper-invitation--unopened {
+  box-shadow: 0 0 0 1px var(--occasion-detail, var(--paper-yellow)),
+    3px 3px 0 var(--occasion-paper-alt, #F7D85B);
+}
+
+.paper-invitation > *:not(.theme-card-motif) {
+  position: relative;
+  z-index: 1;
+}
+
+.paper-invitation .paper-date-stamp {
+  background-color: #FFFEFC;
+  border: 1.5px dashed var(--occasion, #8A74A0);
+  color: var(--occasion, var(--paper-ink));
+}
+
+.theme-card-motif {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 30px;
+  height: 26px;
+  opacity: 0.86;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.paper-invitation .paper-invitation-arrow {
+  stroke: var(--occasion, var(--paper-purple));
+}
+
+.paper-envelope {
+  position: relative;
+  overflow: hidden;
+  padding-top: 14px;
+  padding-bottom: 10px;
+  background-color: var(--occasion-paper, #FFF3B7);
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 1.5px solid var(--occasion-border, var(--paper-ink));
+  border-left: 6px solid var(--occasion-ribbon, var(--paper-ink));
+}
+
+.paper-envelope .paper-envelope-text p {
+  padding-right: 44px;
+}
+
+.paper-envelope .theme-motif--top-band {
+  top: -3px;
+  height: 15px;
+  opacity: 0.78;
+}
+
+.paper-envelope .theme-motif--tl,
+.paper-envelope .theme-motif--bl {
+  display: none;
+}
+
+.paper-envelope .theme-motif--tr,
+.paper-envelope .theme-motif--br {
+  top: 4px;
+  bottom: auto;
+  right: 6px;
+  width: 46px;
+  opacity: 0.68;
+}
+
+.paper-envelope-art,
+.paper-envelope-text,
+.paper-envelope-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.paper-envelope .paper-button {
+  background-color: var(--occasion, var(--paper-ink));
+  border-color: var(--occasion, var(--paper-ink));
+  color: #FFFEFC;
+}
+
+/* --------------------------------------------------------------------------
+   4. Exchange Detail Header, Stage Stamps, Organizer Note & Separators
+   -------------------------------------------------------------------------- */
+
+.exchange-invitation {
+  position: relative;
+  padding-top: 30px;
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 1.5px solid var(--occasion-border, #CEBED9);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+  box-shadow: 5px 6px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.exchange-invitation .theme-motif--top-band {
+  top: -3px;
+  height: 24px;
+  opacity: 0.82;
+}
+
+.exchange-invitation .theme-motif--tl {
+  left: auto;
+  right: 10px;
+  top: 4px;
+  width: 72px;
+  opacity: 0.72;
+}
+
+.exchange-invitation .theme-motif--bl {
+  left: auto;
+  right: 10px;
+  bottom: 4px;
+  width: 72px;
+  opacity: 0.72;
+}
+
+.exchange-invitation .theme-motif--tr {
+  top: 4px;
+  right: 10px;
+  width: 78px;
+  opacity: 0.78;
+}
+
+.exchange-invitation .theme-motif--br {
+  bottom: 4px;
+  right: 10px;
+  width: 76px;
+  opacity: 0.78;
+}
+
+.exchange-invitation > div:not(.theme-motifs) {
+  position: relative;
+  z-index: 1;
+}
+
+.exchange-invitation > svg {
+  z-index: 1;
+}
+
+.exchange-invitation .occasion-label,
+.join-theme-badge,
+.reveal-theme-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin: 0 0 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: var(--occasion-badge-bg, #EDE5F5);
+  color: var(--occasion-badge-ink, #46245D);
+  border: 1px solid var(--occasion-border, #CEBED9);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+.exchange-invitation .workshop-step {
+  color: var(--occasion, var(--paper-ink));
+}
+
+.exchange-invitation .event-facts {
+  border-color: var(--occasion-border, #D9CCE4);
+}
+
+.workshop-page[class*="occasion-"] .stage-card {
+  background-color: #FFFEFC;
+  border: 1.5px solid var(--occasion-border, #CEBED9);
+  border-left: 5px solid var(--occasion-ribbon, #7043A2);
+  box-shadow: 4px 4px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.workshop-page[class*="occasion-"] .stage-card .paper-button {
+  background-color: var(--occasion, var(--paper-ink));
+  border-color: var(--occasion, var(--paper-ink));
+  color: #FFFEFC;
+}
+
+.workshop-page[class*="occasion-"] .stage-card .paper-text-button {
+  color: var(--occasion, var(--paper-ink));
+  border-bottom-color: var(--occasion, var(--paper-ink));
+}
+
+/* Distinct stage-stamp styles per theme */
+.workshop-page[class*="occasion-"] .stage-stamp {
+  background-color: var(--occasion-badge-bg, #EDE5F5);
+  color: var(--occasion-badge-ink, #46245D);
+  padding: 3px 11px;
+  font-weight: 700;
+  width: fit-content;
+}
+
+.workshop-page.occasion-navidad .stage-stamp {
+  border-radius: 999px;
+  border: 1.5px solid var(--occasion);
+}
+
+.workshop-page.occasion-amistad .stage-stamp {
+  border-radius: 4px;
+  border: 1.5px dashed var(--occasion);
+}
+
+.workshop-page.occasion-cumpleanos .stage-stamp {
+  border-radius: 6px;
+  border: 2px solid var(--occasion);
+}
+
+.workshop-page.occasion-general .stage-stamp {
+  border-radius: 2px 10px 10px 2px;
+  border: 1px solid var(--occasion-border);
+  border-left: 4px solid var(--occasion);
+}
+
+.workshop-page[class*="occasion-"] .handwritten-message,
+.workshop-page[class*="occasion-"] .next-note {
+  background-color: var(--occasion-paper, #FAF6FE);
+  border-left: 4px solid var(--occasion-ribbon, #7043A2);
+}
+
+.workshop-page[class*="occasion-"] .paper-section-head {
+  border-bottom: 1.5px dashed var(--occasion-border, #D9CCE4);
+}
+
+/* --------------------------------------------------------------------------
+   5. RibbonReveal — Closed & Open Papelito
+   -------------------------------------------------------------------------- */
+
+.paper-reveal[class*="occasion-"] .paper-reveal-closed {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--occasion-paper, #FAF6FE);
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 1.5px solid var(--occasion-border, #CEBED9);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+  border-radius: 10px;
+  box-shadow: 5px 6px 0 var(--occasion-shadow, #EDE5F5);
+  padding: 34px 20px 26px;
+}
+
+.paper-reveal-closed .theme-motif--top-band {
+  top: -2px;
+  height: 28px;
+}
+
+.paper-reveal-closed .theme-motif--tl,
+.paper-reveal-closed .theme-motif--tr,
+.paper-reveal-closed .theme-motif--bl,
+.paper-reveal-closed .theme-motif--br {
+  width: 68px;
+}
+
+.paper-reveal-closed > *:not(.theme-motifs) {
+  position: relative;
+  z-index: 1;
+}
+
+.reveal-exchange-name {
+  font-weight: 700;
+  color: var(--occasion, var(--paper-ink));
+  margin: 0 0 6px;
+}
+
+.paper-reveal[class*="occasion-"] .reveal-letter {
+  background-color: var(--occasion-paper-alt, #FEF3D6);
+  border: 2px solid var(--occasion, #7043A2);
+  box-shadow: 5px 6px 0 var(--occasion-shadow, #EDE5F5);
+  color: var(--paper-ink);
+  overflow: hidden;
+}
+
+.paper-reveal[class*="occasion-"] .letter-envelope::before {
+  background-color: var(--occasion-badge-bg, #EDE5F5);
+  border-top: 1.5px solid var(--occasion, #7043A2);
+}
+
+.paper-reveal[class*="occasion-"] .letter-fold {
+  background: linear-gradient(
+    90deg,
+    #FFFEFC 0 49.5%,
+    var(--occasion-border, #CEBED9) 49.5% 50.5%,
+    var(--occasion-paper-alt, #FEF3D6) 50.5%
+  );
+}
+
+.paper-reveal[class*="occasion-"] .reveal-letter i {
+  display: none;
+}
+
+.reveal-ribbon-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 16px;
+  background-color: var(--occasion-ribbon, #7043A2);
+  opacity: 0.92;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.reveal-ribbon-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 14px;
+  background-color: var(--occasion-ribbon-alt, #46245D);
+  opacity: 0.85;
+  transform: translateX(-50%);
+  z-index: 0;
+}
+
+.theme-variant-0 .reveal-ribbon-v,
+.theme-variant-2 .reveal-ribbon-v {
+  opacity: 0.25;
+}
+
+.reveal-seal {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: var(--occasion-seal, #46245D);
+  border: 2px solid #46245D;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  box-shadow: 0 2px 6px rgba(70, 36, 93, 0.22);
+}
+
+.reveal-letter .reveal-letter-text {
+  position: relative;
+  z-index: 3;
+  margin-top: 86px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background-color: rgba(255, 254, 252, 0.92);
+  font: 700 18px/1.15 var(--font-heading);
+  color: var(--paper-ink);
+}
+
+.paper-reveal[class*="occasion-"] .paper-reveal-closed .paper-button,
+.paper-reveal[class*="occasion-"] .paper-name-note .paper-name-tab {
+  background-color: var(--occasion, var(--paper-ink));
+  border-color: var(--occasion, var(--paper-ink));
+  color: #FFFEFC;
+}
+
+.paper-reveal[class*="occasion-"] .paper-name-note.paper-secret-card {
+  position: relative;
+  padding-top: 46px;
+  background-color: var(--occasion-paper, #FFFEFC);
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 2px solid var(--occasion, #46245D);
+  box-shadow: 6px 8px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.paper-name-note > *:not(.theme-motifs):not(.paper-secret-ribbon):not(.paper-secret-seal):not(.paper-name-tab):not(.paper-secret-face) {
+  position: relative;
+  z-index: 1;
+}
+
+.paper-name-note .paper-name-tab,
+.paper-name-note .paper-secret-face {
+  z-index: 2;
+}
+
+.paper-name-note .theme-motif--top-band {
+  top: 8px;
+  height: 22px;
+  opacity: 0.72;
+}
+
+.paper-name-note .theme-motif--tl,
+.paper-name-note .theme-motif--tr {
+  top: 20px;
+  left: auto;
+  right: 78px;
+  width: 54px;
+  opacity: 0.65;
+}
+
+.paper-name-note .theme-motif--bl,
+.paper-name-note .theme-motif--br {
+  bottom: 54px;
+  width: 60px;
+  opacity: 0.78;
+}
+
+.paper-secret-ribbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: linear-gradient(
+    90deg,
+    var(--occasion-ribbon, #7043A2) 0 70%,
+    var(--occasion-ribbon-alt, #46245D) 70% 100%
+  );
+  z-index: 1;
+}
+
+.paper-secret-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: var(--occasion-seal, #46245D);
+  border: 2px solid #46245D;
+  margin: 0 auto 8px;
+}
+
+.paper-secret-theme-lead {
+  font-size: 15px;
+  color: var(--paper-ink);
+  margin: 6px 0 12px;
+}
+
+.paper-reveal[class*="occasion-"] .paper-name-footer {
+  border-top-color: var(--occasion-border, #D9CCE4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion="true"]) .paper-reveal-closed.is-opening .reveal-seal {
+    transform: translate(-50%, -50%) scale(1.18) rotate(-12deg);
+    transition: transform 0.28s ease;
+  }
+  html:not([data-reduced-motion="true"]) .paper-reveal-closed.is-opening .reveal-ribbon-h {
+    opacity: 0.25;
+    transition: opacity 0.28s ease;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. PersonalPapelito & JoinInvitationCard (/papelito & /unirse)
+   -------------------------------------------------------------------------- */
+
+.join-invitation[class*="occasion-"] {
+  padding-top: 32px;
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border-color: var(--occasion-border, #CEBED9);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+  box-shadow: 5px 6px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.join-invitation[class*="occasion-"] .theme-motif--top-band {
+  top: -2px;
+  height: 26px;
+}
+
+.join-invitation[class*="occasion-"] .theme-motif--tl {
+  left: auto;
+  right: 10px;
+  width: 64px;
+}
+
+.join-invitation[class*="occasion-"] .theme-motif--bl {
+  left: auto;
+  right: 10px;
+  bottom: 8px;
+  width: 60px;
+}
+
+.join-invitation[class*="occasion-"] > *:not(.theme-motifs) {
+  position: relative;
+  z-index: 1;
+}
+
+.join-invitation[class*="occasion-"] .paper-button {
+  background-color: var(--occasion, var(--paper-ink));
+  border-color: var(--occasion, var(--paper-ink));
+  color: #FFFEFC;
+}
+
+.join-invitation[class*="occasion-"] .event-facts,
+.join-invitation[class*="occasion-"] .handwritten-message {
+  background-color: #FFFEFC;
+  border-color: var(--occasion-border, #CEBED9);
+}
+
+.personal-themed-card {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 1.5px solid var(--occasion-border, #CEBED9);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+  border-radius: 8px;
+  padding: 32px 16px 26px;
+  margin-top: 10px;
+}
+
+.personal-themed-card .theme-motif--top-band {
+  top: -2px;
+  height: 26px;
+}
+
+.personal-themed-card .theme-motif--tl,
+.personal-themed-card .theme-motif--bl {
+  left: auto;
+  right: 8px;
+  width: 58px;
+  opacity: 0.75;
+}
+
+.personal-themed-card > *:not(.theme-motifs) {
+  position: relative;
+  z-index: 1;
+}
+
+.personal-themed-card .paper-button {
+  background-color: var(--occasion, var(--paper-ink));
+  border-color: var(--occasion, var(--paper-ink));
+  color: #FFFEFC;
+}
+
+.personal-envelope-wrap {
+  width: 150px;
+  margin: 12px auto 6px;
+}
+
+.personal-envelope-art {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.personal-themed-card .personal-result {
+  position: relative;
+  background-color: #FFFEFC;
+  border: 2px solid var(--occasion, #7043A2);
+  border-radius: 8px;
+  padding: 18px 16px 20px;
+  margin-top: 14px;
+  box-shadow: 4px 5px 0 var(--occasion-shadow, #EDE5F5);
+  overflow: hidden;
+}
+
+.personal-result-ribbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--occasion-ribbon, #7043A2) 0 72%,
+    var(--occasion-ribbon-alt, #46245D) 72% 100%
+  );
+}
+
+.personal-result-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: var(--occasion-seal, #46245D);
+  border: 2px solid #46245D;
+  margin-bottom: 6px;
+}
+
+.personal-theme-lead {
+  color: var(--paper-ink);
+  font-size: 15px;
+  margin: 4px 0 8px;
+}
+
+/* --------------------------------------------------------------------------
+   7. ThemePicker (Miniature Real Previews) & Wizard Preview
+   -------------------------------------------------------------------------- */
+
+.theme-picker .theme-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-choice--rich {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px;
+  background-color: var(--paper-white);
+  color: var(--paper-ink);
+  border: 1.5px solid #C6B7D0;
+  border-radius: 8px;
+}
+
+.theme-choice--rich[aria-pressed="true"] {
+  background-color: var(--occasion-paper, var(--paper-white));
+  border: 2px solid var(--occasion, #46245D);
+  box-shadow: 0 2px 0 var(--occasion-shadow, #EDE5F5);
+  padding: 7px 9px;
+}
+
+.theme-mini {
+  width: 56px;
+  height: 35px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.theme-mini-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.theme-choice-text {
+  font-weight: 650;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--paper-ink);
+  text-align: left;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.invitation-preview[class*="occasion-"] {
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border-color: var(--occasion-border, #CEBED9);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+}
+
+.invitation-preview[class*="occasion-"] > *:not(.theme-motifs):not(.preview-pin) {
+  position: relative;
+  z-index: 1;
+}
+
+.invitation-preview .preview-pin {
+  z-index: 2;
+}
+
+[data-variant-tile] .theme-motif--top-band {
+  top: -2px;
+  height: 28px;
+}
+
+[data-variant-tile] .theme-motif--tl,
+[data-variant-tile] .theme-motif--tr {
+  top: 44px;
+  width: 72px;
+}
+
+[data-variant-tile] .theme-motif--bl,
+[data-variant-tile] .theme-motif--br {
+  bottom: 4px;
+  width: 72px;
+}
+
+/* --------------------------------------------------------------------------
+   8. Form Screens (Admin & Add Wish) — Calm Accent Only
+   -------------------------------------------------------------------------- */
+
+.admin-page[class*="occasion-"],
+.add-wish-page[class*="occasion-"],
+.compact-page[class*="occasion-"] {
+  background-image: none;
+}
+
+.admin-page .admin-header,
+.admin-page .admin-menu {
+  border-left: 4px solid var(--occasion, #7043A2);
+}
+
+/* --------------------------------------------------------------------------
+   9. Responsive & Mobile First-Screen Budget Safeguards (320 / 390 px)
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 700px) {
+  .exchange-invitation {
+    padding-top: 24px;
+  }
+  .exchange-invitation .theme-motif--top-band {
+    height: 22px;
+  }
+  .exchange-invitation .theme-motif--tl,
+  .exchange-invitation .theme-motif--tr,
+  .exchange-invitation .theme-motif--bl,
+  .exchange-invitation .theme-motif--br {
+    width: 56px;
+    opacity: 0.65;
+  }
+  .paper-reveal-closed .theme-motif--tl,
+  .paper-reveal-closed .theme-motif--tr,
+  .paper-reveal-closed .theme-motif--bl,
+  .paper-reveal-closed .theme-motif--br {
+    width: 54px;
+  }
+  .theme-motif--tl,
+  .theme-motif--tr {
+    width: 72px;
+  }
+  .theme-motif--bl,
+  .theme-motif--br {
+    width: 64px;
+  }
+  .theme-motif--top-band {
+    height: 24px;
+  }
+  .exchange-invitation .occasion-label {
+    margin-bottom: 6px;
+  }
+  .theme-card-motif {
+    top: 4px;
+    right: 5px;
+    width: 28px;
+    height: 24px;
+    opacity: 0.82;
+  }
+}
+
+@media (max-width: 520px) {
+  .theme-choice--rich {
+    gap: 7px;
+    padding: 7px 8px;
+  }
+  .theme-choice--rich[aria-pressed="true"] {
+    padding: 6px 7px;
+  }
+  .theme-mini {
+    width: 44px;
+    height: 28px;
+  }
+  .theme-choice-text {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 380px) {
+  .theme-picker .theme-picker-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 350px) {
+  .theme-card-motif {
+    width: 24px;
+    height: 22px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. Accessibility Overrides (Reduced Motion, Large Text, High Contrast)
+   -------------------------------------------------------------------------- */
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-large-text="true"] .theme-picker .theme-picker-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-high-contrast="true"] .paper-invitation,
+html[data-high-contrast="true"] .paper-envelope,
+html[data-high-contrast="true"] .exchange-invitation,
+html[data-high-contrast="true"] .stage-card,
+html[data-high-contrast="true"] .paper-reveal-closed,
+html[data-high-contrast="true"] .paper-name-note,
+html[data-high-contrast="true"] .join-invitation,
+html[data-high-contrast="true"] .personal-themed-card,
+html[data-high-contrast="true"] .personal-result,
+html[data-high-contrast="true"] .invitation-preview,
+html[data-high-contrast="true"] .theme-choice--rich {
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+  color: #140B1A !important;
+  border-color: #140B1A !important;
+  box-shadow: none !important;
+}
+
+html[data-high-contrast="true"] .exchange-invitation .occasion-label,
+html[data-high-contrast="true"] .join-theme-badge,
+html[data-high-contrast="true"] .reveal-theme-pill,
+html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .stage-stamp,
+html[data-high-contrast="true"] .paper-invitation .paper-date-stamp,
+html[data-high-contrast="true"] .paper-invitation-meta,
+html[data-high-contrast="true"] .paper-invitation-action,
+html[data-high-contrast="true"] .exchange-invitation .workshop-step,
+html[data-high-contrast="true"] .reveal-exchange-name,
+html[data-high-contrast="true"] .paper-secret-theme-lead,
+html[data-high-contrast="true"] .personal-theme-lead,
+html[data-high-contrast="true"] .theme-choice-text {
+  background-color: #FFFFFF !important;
+  color: #140B1A !important;
+  border-color: #140B1A !important;
+}
+
+html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .stage-card .paper-button,
+html[data-high-contrast="true"] .paper-envelope .paper-button,
+html[data-high-contrast="true"] .paper-reveal[class*="occasion-"] .paper-reveal-closed .paper-button,
+html[data-high-contrast="true"] .paper-reveal[class*="occasion-"] .paper-name-note .paper-name-tab,
+html[data-high-contrast="true"] .join-invitation[class*="occasion-"] .paper-button,
+html[data-high-contrast="true"] .personal-themed-card .paper-button {
+  background-color: #140B1A !important;
+  border-color: #140B1A !important;
+  color: #FFFFFF !important;
+}
+
+html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .stage-card .paper-text-button {
+  color: #140B1A !important;
+  border-bottom-color: #140B1A !important;
+}
+
+html[data-high-contrast="true"] .theme-motifs,
+html[data-high-contrast="true"] .theme-card-motif {
+  opacity: 0.14;
+}

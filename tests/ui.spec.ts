@@ -1817,3 +1817,178 @@ test("intercambio: «Agregar un deseo» a la vista al abrir el grupo, aunque la 
   await expect(page.locator(".exchange-invitation").getByRole("button", { name: "Agregar un deseo" })).toHaveCount(0);
   await noOverflow(page);
 });
+
+let cachedThemeHarness: Promise<{ js: string; css: string }> | null = null;
+
+async function themeSurfacesHarness() {
+  if (cachedThemeHarness) return cachedThemeHarness;
+  cachedThemeHarness = (async () => {
+    const root = process.cwd();
+    const result = await viteBuild({
+      configFile: false,
+      logLevel: "error",
+      root: path.join(root, "tests/harness"),
+      resolve: {
+        alias: [
+          { find: "next/link", replacement: path.join(root, "tests/harness/fake-next-link.tsx") },
+          { find: "@/context/RealDataContext", replacement: path.join(root, "tests/harness/fake-real-data.ts") },
+          { find: "@/lib/data/personal-link-actions", replacement: path.join(root, "tests/harness/fake-personal-link-actions.ts") },
+          { find: "@/lib/data/photo-actions", replacement: path.join(root, "tests/harness/fake-personal-link-actions.ts") },
+          { find: /^@\//, replacement: `${path.join(root, "src")}/` },
+        ],
+      },
+      define: { "process.env.NODE_ENV": JSON.stringify("production") },
+      build: {
+        write: false,
+        minify: false,
+        cssCodeSplit: false,
+        lib: {
+          entry: path.join(root, "tests/harness/theme-surfaces.tsx"),
+          formats: ["es"],
+          fileName: "harness",
+        },
+      },
+    });
+    const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => ("output" in r ? r.output : []));
+    const chunk = outputs.find((o) => o.type === "chunk");
+    const cssAsset = outputs.find((o) => o.type === "asset" && o.fileName.endsWith(".css"));
+    if (!chunk || chunk.type !== "chunk") throw new Error("No se armó el harness de temas.");
+    const css = cssAsset && cssAsset.type === "asset" ? String(cssAsset.source) : "";
+    return { js: chunk.code, css };
+  })();
+  return cachedThemeHarness;
+}
+
+test("temas visuales: variante estable, motivos accesibles y aplicación en todas las superficies", async ({ page }) => {
+  // 1. Tablero real de la demo: cada tarjeta aplica ocasión, variante determinista y motivo sin <text>.
+  const cards = page.locator(".paper-invitation:visible");
+  await expect(cards).toHaveCount(7);
+  const cardVariants = await cards.evaluateAll((els) =>
+    els.map((el) => ({
+      name: el.querySelector(".paper-invitation-body > strong")?.textContent?.trim() ?? "",
+      theme: el.getAttribute("data-theme"),
+      variant: el.getAttribute("data-theme-variant"),
+      hasOccasionClass: Array.from(el.classList).some((c) => c.startsWith("occasion-")),
+      hasVariantClass: Array.from(el.classList).some((c) => c.startsWith("theme-variant-")),
+      motifAriaHidden: el.querySelector(".theme-card-motif")?.getAttribute("aria-hidden"),
+      svgTexts: el.querySelectorAll("svg text").length,
+    })),
+  );
+  expect(cardVariants.length).toBe(7);
+  for (const card of cardVariants) {
+    expect(card.hasOccasionClass, `${card.name} clase de tema`).toBe(true);
+    expect(card.hasVariantClass, `${card.name} clase de variante`).toBe(true);
+    expect(["0", "1", "2"]).toContain(card.variant);
+    expect(card.motifAriaHidden).toBe("true");
+    expect(card.svgTexts, `${card.name} no debe tener <text> en SVGs`).toBe(0);
+  }
+  const distinctVariants = new Set(cardVariants.map((c) => c.variant));
+  expect(distinctVariants.size, "La variante debe variar entre intercambios").toBeGreaterThanOrEqual(2);
+
+  // Recargar mantiene exactamente las mismas variantes deterministas.
+  await page.reload();
+  await expect(cards).toHaveCount(7);
+  const cardVariantsReload = await cards.evaluateAll((els) =>
+    els.map((el) => [el.querySelector(".paper-invitation-body > strong")?.textContent?.trim() ?? "", el.getAttribute("data-theme-variant")]),
+  );
+  expect(cardVariantsReload).toEqual(cardVariants.map((c) => [c.name, c.variant]));
+
+  // 2. Detalle del intercambio y RibbonReveal (cerrado y abierto) en Navidad.
+  await openDemoExchange(page, "Navidad en Familia Carvajal");
+  const header = page.locator(".exchange-invitation");
+  await expect(header.locator(".theme-motifs")).toHaveAttribute("aria-hidden", "true");
+  expect(await header.locator(".paper-illustration text").count()).toBe(0);
+  await expect(page.locator(".stage-stamp")).toBeVisible();
+
+  await page.locator(".stage-card").getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  const closedReveal = page.locator(".paper-reveal.occasion-navidad");
+  await expect(closedReveal).toBeVisible();
+  await expect(closedReveal.locator(".reveal-seal")).toBeVisible();
+  await expect(closedReveal.locator(".reveal-ribbon-h")).toBeVisible();
+  await closedReveal.getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  const openReveal = page.locator(".paper-reveal.occasion-navidad .paper-name-note");
+  await expect(openReveal).toBeVisible();
+  await expect(openReveal.locator(".paper-secret-seal")).toBeVisible();
+  await expect(openReveal.locator(".paper-secret-ribbon")).toBeVisible();
+});
+
+test("accesibilidad: contraste >= 4.5:1 en todos los temas y variantes (normal y alto contraste) en todas las superficies", async ({ page }, testInfo) => {
+  test.slow();
+  const { js, css } = await themeSurfacesHarness();
+  const origin = "http://temas.papelito.test";
+  await page.route(`${origin}/**`, (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === "/harness.js") return route.fulfill({ contentType: "text/javascript", body: js });
+    if (pathname === "/harness.css") return route.fulfill({ contentType: "text/css", body: css });
+    return route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/harness.css"><body><div id="root"></div><script type="module" src="/harness.js"></script></body></html>',
+    });
+  });
+
+  const pageErrors: string[] = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+
+  // Descubre dinámicamente todos los temas disponibles desde el ThemePicker renderizado.
+  await page.goto(`${origin}/?theme=general&variant=0`);
+  await expect(page.locator("[data-theme-option]").first(), `Errores de página: ${pageErrors.join("; ")}`).toBeVisible();
+  const themes = await page.locator("[data-theme-option]").evaluateAll((els) =>
+    els.map((el) => el.getAttribute("data-theme-option")!).filter(Boolean),
+  );
+  expect(themes.length).toBeGreaterThanOrEqual(4);
+
+  // Verifica selector con miniaturas accesibles (sin texto en SVGs ni nombres rotos).
+  await expect(page.locator(".theme-mini-svg").first()).toHaveAttribute("aria-hidden", "true");
+  expect(await page.locator("[data-surface='picker'] svg text").count()).toBe(0);
+
+  const phone = testInfo.project.name !== "desktop";
+  for (const theme of themes) {
+    const variantsToCheck = phone ? [0, 1] : [0, 1, 2];
+    for (const variant of variantsToCheck) {
+      await page.goto(`${origin}/?theme=${theme}&variant=${variant}`);
+      await expect(page.locator("[data-surface='header'] h1")).toBeVisible();
+      const checks = [
+        "[data-surface='header'] .occasion-label",
+        "[data-surface='header'] .workshop-step",
+        "[data-surface='header'] h1",
+        "[data-surface='header'] .stage-stamp",
+        "[data-surface='header'] .stage-card h2",
+        "[data-surface='header'] .stage-card .paper-button",
+        "[data-surface='join'] .join-theme-badge",
+        "[data-surface='join'] h1",
+        "[data-surface='join'] .paper-button",
+        "[data-surface='reveal-closed'] .reveal-theme-pill",
+        "[data-surface='reveal-closed'] .reveal-exchange-name",
+        "[data-surface='reveal-closed'] .paper-reveal-closed .paper-button",
+        "[data-surface='reveal-open'] .paper-name-tab",
+        "[data-surface='reveal-open'] h1",
+        "[data-surface='reveal-open'] .paper-secret-theme-lead",
+        "[data-surface='personal-closed'] .join-theme-badge",
+        "[data-surface='personal-closed'] .paper-button",
+        "[data-surface='personal-open'] .personal-receiver",
+        "[data-surface='picker'] .theme-choice-text",
+      ];
+      for (const sel of checks) {
+        expect(await contrastOf(page.locator(sel).first()), `${theme} v${variant} -> ${sel}`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(await page.locator("svg text").count(), `${theme} v${variant} SVG text`).toBe(0);
+      await noOverflow(page);
+    }
+
+    // Alto contraste + texto grande por tema (variante 0)
+    await page.goto(`${origin}/?theme=${theme}&variant=0&highContrast=true&largeText=true`);
+    await expect(page.locator("[data-surface='header'] h1")).toBeVisible();
+    for (const sel of [
+      "[data-surface='header'] .occasion-label",
+      "[data-surface='header'] .stage-stamp",
+      "[data-surface='header'] .stage-card .paper-button",
+      "[data-surface='join'] .paper-button",
+      "[data-surface='reveal-closed'] .paper-reveal-closed .paper-button",
+      "[data-surface='personal-closed'] .paper-button",
+    ]) {
+      expect(await contrastOf(page.locator(sel).first()), `HC ${theme} -> ${sel}`).toBeGreaterThanOrEqual(4.5);
+    }
+    await noOverflow(page);
+  }
+});
+

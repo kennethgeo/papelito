@@ -1,5 +1,7 @@
 "use server";
 
+import { isThemeKey } from "@/lib/theme";
+import type { ThemeKey } from "@/types";
 import { cookies } from "next/headers";
 import { getServerSession, getFreshServerSession } from "@/lib/auth/server";
 import { isDatabaseConfigured } from "@/lib/db/client";
@@ -59,7 +61,6 @@ export interface ActionResult<T = unknown> {
   error?: string;
 }
 
-const VALID_THEMES = new Set(["navidad", "amistad", "cumpleanos", "general"]);
 const VALID_CURRENCIES = new Set(["CRC", "USD"]);
 const VALID_PRIORITIES = new Set(["alta", "media", "baja"]);
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -124,8 +125,8 @@ function validateCreateExchange(input: CreateExchangeInput): string | null {
     return "Moneda no admitida (use CRC o USD).";
   }
   if (
-    !VALID_THEMES.has(input.suggestedTheme) ||
-    !VALID_THEMES.has(input.selectedTheme)
+    !isThemeKey(input.suggestedTheme) ||
+    !isThemeKey(input.selectedTheme)
   ) {
     return "Tema festivo inválido.";
   }
@@ -367,7 +368,7 @@ export async function manageMemberStatusAction(
 
 export async function updateExchangeThemeAction(
   exchangeId: string,
-  newTheme: "navidad" | "amistad" | "cumpleanos" | "general",
+  newTheme: ThemeKey,
 ): Promise<ActionResult> {
   try {
     if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
@@ -376,7 +377,7 @@ export async function updateExchangeThemeAction(
         error: "Identificador de intercambio inválido.",
       };
     }
-    if (!VALID_THEMES.has(newTheme)) {
+    if (!isThemeKey(newTheme)) {
       return { success: false, error: "Tema festivo inválido." };
     }
     const user = await requireConsentedUser();
