@@ -224,6 +224,92 @@ try {
   }
   console.log('PASS groupIdeasAction: lectura fresca tras compartir una idea sin cambio en la revisión.');
 
+  // 6c. Simultaneous cancel / ideas-off races on toggleWishInExchange keep validation+write locked in one transaction while allowing withdrawal.
+  const raceExCancel = await group('racecancel');
+  const raceExIdeas = await group('raceideas');
+  const keepC = (await saveWish(raceExCancel.ana, { title: 'Compartida antes de cancelar' })).wishId;
+  const blockedC = (await saveWish(raceExCancel.ana, { title: 'Bloqueada al cancelar' })).wishId;
+  const keepI = (await saveWish(raceExIdeas.ana, { title: 'Compartida antes de apagar' })).wishId;
+  const blockedI = (await saveWish(raceExIdeas.ana, { title: 'Bloqueada al apagar' })).wishId;
+  await toggleWishInExchange(raceExCancel.ana, raceExCancel.id, keepC, true);
+  await toggleWishInExchange(raceExIdeas.ana, raceExIdeas.id, keepI, true);
+
+  let settingsTxQueue = Promise.resolve();
+  let inSettingsTx = false;
+  let guardToggleQueries = false;
+  let beforeSettingsWrite = null;
+  let afterCancelLock = null;
+  const settingsTxClient = {
+    async query(sql, params = []) {
+      if (beforeSettingsWrite && sql.includes('INSERT INTO exchange_settings')) {
+        const fn = beforeSettingsWrite;
+        beforeSettingsWrite = null;
+        await fn();
+      }
+      const res = await query(sql, params);
+      if (afterCancelLock && sql.includes('closed_at::text') && sql.includes('FOR UPDATE')) {
+        const fn = afterCancelLock;
+        afterCancelLock = null;
+        await fn();
+      }
+      return res;
+    },
+  };
+  setTestDbAdapter({
+    async query(sql, params = []) {
+      if (guardToggleQueries && !inSettingsTx) throw new Error(`Consulta fuera de transacción: ${sql}`);
+      return query(sql, params);
+    },
+    async transaction(callback) {
+      let release;
+      const prev = settingsTxQueue;
+      settingsTxQueue = new Promise((r) => { release = r; });
+      await prev;
+      inSettingsTx = true;
+      await query('BEGIN');
+      try {
+        const res = await callback(settingsTxClient);
+        await query('COMMIT');
+        return res;
+      } catch (err) {
+        await query('ROLLBACK').catch(() => undefined);
+        throw err;
+      } finally {
+        inSettingsTx = false;
+        release();
+      }
+    },
+  });
+  try {
+    let pendingShareCancel = null;
+    afterCancelLock = async () => {
+      guardToggleQueries = true;
+      pendingShareCancel = toggleWishInExchange(raceExCancel.ana, raceExCancel.id, blockedC, true);
+      await new Promise((r) => setTimeout(r, 15));
+    };
+    await ex.updateExchangeLifecycleStatus(raceExCancel.id, raceExCancel.org, 'cancelado');
+    await assert.rejects(() => pendingShareCancel, /ya cerró/);
+    guardToggleQueries = false;
+    assert.equal((await query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id = $1 AND wish_id = $2', [raceExCancel.id, blockedC])).rows[0].n, 0);
+    assert.equal(await toggleWishInExchange(raceExCancel.ana, raceExCancel.id, keepC, false), true);
+
+    let pendingShareIdeas = null;
+    beforeSettingsWrite = async () => {
+      guardToggleQueries = true;
+      pendingShareIdeas = toggleWishInExchange(raceExIdeas.ana, raceExIdeas.id, blockedI, true);
+      await new Promise((r) => setTimeout(r, 15));
+    };
+    await save(raceExIdeas.id, raceExIdeas.org, { level: 'a_medida', ideas: false, ideasNote: 'en otro lado' });
+    await assert.rejects(() => pendingShareIdeas, /otro lado/);
+    guardToggleQueries = false;
+    assert.equal((await query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id = $1 AND wish_id = $2', [raceExIdeas.id, blockedI])).rows[0].n, 0);
+    assert.equal(await toggleWishInExchange(raceExIdeas.ana, raceExIdeas.id, keepI, false), true);
+  } finally {
+    guardToggleQueries = false;
+    setTestDbAdapter({ query });
+  }
+  console.log('PASS toggleWishInExchange: bloqueo transaccional ante cierre/desactivación simultánea y retiro conservado.');
+
   // 7. Personal link (someone who opens their papelito without an account).
   const pl = await group('link');
   const personal = await selected.addRepresented(pl.id, pl.ana, 'Persona ficticia', true, 'personal');

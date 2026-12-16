@@ -226,46 +226,51 @@ export async function toggleWishInExchange(
   if (!UUID_REGEX.test(exchangeId) || !UUID_REGEX.test(wishId)) {
     throw new PublicError('Identificador inválido.');
   }
-  // 1. Verify wish belongs to user
-  const wishRes = await dbQuery(
-    `SELECT id FROM wishes WHERE id = $1 AND user_id = $2`,
-    [wishId, userId]
-  );
-  if (wishRes.rowCount === 0) {
-    throw new PublicError('Deseo no encontrado o no pertenece a tu cuenta.');
-  }
+  return await dbTransaction(async (client) => {
+    // 1. Lock the exchange row first, matching settings, membership, and lifecycle mutations
+    await client.query('SELECT id FROM exchanges WHERE id = $1 FOR UPDATE', [exchangeId]);
 
-  // 2. Verify user is approved member of an open/drawn exchange
-  const memRes = await dbQuery<{ status: string }>(
-    `SELECT e.status
-     FROM exchanges e
-     JOIN memberships m ON m.exchange_id = e.id
-     WHERE e.id = $1 AND m.user_id = $2 AND m.status = 'approved'`,
-    [exchangeId, userId]
-  );
-  if (memRes.rowCount === 0) {
-    throw new PublicError('Para compartir deseos tenés que estar aprobado en el intercambio.');
-  }
-
-  if (selected) {
-    if (['finalizado', 'cancelado'].includes(memRes.rows[0].status)) {
-      throw new PublicError('Este intercambio ya cerró; no podés compartir nuevas ideas.');
+    // 2. Verify wish belongs to user
+    const wishRes = await client.query(
+      `SELECT id FROM wishes WHERE id = $1 AND user_id = $2`,
+      [wishId, userId]
+    );
+    if (wishRes.rowCount === 0) {
+      throw new PublicError('Deseo no encontrado o no pertenece a tu cuenta.');
     }
-    // Taking an idea out stays possible; sharing a new one needs ideas on.
-    await assertIdeasEnabled(exchangeId);
-    await dbQuery(
-      `INSERT INTO wish_selections (exchange_id, wish_id, user_id)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (exchange_id, wish_id) DO NOTHING`,
-      [exchangeId, wishId, userId]
-    );
-  } else {
-    await dbQuery(
-      `DELETE FROM wish_selections
-       WHERE exchange_id = $1 AND wish_id = $2 AND user_id = $3`,
-      [exchangeId, wishId, userId]
-    );
-  }
 
-  return true;
+    // 3. Verify user is an approved member of the exchange
+    const memRes = await client.query<{ status: string }>(
+      `SELECT e.status
+       FROM exchanges e
+       JOIN memberships m ON m.exchange_id = e.id
+       WHERE e.id = $1 AND m.user_id = $2 AND m.status = 'approved'`,
+      [exchangeId, userId]
+    );
+    if (memRes.rowCount === 0) {
+      throw new PublicError('Para compartir deseos tenés que estar aprobado en el intercambio.');
+    }
+
+    if (selected) {
+      if (['finalizado', 'cancelado'].includes(memRes.rows[0].status)) {
+        throw new PublicError('Este intercambio ya cerró; no podés compartir nuevas ideas.');
+      }
+      // Taking an idea out stays possible; sharing a new one needs ideas on.
+      await assertIdeasEnabled(exchangeId, client);
+      await client.query(
+        `INSERT INTO wish_selections (exchange_id, wish_id, user_id)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (exchange_id, wish_id) DO NOTHING`,
+        [exchangeId, wishId, userId]
+      );
+    } else {
+      await client.query(
+        `DELETE FROM wish_selections
+         WHERE exchange_id = $1 AND wish_id = $2 AND user_id = $3`,
+        [exchangeId, wishId, userId]
+      );
+    }
+
+    return true;
+  });
 }

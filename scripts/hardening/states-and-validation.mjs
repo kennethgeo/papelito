@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+const { setTestDbAdapter } = await import('../../src/lib/db/client.ts');
 const test = globalThis.__papelitoTest;
 const { getOrCreateProfile, recordConsent } = await import('../../src/lib/repositories/profiles.ts');
 const ex = await import('../../src/lib/repositories/exchanges.ts');
@@ -287,4 +288,141 @@ test('validación, deduplicación y antispam: invitaciones, deseos, mensajes, so
   assert.equal((await query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id = $1', [canceledEx.exchangeId])).rows[0].n, 0);
 
   assert.equal(Boolean(randomUUID()), true);
+});
+
+test('concurrencia simulada en PGlite: toggleWishInExchange usa transacción única con bloqueo FOR UPDATE ante cancelación o ideas apagadas', async ({ query }) => {
+  const [org, a] = await makePeople('raceorg', 'racea');
+  const { wishId: keepCancelId } = await wishes.saveWish(a, { title: 'Taza compartida antes de cancelar' });
+  const { wishId: blockedCancelId } = await wishes.saveWish(a, { title: 'Libro que no debe entrar tras cancelar' });
+  const { wishId: keepIdeasId } = await wishes.saveWish(a, { title: 'Lámpara compartida antes de apagar' });
+  const { wishId: blockedIdeasId } = await wishes.saveWish(a, { title: 'Disco que no debe entrar tras apagar' });
+  const { wishId: beforeInsertWishId } = await wishes.saveWish(a, { title: 'Vela previa al cierre' });
+
+  const exCancel = await ex.createExchangeWithInvitation(org, { ...baseExchange, name: 'Carrera cancelar PGlite', requiresApproval: false });
+  await ex.acceptInvitationAtomic(exCancel.inviteToken, a);
+  await wishes.toggleWishInExchange(a, exCancel.exchangeId, keepCancelId, true);
+
+  const exIdeas = await ex.createExchangeWithInvitation(org, { ...baseExchange, name: 'Carrera ideas PGlite', requiresApproval: false });
+  await ex.acceptInvitationAtomic(exIdeas.inviteToken, a);
+  await wishes.toggleWishInExchange(a, exIdeas.exchangeId, keepIdeasId, true);
+
+  const exBeforeInsert = await ex.createExchangeWithInvitation(org, { ...baseExchange, name: 'Carrera orden inverso PGlite', requiresApproval: false });
+  await ex.acceptInvitationAtomic(exBeforeInsert.inviteToken, a);
+
+  let lockChain = Promise.resolve();
+  let insideTx = false;
+  let strictToggleCheck = false;
+  const txQueries = [];
+  let onCancelLocked = null;
+  let onSettingsInsert = null;
+  let onBeforeWishInsert = null;
+
+  const wrappedClient = {
+    async query(sql, params = []) {
+      if (strictToggleCheck) txQueries.push(sql);
+      if (onBeforeWishInsert && sql.includes('INSERT INTO wish_selections')) {
+        const hook = onBeforeWishInsert;
+        onBeforeWishInsert = null;
+        await hook();
+      }
+      if (onSettingsInsert && sql.includes('INSERT INTO exchange_settings')) {
+        const hook = onSettingsInsert;
+        onSettingsInsert = null;
+        await hook();
+      }
+      const res = await query(sql, params);
+      if (onCancelLocked && sql.includes('closed_at::text') && sql.includes('FOR UPDATE')) {
+        const hook = onCancelLocked;
+        onCancelLocked = null;
+        await hook();
+      }
+      return res;
+    },
+  };
+
+  setTestDbAdapter({
+    async query(sql, params = []) {
+      if (strictToggleCheck && !insideTx) {
+        throw new Error(`Consulta fuera de transacción en toggleWishInExchange: ${sql}`);
+      }
+      return query(sql, params);
+    },
+    async transaction(callback) {
+      let release;
+      const prev = lockChain;
+      lockChain = new Promise((resolve) => { release = resolve; });
+      await prev;
+      insideTx = true;
+      await query('BEGIN');
+      try {
+        const result = await callback(wrappedClient);
+        await query('COMMIT');
+        return result;
+      } catch (err) {
+        await query('ROLLBACK').catch(() => undefined);
+        throw err;
+      } finally {
+        insideTx = false;
+        release();
+      }
+    },
+  });
+
+  try {
+    // 1. All toggleWishInExchange queries run on the transaction client, starting with FOR UPDATE on exchanges
+    let queuedCancel = null;
+    strictToggleCheck = true;
+    onBeforeWishInsert = async () => {
+      // Cancel fired right before INSERT must queue behind toggle's FOR UPDATE lock
+      queuedCancel = ex.updateExchangeLifecycleStatus(exBeforeInsert.exchangeId, org, 'cancelado');
+    };
+    await wishes.toggleWishInExchange(a, exBeforeInsert.exchangeId, beforeInsertWishId, true);
+    strictToggleCheck = false;
+    await queuedCancel;
+    assert(txQueries[0]?.includes('FROM exchanges WHERE id = $1 FOR UPDATE'), 'debe bloquear la fila del intercambio primero');
+    assert(txQueries.some((sql) => sql.includes('exchange_settings')), 'debe pasar el cliente de transacción a assertIdeasEnabled');
+    assert.equal((await query("SELECT status FROM exchanges WHERE id = $1", [exBeforeInsert.exchangeId])).rows[0].status, 'cancelado');
+
+    // 2. Simultaneous cancel starts holding the row lock while toggleWishInExchange attempts to share
+    let concurrentShareFromCancel = null;
+    onCancelLocked = async () => {
+      strictToggleCheck = true;
+      concurrentShareFromCancel = wishes.toggleWishInExchange(a, exCancel.exchangeId, blockedCancelId, true);
+      await new Promise((r) => setTimeout(r, 15));
+    };
+    await ex.updateExchangeLifecycleStatus(exCancel.exchangeId, org, 'cancelado');
+    await assert.rejects(() => concurrentShareFromCancel, /ya cerró/);
+    strictToggleCheck = false;
+    assert.equal(
+      (await query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id = $1 AND wish_id = $2', [exCancel.exchangeId, blockedCancelId])).rows[0].n,
+      0,
+    );
+    // Withdrawing an already-shared wish still works after cancel
+    assert.equal(await wishes.toggleWishInExchange(a, exCancel.exchangeId, keepCancelId, false), true);
+    assert.equal((await query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id = $1', [exCancel.exchangeId])).rows[0].n, 0);
+
+    // 3. Simultaneous disabling of ideas starts holding the row lock while toggleWishInExchange attempts to share
+    let concurrentShareFromIdeas = null;
+    onSettingsInsert = async () => {
+      strictToggleCheck = true;
+      concurrentShareFromIdeas = wishes.toggleWishInExchange(a, exIdeas.exchangeId, blockedIdeasId, true);
+      await new Promise((r) => setTimeout(r, 15));
+    };
+    await settings.saveExchangeSettings(exIdeas.exchangeId, org, {
+      level: 'a_medida', ideas: false, ideasPublic: false, ideasNote: 'por aparte',
+      tastes: true, messages: true, gathering: true, revision: 0,
+    });
+    await assert.rejects(() => concurrentShareFromIdeas, /otro lado/);
+    strictToggleCheck = false;
+    assert.equal(
+      (await query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id = $1 AND wish_id = $2', [exIdeas.exchangeId, blockedIdeasId])).rows[0].n,
+      0,
+    );
+    // Withdrawing an already-shared wish still works after ideas are turned off
+    assert.equal(await wishes.toggleWishInExchange(a, exIdeas.exchangeId, keepIdeasId, false), true);
+    assert.equal((await query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id = $1', [exIdeas.exchangeId])).rows[0].n, 0);
+  } finally {
+    strictToggleCheck = false;
+    setTestDbAdapter({ query });
+  }
 });
