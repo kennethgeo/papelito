@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import fs from 'node:fs';
 import sharp from 'sharp';
+import path from 'node:path';
+import { build as viteBuild } from 'vite';
 
 test('calendario privado y presupuesto acordado con confirmación',async({page})=>{
   await page.getByRole('button',{name:'Crear intercambio',exact:true}).click();
@@ -1432,8 +1434,13 @@ test.describe("agregar un deseo con conexión controlada", () => {
     await expect(page.getByRole("heading", { name: `Listo: tu deseo quedó en ${group}.` })).toBeFocused();
     await expect(page.locator(".wish-result")).toContainText("con su foto");
     expect(state.calls).toBe(4);
-    const card = await cardsTitled(page, "Guantes de portero");
+    // «Ver Mis deseos» desde la confirmación: la foto ya está, sin subirla otra vez ni recargar.
+    await page.locator(".wish-result").getByRole("button", { name: "Ver Mis deseos", exact: true }).click();
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Guantes de portero", exact: true }) });
     await expect(card).toHaveCount(1);
+    await expect(card.getByLabel("Cambiar foto del regalo", { exact: true })).toBeAttached();
+    await expect(card.getByLabel("Agregar foto del regalo", { exact: true })).toHaveCount(0);
+    expect(state.calls).toBe(4);
     await expect(card).toContainText("Talla 9, con agarre.");
     await expect(card).toContainText(/12\s?500/);
     await expect(card.getByRole("link", { name: /Ver regalo/ })).toHaveAttribute("href", "https://example.com/guantes");
@@ -1486,6 +1493,8 @@ test("administrar y agregar un deseo: texto grande, alto contraste, foco visible
     expect(ring.style, title).toBe("solid");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: title, level: 1 })).toBeFocused();
+    // Ninguna sección muestra un desplegable sin título (el navegador le pondría «Details»).
+    expect(await page.locator(".admin-section details:not(:has(> summary))").count(), title).toBe(0);
     for (const heading of await page.locator(".admin-section h2, .admin-section h3").all())
       if (await heading.isVisible()) expect(await contrastOf(heading), `${title}: ${await heading.innerText()}`).toBeGreaterThanOrEqual(4.5);
     await noOverflow(page);
@@ -1496,7 +1505,11 @@ test("administrar y agregar un deseo: texto grande, alto contraste, foco visible
   }
   await touchTargets(page, ".admin-menu-item, .admin-topbar button");
   await page.getByRole("button", { name: "Volver al intercambio", exact: true }).click();
-  await page.locator(".wish-entry").getByRole("button", { name: "Agregar un deseo", exact: true }).click();
+  const headerWish = page.locator(".exchange-invitation").getByRole("button", { name: "Agregar un deseo", exact: true });
+  expect(await contrastOf(headerWish)).toBeGreaterThanOrEqual(4.5);
+  await touchTargets(page, ".header-wish-add");
+  await noOverflow(page);
+  await headerWish.click();
   await expect(page.getByRole("heading", { name: "Agregar un deseo", level: 1 })).toBeVisible();
   for (const label of ["Enlace", "Precio", "Foto", "Descripción"]) await page.getByRole("button", { name: `Agregar ${label.toLowerCase()}`, exact: true }).click();
   await noOverflow(page);
@@ -1509,4 +1522,142 @@ test("administrar y agregar un deseo: texto grande, alto contraste, foco visible
   expect(ring.width).toBeGreaterThanOrEqual(3);
   expect(ring.style).toBe("solid");
   expect(await contrastOf(page.locator(".wish-for"))).toBeGreaterThanOrEqual(4.5);
+});
+
+/**
+ * «Cerrar o eliminar» needs an account, so the demo cannot show it. The real
+ * component is bundled with a fake account and a fake recent sign-in check
+ * (tests/harness) and served from a fictitious origin: nothing is published
+ * and nothing reaches a server.
+ */
+async function lifecycleHarness() {
+  const root = process.cwd();
+  const result = await viteBuild({
+    configFile: false,
+    logLevel: "error",
+    root: path.join(root, "tests/harness"),
+    resolve: {
+      alias: [
+        { find: "@/context/RealDataContext", replacement: path.join(root, "tests/harness/fake-real-data.ts") },
+        { find: "@/components/RecentLoginGate", replacement: path.join(root, "tests/harness/fake-recent-login.tsx") },
+        { find: /^@\//, replacement: `${path.join(root, "src")}/` },
+      ],
+    },
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    build: { write: false, minify: false, lib: { entry: path.join(root, "tests/harness/lifecycle.tsx"), formats: ["es"], fileName: "harness" } },
+  });
+  const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => ("output" in r ? r.output : []));
+  const chunk = outputs.find((o) => o.type === "chunk");
+  if (!chunk || chunk.type !== "chunk") throw new Error("No se armó el componente de prueba.");
+  return chunk.code;
+}
+
+test("cerrar o eliminar con cuenta: sin desplegable, con sus confirmaciones y la vuelta tras volver a ingresar", async ({ page }) => {
+  const code = await lifecycleHarness();
+  const origin = "http://componentes.papelito.test";
+  await page.route(`${origin}/**`, (route) =>
+    new URL(route.request().url()).pathname === "/harness.js"
+      ? route.fulfill({ contentType: "text/javascript", body: code })
+      : route.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="es"><meta charset="utf-8"><body><div id="root"></div><script type="module" src="/harness.js"></script></body></html>' }),
+  );
+  const calls = () => page.evaluate(() => (window as unknown as { __papelitoCalls: Array<{ name: string; args: unknown[] }> }).__papelitoCalls);
+  const name = "Intercambio ficticio de prueba";
+
+  await page.goto(`${origin}/?vista=administrar&intercambio=exc-ficticio&seccion=cierre`);
+  const panel = page.locator(".exchange-management");
+  await expect(panel.getByRole("button", { name: "Finalizar intercambio", exact: true })).toBeVisible();
+  // Dentro de su sección: el contenido directo, sin desplegable ni el rótulo «Details» del navegador.
+  await expect(panel.locator("details, summary")).toHaveCount(0);
+  await expect(panel.getByText(/^Details$|^Detalles$/)).toHaveCount(0);
+  for (const label of ["Cancelar intercambio", "Transferir organización", "Eliminar intercambio"])
+    await expect(panel.getByRole("button", { name: label, exact: true })).toBeVisible();
+
+  // Finalizar: pide confirmación, «Volver» no envía nada y confirmar envía una vez.
+  await panel.getByRole("button", { name: "Finalizar intercambio", exact: true }).click();
+  await expect(panel).toContainText(`Vas a finalizar «${name}»`);
+  await panel.getByRole("button", { name: "Volver", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Confirmar cierre", exact: true })).toHaveCount(0);
+  expect(await calls()).toHaveLength(0);
+  await panel.getByRole("button", { name: "Cancelar intercambio", exact: true }).click();
+  await expect(panel).toContainText(`Vas a cancelar «${name}»`);
+  await panel.getByRole("button", { name: "Confirmar cierre", exact: true }).click();
+  await expect.poll(calls).toEqual([{ name: "updateExchangeLifecycle", args: ["exc-ficticio", "cancelado"] }]);
+
+  // Transferir: sin elegir a alguien no se puede confirmar.
+  await panel.getByRole("button", { name: "Transferir organización", exact: true }).click();
+  const transfer = panel.getByRole("button", { name: "Confirmar transferencia", exact: true });
+  await expect(transfer).toBeDisabled();
+  await panel.getByLabel("¿Quién lo organizará ahora?").selectOption({ label: "Persona ficticia B" });
+  await expect(transfer).toBeEnabled();
+  await panel.getByRole("button", { name: "Volver", exact: true }).click();
+
+  // Eliminar: nombre exacto y casilla; la verificación de ingreso vuelve a esta sección con el formulario abierto.
+  await panel.getByRole("button", { name: "Eliminar intercambio", exact: true }).click();
+  const gate = panel.locator(".fake-recent-login");
+  await expect(gate).toHaveAttribute("data-return-to", "/?vista=administrar&intercambio=exc-ficticio&seccion=cierre&abrir=eliminar");
+  const remove = panel.getByRole("button", { name: "Eliminar definitivamente", exact: true });
+  await expect(remove).toBeDisabled();
+  await panel.getByLabel(`Escribí exactamente «${name}» para confirmar`).fill(name);
+  await expect(remove).toBeDisabled();
+  await panel.getByRole("checkbox").check();
+  await expect(remove).toBeEnabled();
+  expect(await calls()).toHaveLength(1);
+
+  // Al volver de ingresar de nuevo (`abrir=eliminar`), el formulario de eliminación ya está abierto.
+  await page.goto(`${origin}/?vista=administrar&intercambio=exc-ficticio&seccion=cierre&abrir=eliminar`);
+  await expect(panel.getByRole("heading", { name: `Eliminar «${name}»` })).toBeVisible();
+  await expect(panel.locator("details, summary")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get("abrir")).toBeNull();
+
+  // Fuera de una sección propia conserva su desplegable con título.
+  await page.goto(`${origin}/?embebido=no`);
+  await expect(panel.locator("summary")).toHaveText("Cerrar, transferir o eliminar");
+});
+
+test("intercambio: «Agregar un deseo» a la vista al abrir el grupo, aunque la etapa pida otra cosa", async ({ page }, testInfo) => {
+  const phone = testInfo.project.name !== "desktop";
+  const wish = page.getByRole("button", { name: "Agregar un deseo", exact: true });
+  const atTop = () => expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  // Quien organiza, listo para sortear: la etapa pide el sorteo y el deseo queda arriba, compacto.
+  await openDemoExchange(page, "Fútbol de los jueves");
+  await atTop();
+  await expect(page.locator(".stage-card .paper-button")).toHaveText("Preparar sorteo");
+  await expect(wish).toHaveCount(1);
+  await expect(page.locator(".exchange-invitation").getByRole("button", { name: "Agregar un deseo", exact: true })).toBeVisible();
+  // En 320 y 390, en el primer pantallazo y encima de la navegación, sin desplazar.
+  if (phone) expect(await aboveNav(page, wish), "«Agregar un deseo» en el primer pantallazo").toBe(true);
+  else await expect(wish).toBeInViewport();
+  // La tarjeta de abajo resume, sin un segundo botón con el mismo fin.
+  await expect(page.locator(".wish-entry")).toContainText("Todavía no compartiste ideas acá.");
+  await expect(page.locator(".wish-entry").getByRole("button", { name: "Ver Mis deseos", exact: true })).toBeVisible();
+  await wish.click();
+  await expect(page.getByRole("heading", { name: "Agregar un deseo", level: 1 })).toBeVisible();
+  await expect(page.locator(".wish-for")).toHaveText("Para Fútbol de los jueves");
+
+  // Participante con su papelito sin abrir: «Abrir mi papelito» sigue siendo la acción principal y también se ve.
+  await openDemoExchange(page, "Navidad en Familia Carvajal");
+  await atTop();
+  const paper = page.locator(".stage-card").getByRole("button", { name: "Abrir mi papelito", exact: true });
+  await expect(page.locator(".stage-card .paper-button")).toHaveCount(1);
+  await expect(wish).toHaveCount(1);
+  if (phone) expect(await aboveNav(page, wish)).toBe(true);
+  if (testInfo.project.name !== "mobile-320") expect(await aboveNav(page, paper), "«Abrir mi papelito» sin desplazar").toBe(true);
+
+  // Si la etapa ya ofrece agregar un deseo, ese es el único botón.
+  await page.evaluate(() => {
+    const key = "el_lazo_demo_wishes_v1";
+    const wishes = JSON.parse(localStorage.getItem(key) ?? "[]") as Array<{ exchangeId?: string; selectedInExchanges?: string[] }>;
+    for (const item of wishes) {
+      item.selectedInExchanges = (item.selectedInExchanges ?? (item.exchangeId ? [item.exchangeId] : [])).filter((id) => id !== "exc-soporte-2026");
+      if (item.exchangeId === "exc-soporte-2026") delete item.exchangeId;
+    }
+    localStorage.setItem(key, JSON.stringify(wishes));
+  });
+  await openDemoExchange(page, "Equipo de Soporte");
+  await atTop();
+  await expect(page.locator(".stage-card .paper-button")).toHaveText("Agregar un deseo");
+  await expect(wish).toHaveCount(1);
+  await expect(page.locator(".exchange-invitation").getByRole("button", { name: "Agregar un deseo" })).toHaveCount(0);
+  await noOverflow(page);
 });

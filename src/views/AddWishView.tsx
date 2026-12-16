@@ -160,6 +160,8 @@ export function AddWishView() {
         form.set("photo", prepared.blob, "foto.jpg");
         const result = await callServerAction(() => uploadWishPhotoAction(form));
         if (!result.success) throw new Error(result.error);
+        // Stored: Mis deseos shows it right away, without reading the account again.
+        real.markWishPhoto(wishId, true);
       } else {
         const problem = await demoRoundTrip();
         if (problem) throw new Error(problem);

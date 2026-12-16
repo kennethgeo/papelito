@@ -13,7 +13,8 @@ const { getOrCreateProfile, recordConsent, exportUserData } = await import('../s
 const { createExchangeWithInvitation, acceptInvitationAtomic, manageMemberStatus } = await import('../src/lib/repositories/exchanges.ts');
 const { executeAndCommitDraw } = await import('../src/lib/repositories/draw.ts');
 const { revealAssignment } = await import('../src/lib/repositories/assignments.ts');
-const { saveWish, toggleWishInExchange } = await import('../src/lib/repositories/wishes.ts');
+const { saveWish, toggleWishInExchange, getMyWishes } = await import('../src/lib/repositories/wishes.ts');
+const { confirmPhoto, withConfirmedPhotos } = await import('../src/lib/wish-photo-state.ts');
 const selected = await import('../src/lib/repositories/selected-features.ts');
 const photos = await import('../src/lib/repositories/photos.ts');
 const keys = await import('../src/lib/repositories/passkeys.ts');
@@ -92,6 +93,36 @@ try {
   const extra=await saveWish('outside',{title:'Foto excedente'});
   await assert.rejects(()=>photos.storeWishPhoto('outside',extra.wishId,image),/cuota/);
   console.log('PASS cuota de fotos: la cuenta puede conservar 20 imágenes y la número 21 se rechaza.');
+
+  // Cuenta ficticia: agregar un deseo con foto desde un intercambio lee la cuenta al compartir y sube la foto después
+  // (el intercambio de esta prueba ya cerró; el orden de lectura y subida es el mismo).
+  const withPhoto=(list,wishId)=>list.find(w=>w.id===wishId).hasPhoto;
+  const overrides=new Map();
+  const taza=(await saveWish('c',{title:'Taza ficticia pintada a mano'})).wishId;
+  const readAtShare=await getMyWishes('c');                       // lectura al compartir: todavía sin foto
+  assert.equal(withPhoto(readAtShare,taza),false);
+  await photos.storeWishPhoto('c',taza,image);                     // la foto queda guardada después
+  confirmPhoto(overrides,taza,true,1_000);                         // el cliente registra lo confirmado
+  // «Ver Mis deseos» con la lectura anterior: la foto se ve sin volver a subirla.
+  assert.equal(withPhoto(withConfirmedPhotos(readAtShare,overrides,1_000),taza),true);
+  // Una lectura que empezó antes de la confirmación y llega tarde tampoco la borra.
+  assert.equal(withPhoto(withConfirmedPhotos(readAtShare,overrides,900),taza),true);
+  assert.equal(overrides.size,1);
+  // La primera lectura posterior manda de nuevo (con la foto) y deja de hacer falta el registro.
+  const fresh=await getMyWishes('c');
+  assert.equal(withPhoto(withConfirmedPhotos(fresh,overrides,1_500),taza),true);
+  assert.equal(overrides.size,0);
+  // Si después se quita la foto en otro dispositivo, una lectura nueva lo refleja.
+  await photos.deleteWishPhoto('c',taza);
+  assert.equal(withPhoto(withConfirmedPhotos(await getMyWishes('c'),overrides,2_000),taza),false);
+  // Quitarla acá también se ve de inmediato aunque la lectura anterior todavía la tenga.
+  await photos.storeWishPhoto('c',taza,image);
+  const readWithPhoto=await getMyWishes('c');
+  await photos.deleteWishPhoto('c',taza);
+  confirmPhoto(overrides,taza,false,3_000);
+  assert.equal(withPhoto(withConfirmedPhotos(readWithPhoto,overrides,2_900),taza),false);
+  assert.equal((await photos.readWishPhoto('c',taza)),null);
+  console.log('PASS foto confirmada: Mis deseos la muestra sin volver a subirla ni leer la cuenta; una lectura vieja no la borra y la siguiente manda.');
 
   const reg=await keys.registrationOptions({id:'a',email:'a@example.com'},'http://localhost:3042');
   assert.equal(reg.options.authenticatorSelection.userVerification,'required');

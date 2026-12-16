@@ -124,6 +124,7 @@ export function ExchangeDetailView() {
     : undefined;
   const shownStage = stage.action?.kind === "check_access" && !real ? { ...stage, action: null } : stage;
   const stageOffersWish = stage.action?.kind === "add_wishes";
+  const showWishShortcut = canAddWish && !stageOffersWish;
 
   return (
     <div className={`workshop-page occasion-${ex.selectedTheme}`}>
@@ -137,7 +138,7 @@ export function ExchangeDetailView() {
           </button>
         )}
       </div>
-      <header className="exchange-invitation">
+      <header className={`exchange-invitation${showWishShortcut ? " has-wish" : ""}`}>
         <div>
           <p className="workshop-step">
             {closed ? "Un recuerdo compartido" : drawn ? "El secreto ya está repartido" : "Reuní a tu gente"}
@@ -161,6 +162,15 @@ export function ExchangeDetailView() {
               <dd>{ex.organizerName}</dd>
             </div>
           </dl>
+          {/* A secondary way in, on the first screen of a phone even when the stage asks for something else.
+              When the stage itself offers adding a wish, that is the one button. */}
+          {showWishShortcut && (
+            <div className="header-wish">
+              <button className="paper-outline-button header-wish-add" onClick={() => navigate?.("intercambio_deseo", ex.id)}>
+                <span aria-hidden="true">+</span> Agregar un deseo
+              </button>
+            </div>
+          )}
         </div>
         <PaperIllustration theme={ex.selectedTheme} />
       </header>
@@ -200,11 +210,6 @@ export function ExchangeDetailView() {
                   {settings.ideasPublic ? "Las ve todo el grupo." : "Las ve quien te regala."}
                 </p>
                 <div className="workshop-actions">
-                  {!stageOffersWish && (
-                    <button className="paper-button" onClick={() => navigate?.("intercambio_deseo", ex.id)}>
-                      Agregar un deseo
-                    </button>
-                  )}
                   <button className="paper-text-button" onClick={() => navigate?.("deseos_lista")}>
                     Ver Mis deseos
                   </button>

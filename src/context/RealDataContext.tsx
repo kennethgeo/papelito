@@ -56,6 +56,7 @@ export type NavigationTab = "intercambios" | "deseos" | "cuenta";
 export type { AppView } from "@/lib/view-history";
 import type { AppView } from "@/lib/view-history";
 import type { ActionResult } from "@/lib/data/server-actions";
+import { confirmPhoto, withConfirmedPhotos, type PhotoOverrides } from "@/lib/wish-photo-state";
 
 /** What a wish form sends; `id` edits an existing one. */
 export type WishInput = {
@@ -165,6 +166,11 @@ interface RealDataContextType {
   createWish: (wish: WishInput) => Promise<ActionResult<{ wishId: string }>>;
   /** Shares or withdraws a wish in one exchange; repeating it changes nothing. No notice at the top either. */
   shareWish: (exchangeId: string, wishId: string, selected: boolean) => Promise<ActionResult>;
+  /**
+   * Records a photo the server already stored (or removed) for one of my
+   * wishes, so every view shows it at once without reading the account again.
+   */
+  markWishPhoto: (wishId: string, hasPhoto: boolean) => void;
   toggleWishInExchange: (
     exchangeId: string,
     wishId: string,
@@ -221,6 +227,8 @@ export function RealDataProvider({
     null,
   );
   const [myWishes, setMyWishes] = useState<Wish[]>([]);
+  // Photos confirmed by the server, kept over snapshots read before them.
+  const photoOverrides = useRef<PhotoOverrides>(new Map());
   const [activeTab, setActiveTab] = useState<NavigationTab>("intercambios");
   const [activeView, setActiveView] = useState<AppView>("intercambios_lista");
   const [isLoading, setIsLoading] = useState(true);
@@ -243,7 +251,7 @@ export function RealDataProvider({
     }
   };
 
-  const applySnapshot = useCallback((data: AppSnapshot) => {
+  const applySnapshot = useCallback((data: AppSnapshot, readStartedAt = Date.now()) => {
     setHasConsented(data.consent.hasCurrentConsent);
     setConsentVersion(data.consent.latestVersion);
     clearClientPendingConsentCookie();
@@ -276,7 +284,7 @@ export function RealDataProvider({
         participants: [],
       })),
     );
-    setMyWishes(data.wishes);
+    setMyWishes(withConfirmedPhotos(data.wishes, photoOverrides.current, readStartedAt));
     if (data.selected) {
       const { details, assignment } = data.selected;
       const ex = details.exchange;
@@ -342,6 +350,7 @@ export function RealDataProvider({
       setIsRefreshing(true);
       const promise = (async () => {
         try {
+          const readStartedAt = Date.now();
           const result = await callServerRead(() =>
             getAppSnapshotAction(key ?? undefined),
           );
@@ -352,7 +361,7 @@ export function RealDataProvider({
             );
             return false;
           }
-          applySnapshot(result.data);
+          applySnapshot(result.data, readStartedAt);
           lastRefresh.current = Date.now();
           setLastSyncedAt(new Date().toISOString());
           return true;
@@ -737,6 +746,11 @@ export function RealDataProvider({
     return res;
   };
 
+  const markWishPhoto = (wishId: string, hasPhoto: boolean) => {
+    confirmPhoto(photoOverrides.current, wishId, hasPhoto, Date.now());
+    setMyWishes((prev) => prev.map((w) => (w.id === wishId && w.hasPhoto !== hasPhoto ? { ...w, hasPhoto } : w)));
+  };
+
   const shareWish = async (exchangeId: string, wishId: string, selected: boolean) => {
     const res = await callServerAction(() => toggleWishInExchangeAction(exchangeId, wishId, selected));
     if (res.success) await refreshApp(true);
@@ -920,6 +934,7 @@ export function RealDataProvider({
         deleteWish: deleteWishHandler,
         createWish,
         shareWish,
+        markWishPhoto,
         toggleWishInExchange,
         updateUserAlias,
         confirmConsent: confirmConsentHandler,

@@ -507,13 +507,16 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
     setExchanges((prev) => prev.map((e) => e.id === exchangeId ? { ...e, exclusions: rules.map((r) => ({ giverId: r.giverUserId, receiverId: r.excludedReceiverUserId })) } : e));
     return true;
   };
-  const setWishPhoto = (wishId: string, dataUrl: string | null) =>
+  // Like an account: the wish itself says it has a photo, so every view shows it at once.
+  const setWishPhoto = (wishId: string, dataUrl: string | null) => {
     setWishPhotos((prev) => {
       const next = { ...prev };
       if (dataUrl) next[wishId] = dataUrl;
       else delete next[wishId];
       return next;
     });
+    setUserWishes((prev) => prev.map((w) => (w.id === wishId ? { ...w, hasPhoto: !!dataUrl } : w)));
+  };
 
   const readGroupIdeas = async (exchangeId: string): Promise<ActionResult<GroupIdeasReadResult>> => {
     let others: GroupIdeas;

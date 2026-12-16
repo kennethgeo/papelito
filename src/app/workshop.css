@@ -1235,6 +1235,8 @@ html[data-large-text=true] .not-found-card p { font-size:1.1rem; }
   .exchange-invitation .name-editor, .exchange-invitation .paper-text-button { margin-bottom:4px; }
   .stage-card { padding-top:18px;padding-bottom:20px; }
   .stage-card h2 { font-size:23px; }
+  .exchange-invitation.has-wish { margin-bottom:14px; }
+  .header-wish { margin-top:10px; }
   .stage-detail { margin-bottom:12px; }
 }
 .group-ideas-person li > p { margin:0; }
@@ -1321,3 +1323,10 @@ html[data-large-text=true] .not-found-card p { font-size:1.1rem; }
 .share-blocked { list-style:none;margin:10px 0 0;padding:0;font-size:14px;color:var(--text-secondary); }
 .share-blocked li + li { margin-top:4px; }
 html[data-high-contrast=true] .admin-menu-item, html[data-high-contrast=true] .share-destination { border-width:2px; }
+
+/* «Agregar un deseo» in the exchange's header: compact, secondary, on the first screen. */
+.header-wish { margin-top:14px;position:relative;z-index:1; }
+.header-wish-add { min-height:44px;padding:8px 16px;gap:8px;font-size:15px;background:var(--surface-card,#fff); }
+.header-wish-add > span { font-size:20px;line-height:.8; }
+.header-wish-add:hover { background:var(--paper-lilac); }
+html[data-high-contrast=true] .header-wish-add { border:2px solid #46245D;background:#fff; }
