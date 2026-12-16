@@ -1,4 +1,5 @@
 import { Exchange, UserProfile, Wish } from '@/types';
+import type { GroupIdeas } from '@/lib/repositories/exchange-settings';
 
 export const INITIAL_USER_PROFILE: UserProfile = {
   id: 'usr-demo-001',
@@ -51,7 +52,49 @@ export const INITIAL_USER_WISHES: Wish[] = [
     url: 'https://ejemplo.co.cr/libros',
     createdAt: '2026-10-12T18:00:00Z',
   },
+  {
+    id: 'wish-4',
+    exchangeId: 'exc-soporte-2026',
+    title: 'Cuaderno de tapa dura con hojas punteadas',
+    description: 'Tamaño A5, en cualquier color menos negro.',
+    approximatePrice: 8000,
+    currency: 'CRC',
+    priority: 'alta',
+    createdAt: '2026-10-20T15:00:00Z',
+  },
 ];
+
+/**
+ * Ideas other (fictitious) people shared, for demo groups whose organizer made
+ * them visible to everyone. The demo person's own shared wishes are added on top.
+ */
+export const DEMO_GROUP_IDEAS: Record<string, GroupIdeas> = {
+  'exc-soporte-2026': [
+    {
+      userId: 'usr-041',
+      alias: 'Mónica A.',
+      ideas: [
+        { id: 'gi-1', title: 'Planta suculenta en maceta de barro', description: 'Pequeña, para el escritorio.', url: '', approximatePrice: 6000, currency: 'CRC', priority: 'alta', hasPhoto: false },
+        { id: 'gi-2', title: 'Chocolate oscuro de cacao costarricense', description: '', url: '', approximatePrice: 4000, currency: 'CRC', priority: 'media', hasPhoto: false },
+      ],
+    },
+    {
+      userId: 'usr-042',
+      alias: 'Josué B.',
+      ideas: [
+        { id: 'gi-3', title: 'Taza térmica para el carro', description: 'Que no derrame, de 350 ml o más.', url: '', approximatePrice: 9000, currency: 'CRC', priority: 'media', hasPhoto: false },
+      ],
+    },
+    {
+      userId: 'usr-043',
+      alias: 'Raquel S.',
+      ideas: [
+        { id: 'w-sop-1', title: 'Libro de recetas de cocina tica', description: 'Con recetas de la abuela, en español.', url: '', approximatePrice: 12000, currency: 'CRC', priority: 'alta', hasPhoto: false },
+        { id: 'w-sop-2', title: 'Set de marcadores de colores pastel', description: '', url: '', approximatePrice: 7000, currency: 'CRC', priority: 'baja', hasPhoto: false },
+      ],
+    },
+  ],
+};
 
 export const INITIAL_EXCHANGES: Exchange[] = [
   {
@@ -247,5 +290,47 @@ export const INITIAL_EXCHANGES: Exchange[] = [
       { id: 'usr-demo-001', alias: 'Valeria M.', avatarColor: '#46245D', isOrganizer: true, isReady: false, joinedAt: '2026-10-16', wishCount: 0 },
       { id: 'usr-030', alias: 'Gaby', avatarColor: '#7043A2', isOrganizer: false, isReady: true, joinedAt: '2026-10-16', wishCount: 1 },
     ],
+  },
+  {
+    id: 'exc-soporte-2026',
+    name: 'Equipo de Soporte',
+    description: 'Intercambio de inicio de año del equipo. Entrega en el desayuno del lunes.',
+    eventDate: '2027-01-15',
+    registrationDeadline: '2026-10-30',
+    timezone: 'America/Costa_Rica',
+    budgetAmount: 10000,
+    currency: 'CRC',
+    status: 'sorteado',
+    suggestedTheme: 'general',
+    selectedTheme: 'general',
+    organizerName: 'Valeria M.',
+    isCurrentUserOrganizer: true,
+    inviteCode: 'EXC-SOPORTE-2026',
+    requiresApproval: true,
+    minParticipants: 3,
+    currentDrawVersion: 1,
+    settings: { level: 'completo', ideas: true, tastes: true, messages: true, gathering: true, ideasPublic: true, ideasNote: '', revision: 1 },
+    participants: [
+      { id: 'usr-demo-001', alias: 'Valeria M.', avatarColor: '#46245D', isOrganizer: true, isReady: true, joinedAt: '2026-10-16', wishCount: 1 },
+      { id: 'usr-041', alias: 'Mónica A.', avatarColor: '#805AD5', isOrganizer: false, isReady: true, joinedAt: '2026-10-17', wishCount: 2 },
+      { id: 'usr-042', alias: 'Josué B.', avatarColor: '#319795', isOrganizer: false, isReady: true, joinedAt: '2026-10-17', wishCount: 1 },
+      { id: 'usr-043', alias: 'Raquel S.', avatarColor: '#DD6B20', isOrganizer: false, isReady: true, joinedAt: '2026-10-18', wishCount: 2 },
+      { id: 'usr-044', alias: 'Iván T.', avatarColor: '#38A169', isOrganizer: false, isReady: false, joinedAt: '2026-10-19', wishCount: 0 },
+    ],
+    assignment: {
+      exchangeId: 'exc-soporte-2026',
+      giverId: 'usr-demo-001',
+      receiverId: 'usr-043',
+      receiverName: 'Raquel Solano',
+      receiverAlias: 'Raquel S.',
+      receiverAvatarColor: '#DD6B20',
+      budgetAmount: 10000,
+      currency: 'CRC',
+      revealed: true,
+      wishes: [
+        { id: 'w-sop-1', title: 'Libro de recetas de cocina tica', description: 'Con recetas de la abuela, en español.', approximatePrice: 12000, currency: 'CRC', priority: 'alta', createdAt: '2026-10-18T10:00:00Z', isPurchasedByGiver: false },
+        { id: 'w-sop-2', title: 'Set de marcadores de colores pastel', description: '', approximatePrice: 7000, currency: 'CRC', priority: 'baja', createdAt: '2026-10-18T10:05:00Z', isPurchasedByGiver: false },
+      ],
+    },
   },
 ];

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { privatePageMetadata } from "@/lib/site";
 import { RibbonLogo } from "@/components/RibbonLogo";
 import { PersonalPapelito } from "@/components/PersonalPapelito";
 
@@ -7,8 +8,10 @@ import { PersonalPapelito } from "@/components/PersonalPapelito";
 // carries no personal data: the link's secret is in the URL fragment, which
 // browsers do not send to servers, and the page reads it in the browser.
 export const metadata: Metadata = {
-  title: "Tu papelito",
-  robots: { index: false, follow: false },
+  ...privatePageMetadata({
+    title: "Tu papelito",
+    description: "Alguien te preparó un papelito en Papelito. Abrí el enlace para verlo.",
+  }),
   referrer: "no-referrer",
 };
 

@@ -4,7 +4,6 @@ import { useOptionalRealData } from "@/context/RealDataContext";
 import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { callServerAction } from "@/lib/client-actions";
 import { saveExchangeSettingsAction } from "@/lib/data/organization-actions";
-import { ExchangeDetailsEditor } from "./ExchangeDetailsEditor";
 import {
   DEFAULT_EXCHANGE_SETTINGS,
   IDEAS_NOTE_MAX,
@@ -26,13 +25,16 @@ const PART_HELP: Record<keyof Parts, string> = {
   gathering: "Votar el presupuesto antes del sorteo y confirmar quién va a la entrega.",
 };
 
+/** Id of the «Todo el grupo ve las ideas de regalo» switch, so other parts of the page can lead to it. */
+export const IDEAS_PUBLIC_CONTROL_ID = "ideas-para-todo-el-grupo";
+
 /**
  * How the exchange works: a level («Solo el sorteo», «Con ideas»,
  * «Completo») or each part separately («A medida»). Everyone sees the
- * summary; only the organizer edits it. Turning a part off hides it and
- * deletes nothing.
+ * summary; only the organizer edits it, inside «Administrar intercambio»
+ * (`embedded`). Turning a part off hides it and deletes nothing.
  */
-export function ExchangeSettingsPanel({ exchange }: { exchange: Exchange }) {
+export function ExchangeSettingsPanel({ exchange, embedded = false }: { exchange: Exchange; embedded?: boolean }) {
   const real = useOptionalRealData();
   const demo = useOptionalDemoData();
   const saved = exchange.settings ?? DEFAULT_EXCHANGE_SETTINGS;
@@ -42,6 +44,7 @@ export function ExchangeSettingsPanel({ exchange }: { exchange: Exchange }) {
   const [ideasNote, setIdeasNote] = useState(saved.ideasNote);
   const [baseRevision, setBaseRevision] = useState(saved.revision);
   const [message, setMessage] = useState("");
+  const [saves, setSaves] = useState(0);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const lock = useRef(false);
@@ -91,6 +94,7 @@ export function ExchangeSettingsPanel({ exchange }: { exchange: Exchange }) {
           notice = demo.updateExchangeSettings(exchange.id, input);
         }
         setMessage(notice ? "Guardado. El grupo verá un aviso con los cambios." : "Guardado. Así funciona ahora el intercambio.");
+        setSaves((n) => n + 1);
       } catch (e) {
         setError(e instanceof Error && e.message ? e.message : "No pudimos guardar la configuración.");
       } finally {
@@ -100,12 +104,10 @@ export function ExchangeSettingsPanel({ exchange }: { exchange: Exchange }) {
   }
 
   const summary = settingsSummary(saved);
-  return (
-    <section className="workshop-sheet exchange-settings">
-      <details>
-        <summary>Cómo funciona este intercambio · {LEVELS.find((item) => item.key === saved.level)?.title}</summary>
+  const levelTitle = LEVELS.find((item) => item.key === saved.level)?.title;
+  const content = (
+    <>
         <p>{summary}</p>
-        {editable && <ExchangeDetailsEditor exchange={exchange} />}
         {!saved.ideas && !editable && (
           <p className="field-help">No hace falta preparar ideas de regalo en Papelito para este intercambio.</p>
         )}
@@ -155,6 +157,7 @@ export function ExchangeSettingsPanel({ exchange }: { exchange: Exchange }) {
             {parts.ideas ? (
               <label className="workshop-check">
                 <input
+                  id={IDEAS_PUBLIC_CONTROL_ID}
                   type="checkbox"
                   checked={ideasPublic}
                   disabled={pending}
@@ -192,7 +195,7 @@ export function ExchangeSettingsPanel({ exchange }: { exchange: Exchange }) {
               </p>
             )}
             {message && (
-              <p className="workshop-success" role="status">
+              <p className="workshop-success saved-pulse" role="status" key={saves}>
                 {message}
               </p>
             )}
@@ -201,6 +204,14 @@ export function ExchangeSettingsPanel({ exchange }: { exchange: Exchange }) {
             </button>
           </form>
         )}
+    </>
+  );
+  if (embedded) return <div className="exchange-settings-editor">{content}</div>;
+  return (
+    <section className="workshop-sheet exchange-settings">
+      <details>
+        <summary>Cómo funciona este intercambio · {levelTitle}</summary>
+        {content}
       </details>
     </section>
   );

@@ -21,6 +21,7 @@ import {
   INITIAL_EXCHANGES,
   INITIAL_USER_PROFILE,
   INITIAL_USER_WISHES,
+  DEMO_GROUP_IDEAS,
 } from "@/lib/demo-data";
 import { inferThemeFromDate } from "@/lib/theme";
 import { detailsChangeNotice, type ExchangeDetails } from "@/lib/exchange-details";
@@ -32,10 +33,8 @@ import {
   type ExchangeSettings,
 } from "@/lib/exchange-settings";
 import { goBackOr, pushView, readViewFromUrl, replaceView } from "@/lib/view-history";
-
-function prefersReducedMotion() {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.reducedMotion === "true";
-}
+import { prefersReducedMotion } from "@/lib/reveal-control";
+import type { GroupIdeas } from "@/lib/repositories/exchange-settings";
 
 interface DemoDataContextType {
   exchanges: Exchange[];
@@ -79,6 +78,8 @@ interface DemoDataContextType {
   ) => void;
   updateProfileAlias: (alias: string) => void;
   resetDemoData: () => void;
+  /** «Ideas de todo el grupo» with fictitious people, plus the demo person's own shared wishes. */
+  groupIdeas: (exchangeId: string) => GroupIdeas;
 }
 
 const DemoDataContext = createContext<DemoDataContextType | undefined>(
@@ -428,6 +429,24 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   };
 
+  const groupIdeas = (exchangeId: string): GroupIdeas => {
+    const own = userWishes
+      .filter((w) => (w.selectedInExchanges ?? (w.exchangeId ? [w.exchangeId] : [])).includes(exchangeId))
+      .map((w) => ({
+        id: w.id,
+        title: w.title,
+        description: w.description ?? "",
+        url: w.url ?? "",
+        approximatePrice: w.approximatePrice,
+        currency: w.currency,
+        priority: w.priority,
+        hasPhoto: false,
+      }));
+    const people = [...(DEMO_GROUP_IDEAS[exchangeId] ?? [])];
+    if (own.length) people.push({ userId: userProfile.id, alias: userProfile.alias, ideas: own });
+    return people.sort((a, b) => a.alias.localeCompare(b.alias, "es"));
+  };
+
   const resetDemoData = () => {
     try {
       localStorage.removeItem(STORAGE_KEYS.EXCHANGES);
@@ -475,6 +494,7 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
         toggleWishInExchange,
         updateProfileAlias,
         resetDemoData,
+        groupIdeas,
       }}
     >
       {children}

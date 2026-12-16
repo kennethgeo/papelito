@@ -16,10 +16,13 @@ import { useViewFocus } from "@/lib/use-view-focus";
 import { useKeyboardInset } from "@/lib/use-keyboard-inset";
 import { VIEW_TITLES } from "@/lib/view-history";
 import { InstallWelcome } from './InstallWelcome';
+import { LoadingSkeleton } from './LoadingSkeleton';
+import { useOnline } from "@/lib/use-online";
 
 export function RealAppShell() {
   const data = useRealData();
   const { user, activeView, currentExchange, navigateTo, switchTab } = data;
+  const online = useOnline();
   useKeyboardInset();
   useViewFocus(activeView, activeView === "intercambio_detalle" && currentExchange ? currentExchange.name : VIEW_TITLES[activeView]);
   return (
@@ -82,15 +85,23 @@ export function RealAppShell() {
           <>
             {activeView === "intercambios_lista" &&
               (data.isLoading && !data.lastSyncedAt ? (
-                <div className="workshop-page loading-paper" role="status">
-                  <h1>Buscando tus papelitos…</h1>
-                  <p>Un momento mientras reunimos tus intercambios.</p>
-                </div>
+                <LoadingSkeleton kind="list" label="Buscando tus papelitos…" />
               ) : !data.lastSyncedAt && data.errorMessage ? (
                 <div className="workshop-page compact-page">
                   <section className="workshop-sheet">
-                    <h1>Tus intercambios todavía no están disponibles.</h1>
-                    <p>Usá «Actualizar información» para volver a cargar la lista.</p>
+                    <h1>{online ? "Tus intercambios todavía no están disponibles." : "Sin conexión."}</h1>
+                    <p>
+                      {online
+                        ? "No pudimos cargar la lista. Volvé a intentarlo en un momento."
+                        : "Tus intercambios se cargan cuando vuelva la conexión."}
+                    </p>
+                    <button
+                      className="paper-button"
+                      disabled={data.isRefreshing || !online}
+                      onClick={() => void data.refreshNow()}
+                    >
+                      {data.isRefreshing ? "Cargando…" : "Volver a intentar"}
+                    </button>
                   </section>
                 </div>
               ) : (

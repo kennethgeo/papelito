@@ -16,25 +16,35 @@ import { RepeatExchange } from '@/components/RepeatExchange';
 import { ExchangeCalendar } from '@/components/ExchangeCalendar';
 import { BudgetPoll, RepresentedParticipants } from '@/components/SelectedExchangeTools';
 import { OrganizationTools } from '@/components/OrganizationTools';
-import { ExchangeSettingsPanel } from '@/components/ExchangeSettingsPanel';
+import { ExchangeSettingsPanel, IDEAS_PUBLIC_CONTROL_ID } from '@/components/ExchangeSettingsPanel';
+import { ExchangeDetailsEditor, DEADLINE_CONTROL_ID } from '@/components/ExchangeDetailsEditor';
 import { GroupIdeas } from '@/components/GroupIdeas';
 import { PaperIdeas } from '@/components/PaperIdeas';
 import { DrawRestrictionsEditor, type DrawRule } from '@/components/DrawRestrictionsEditor';
-import { DEFAULT_EXCHANGE_SETTINGS, ideasElsewhere } from '@/lib/exchange-settings';
+import { ExchangeStageCard } from '@/components/ExchangeStageCard';
+import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { DEFAULT_EXCHANGE_SETTINGS, LEVELS, ideasElsewhere } from '@/lib/exchange-settings';
+import { exchangeStage, type StageActionKind } from '@/lib/dashboard/exchange-stage';
+import { revealControl } from '@/lib/reveal-control';
+import { useOnline } from '@/lib/use-online';
 import { NameEditor } from '@/components/NameEditor';
 import { renameExchangeAction } from '@/lib/data/name-actions';
 import { callServerAction } from '@/lib/client-actions';
 
+/** Where a message about the last change is shown: next to the control that made it. */
+type FeedbackPlace = "stage" | "invite" | "members" | "draw" | "theme" | "rules";
+
 export function ExchangeDetailView() {
   const real = useOptionalRealData();
   const demo = useOptionalDemoData();
+  const online = useOnline();
   const exchange = real ? real.currentExchange : demo?.currentExchange;
   const navigate = real?.navigateTo ?? demo?.navigateTo;
   const goBack = real?.goBack ?? demo?.goBack;
   const [busy, setBusy] = useState("");
   const lock = useRef(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const messages = useRef(0);
+  const [feedback, setFeedback] = useState<{ place: FeedbackPlace; text: string; error: boolean; n: number } | null>(null);
   const [copyFallback, setCopyFallback] = useState("");
   const [shareUrl, setShareUrl] = useState("");
   const [renew, setRenew] = useState(false);
@@ -43,74 +53,111 @@ export function ExchangeDetailView() {
   const [redrawDraft, setRedrawDraft] = useState<{ exchangeId: string; version: number; rules: DrawRule[] } | null>(null);
   const [memberConfirm, setMemberConfirm] = useState<{ id: string; action: "reject" | "remove" } | null>(null);
   const memberConfirmTitle = useRef<HTMLHeadingElement>(null);
+  const drawConfirmTitle = useRef<HTMLHeadingElement>(null);
+  const drawTrigger = useRef<HTMLElement | null>(null);
   useEffect(() => { if (memberConfirm) memberConfirmTitle.current?.focus(); }, [memberConfirm]);
+  // A confirmation takes the focus, so the next key press is about it.
+  useEffect(() => { if (confirmDraw) drawConfirmTitle.current?.focus(); }, [confirmDraw]);
   const [demoRules, setDemoRules] = useState<
     Array<{ giverId: string; receiverId: string }>
   >([]);
 
   // The demo has no server: `real` is null, and calling it would read as a connection failure.
   const DEMO_ONLY_MESSAGE = "Este grupo es de ejemplo. En tus intercambios reales, esta decisión se guarda para el grupo.";
+  const say = (place: FeedbackPlace, text: string, error = false) =>
+    setFeedback({ place, text, error, n: ++messages.current });
+  // A success message appears only after the server confirmed the change.
   async function run(
     key: string,
+    place: FeedbackPlace,
     action: () => Promise<boolean>,
     success = "",
   ) {
     if (lock.current) return false;
     lock.current = true;
     setBusy(key);
-    setError("");
-    setMessage("");
+    setFeedback((previous) => (previous?.place === place ? null : previous));
     try {
       const ok = await action();
-      if (ok) setMessage(success);
-      else
-        setError(
-          (previous) =>
-            previous ||
-            "No se pudo guardar el cambio. Revisá el aviso y volvé a intentar.",
+      if (ok) {
+        if (success) say(place, success);
+      } else
+        setFeedback((previous) =>
+          previous?.place === place && previous.error
+            ? previous
+            : { place, error: true, n: ++messages.current, text: "No se pudo guardar el cambio. Revisá el aviso y volvé a intentar." },
         );
       return ok;
     } catch {
-      setError(
-        "Se interrumpió la conexión. Revisá el estado antes de repetir el cambio.",
-      );
+      say(place, "Se interrumpió la conexión. Revisá el estado antes de repetir el cambio.", true);
       return false;
     } finally {
       lock.current = false;
       setBusy("");
     }
   }
+  const feedbackAt = (place: FeedbackPlace) =>
+    feedback?.place === place ? (
+      <p
+        key={feedback.n}
+        className={feedback.error ? "workshop-error" : "workshop-success saved-pulse"}
+        role={feedback.error ? "alert" : "status"}
+      >
+        {feedback.text}
+      </p>
+    ) : null;
 
-  if (!exchange)
+  if (!exchange) {
+    // Only the first wait for this exchange gets a placeholder; afterwards
+    // the page says why it cannot be shown and how to try again.
+    const firstLoad = !!real && (real.isRefreshing || (real.isLoading && !real.lastSyncedAt));
+    if (firstLoad) {
+      return (
+        <div className="workshop-page">
+          <LoadingSkeleton kind="detail" label="Abriendo tu intercambio…" />
+        </div>
+      );
+    }
+    const problem = !real
+      ? null
+      : !online
+        ? { title: "Sin conexión.", text: "Este intercambio se carga cuando vuelva la conexión. Lo que ya tenías abierto sigue en tu copia de lectura, si la guardaste." }
+        : real.errorMessage
+          ? { title: "No pudimos abrir este intercambio.", text: real.errorMessage }
+          : null;
     return (
       <div className="workshop-page compact-page">
         <div className="workshop-sheet">
-          <p role="status">
-            {real?.isRefreshing
-              ? "Abriendo tu intercambio…"
-              : "Este intercambio no está disponible para tu cuenta."}
+          <h1>{problem?.title ?? "Este intercambio no está disponible para tu cuenta."}</h1>
+          <p role={problem ? "alert" : "status"}>
+            {problem?.text ?? "Puede que lo hayan eliminado o que ya no participes en él."}
           </p>
-          <button
-            className="paper-button"
-            onClick={() => navigate?.("intercambios_lista")}
-          >
-            Volver a mis intercambios
-          </button>
-          {real && (
+          <div className="workshop-actions">
+            {real && problem && (
+              <button
+                className="paper-button"
+                disabled={real.isRefreshing || !online}
+                onClick={() => void real.refreshNow()}
+              >
+                Intentar de nuevo
+              </button>
+            )}
             <button
-              className="paper-text-button"
-              disabled={real.isRefreshing}
-              onClick={() => void real.refreshNow()}
+              className={problem ? "paper-text-button" : "paper-button"}
+              onClick={() => navigate?.("intercambios_lista")}
             >
-              Intentar de nuevo
+              Volver a mis intercambios
             </button>
-          )}
+          </div>
         </div>
       </div>
     );
+  }
 
   const ex = exchange;
   const settings = ex.settings ?? DEFAULT_EXCHANGE_SETTINGS;
+  const today = getCostaRicaTodayDate();
+  const stage = exchangeStage(ex, today);
   const togglePurchased = (wishId: string) =>
     real ? real.toggleWishPurchased(ex.id, wishId) : demo?.toggleWishPurchased(ex.id, wishId);
   const approved = ex.participants.filter(
@@ -125,30 +172,31 @@ export function ExchangeDetailView() {
   const closed = ["finalizado", "cancelado"].includes(ex.status);
   const canEnter = (ex.currentUserMemberStatus ?? "approved") === "approved";
   const owner = ex.isCurrentUserOrganizer;
+  const editable = owner && canEnter && !closed;
   const canInvite = owner && canEnter && ex.status === "inscripcion_abierta";
   const shareUnavailable = !!real && !ex.inviteCode;
   const rules = real ? (ex.exclusions ?? []) : demoRules;
-  const enough = approved.length >= ex.minParticipants;
   const drawn = ex.status === "sorteado";
-  const repeated = (ex.currentDrawVersion ?? 0) > 0;
-  const registrationOpen = ex.status === "inscripcion_abierta" && getCostaRicaTodayDate() <= ex.registrationDeadline;
+  // After a draw, any new draw replaces the assignments and needs a reason.
+  const redrawing = drawn || (ex.currentDrawVersion ?? 0) > 0;
+  const registrationOpen = ex.status === "inscripcion_abierta" && today <= ex.registrationDeadline;
+  const levelTitle = LEVELS.find((item) => item.key === settings.level)?.title;
   const invitationUrl = () =>
     `${window.location.origin}/unirse/${ex.inviteCode}`;
+  const toAdmin = () => revealControl("administrar-titulo");
 
   async function copyInvite() {
     if (!real) {
-      setMessage(
-        "Los enlaces de la demo son de ejemplo. Creá un intercambio con tu cuenta para invitar.",
-      );
+      say("invite", "Los enlaces de la demo son de ejemplo. Creá un intercambio con tu cuenta para invitar.");
       return;
     }
     const url = invitationUrl();
     setShareUrl(url);
-    setMessage("");
+    setFeedback(null);
     try {
       await navigator.clipboard.writeText(url);
       setCopyFallback("");
-      setMessage("Enlace copiado. Ya podés enviarlo a tu grupo.");
+      say("invite", "Enlace copiado. Ya podés enviarlo a tu grupo.");
     } catch {
       setCopyFallback(url);
     }
@@ -169,28 +217,42 @@ export function ExchangeDetailView() {
         await copyInvite();
     }
   }
+  function openDraw() {
+    drawTrigger.current = document.activeElement as HTMLElement | null;
+    if (drawn) setRedrawDraft({ exchangeId: ex.id, version: ex.currentDrawVersion ?? 0, rules: [...rules] });
+    setFeedback(null);
+    setConfirmDraw(true);
+  }
+  function closeDraw() {
+    setConfirmDraw(false);
+    setRedrawDraft(null);
+    setFeedback(null);
+    setReason("");
+    // Back to the button that opened the confirmation (the new-draw button is drawn again).
+    const trigger = drawTrigger.current;
+    setTimeout(() => (trigger?.isConnected ? trigger : document.getElementById("preparar-nuevo-sorteo"))?.focus(), 0);
+  }
   async function draw() {
     if (!real) {
-      setMessage(
-        "Este grupo es de ejemplo. En tus intercambios reales el sorteo se guarda para cada participante.",
-      );
+      say("draw", "Este grupo es de ejemplo. En tus intercambios reales el sorteo se guarda para cada participante.");
       return;
     }
-    if (repeated && reason.trim().length < 6) {
-      setError("Contá el motivo del nuevo sorteo en al menos 6 caracteres.");
+    if (redrawing && reason.trim().length < 6) {
+      say("draw", "Contá el motivo del nuevo sorteo en al menos 6 caracteres.", true);
       return;
     }
-    if (repeated && (!redrawDraft || redrawDraft.exchangeId !== ex.id)) {
-      setError("Volvé a preparar el nuevo sorteo para revisar sus restricciones.");
+    if (redrawing && (!redrawDraft || redrawDraft.exchangeId !== ex.id)) {
+      say("draw", "Volvé a preparar el nuevo sorteo para revisar sus restricciones.", true);
       return;
     }
     const ok = await run(
       "draw",
+      "draw",
       async () => {
         const result = await real.executeDraw(
           ex.id,
-          repeated ? reason.trim() : undefined,
-          repeated && redrawDraft ? {
+          redrawing ? reason.trim() : undefined,
+          redrawing && redrawDraft ? {
             expectedVersion: redrawDraft.version,
             restrictions: redrawDraft.rules.map(rule => ({
               giverUserId: rule.giverId,
@@ -199,24 +261,23 @@ export function ExchangeDetailView() {
           } : undefined,
         );
         if (!result.success) {
-          setError(
-            result.error ??
-              "No se pudo hacer el sorteo. Revisá las restricciones.",
-          );
+          say("draw", result.error ?? "No se pudo hacer el sorteo. Revisá las restricciones.", true);
           return false;
         }
         return true;
       },
-      "¡Sorteo listo! Cada persona puede abrir su propio papelito.",
     );
     if (ok) {
       setConfirmDraw(false);
       setReason("");
       setRedrawDraft(null);
+      say("stage", "¡Sorteo listo! Cada persona puede abrir su propio papelito.");
+      setTimeout(() => document.getElementById("stage-title")?.focus(), 0);
     }
   }
   async function persistRules(next: typeof rules) {
     return run(
+      "rules",
       "rules",
       async () => {
         if (real)
@@ -233,6 +294,229 @@ export function ExchangeDetailView() {
       "Restricciones guardadas.",
     );
   }
+  function stageAction(kind: StageActionKind) {
+    switch (kind) {
+      case "open_paper":
+      case "view_paper":
+        navigate?.("asignacion_revelar", ex.id);
+        return;
+      case "add_wishes":
+        navigate?.("deseos_lista");
+        return;
+      case "review_requests":
+        revealControl("primera-solicitud");
+        return;
+      case "invite":
+        revealControl("compartir-invitacion");
+        return;
+      case "prepare_draw":
+        openDraw();
+        return;
+      case "change_deadline":
+        if (!revealControl(DEADLINE_CONTROL_ID)) toAdmin();
+        return;
+      case "close_group":
+        if (!revealControl("finalizar-intercambio")) toAdmin();
+        return;
+      case "check_access":
+        void real?.refreshNow();
+        return;
+    }
+  }
+
+  const drawConfirmation = confirmDraw && owner && (
+    <div className="confirmation-note" role="group" aria-labelledby="draw-confirm-title">
+      <h3 id="draw-confirm-title" tabIndex={-1} ref={drawConfirmTitle}>
+        {redrawing ? "Un nuevo sorteo para todos" : "¿Repartimos los papelitos?"}
+      </h3>
+      <p>
+        Participan {approved.length} personas aprobadas.{" "}
+        {pending.length > 0 &&
+          `${pending.length} solicitudes pendientes quedarán fuera.`}{" "}
+        Cada persona verá únicamente a quien le corresponde.
+      </p>
+      {!redrawing && registrationOpen && (
+        <p>
+          La inscripción sigue abierta hasta el{" "}
+          {formatEventDate(ex.registrationDeadline)}. Si sorteás
+          ahora, nadie más podrá unirse con el enlace.
+        </p>
+      )}
+      {approved.length === 3 && (
+        <p>
+          Con solo 3 personas, cada quien puede deducir quién le
+          regala. Si el secreto importa, sumá a alguien más antes
+          de sortear.
+        </p>
+      )}
+      {redrawing && redrawDraft?.exchangeId === ex.id && (
+        <DrawRestrictionsEditor
+          participants={approved}
+          rules={redrawDraft.rules}
+          busy={!!busy}
+          draft
+          embedded
+          onChange={rules => {
+            setRedrawDraft({ ...redrawDraft, rules });
+            setFeedback(null);
+            return true;
+          }}
+        />
+      )}
+      {redrawing && (
+        <label className="workshop-field">
+          Motivo del nuevo sorteo
+          <small>Todas las personas del grupo van a ver este motivo; no nombres a nadie por su asignación.</small>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            minLength={6}
+            maxLength={500}
+            rows={2}
+          />
+        </label>
+      )}
+      {feedbackAt("draw")}
+      <div className="workshop-actions">
+        <button
+          className="paper-button"
+          disabled={!!busy}
+          aria-busy={busy === "draw"}
+          onClick={draw}
+        >
+          {busy === "draw"
+            ? "Repartiendo secretos…"
+            : redrawing
+              ? "Confirmar nuevo sorteo"
+              : "Confirmar sorteo"}
+        </button>
+        <button
+          className="paper-text-button"
+          disabled={!!busy}
+          onClick={closeDraw}
+        >
+          Todavía no
+        </button>
+      </div>
+    </div>
+  );
+
+  const stageFacts = canEnter && !drawn && !closed
+    ? [
+        { label: approved.length === 1 ? "Persona aprobada" : "Personas aprobadas", value: approved.length },
+        ...(owner ? [{ label: "Por aprobar", value: pending.length }] : []),
+        ...(settings.ideas ? [{ label: "Sin ideas de regalo", value: missing.length }] : []),
+        { label: "Inscripción hasta", value: formatEventDate(ex.registrationDeadline) },
+      ]
+    : undefined;
+  const visibleAction = stage.action?.kind === "check_access" && !real ? { ...stage, action: null } : stage;
+
+  const administration = owner && canEnter && (
+    <section className="workshop-sheet exchange-admin" id="administrar" aria-labelledby="administrar-titulo">
+      <h2 id="administrar-titulo" tabIndex={-1}>Administrar intercambio</h2>
+      <p className="field-help">Lo que solo vos podés cambiar. Cada parte se abre por separado.</p>
+      {editable && (
+        <details className="admin-item">
+          <summary>
+            Cómo funciona el intercambio · {levelTitle}
+            <small>Qué incluye y quién ve las ideas de regalo</small>
+          </summary>
+          <ExchangeSettingsPanel key={`settings:${ex.id}`} exchange={ex} embedded />
+        </details>
+      )}
+      {editable && (
+        <details className="admin-item">
+          <summary>
+            Fechas, presupuesto y descripción
+            <small>Entrega, cierre de inscripción y monto por regalo</small>
+          </summary>
+          <ExchangeDetailsEditor exchange={ex} />
+        </details>
+      )}
+      {editable && (
+        <details className="admin-item">
+          <summary>
+            Tema de la celebración
+            <small>{THEME_CONFIG[ex.selectedTheme].label}</small>
+          </summary>
+          <fieldset className="theme-picker">
+            <legend>Elegí el tema</legend>
+            <div>
+              {(Object.keys(THEME_CONFIG) as ThemeKey[]).map((t) => (
+                <button
+                  className={`theme-choice occasion-${t}`}
+                  aria-pressed={ex.selectedTheme === t}
+                  disabled={!!busy}
+                  key={t}
+                  onClick={() =>
+                    void run(
+                      "theme",
+                      "theme",
+                      async () => {
+                        if (real)
+                          return real.updateExchangeTheme(ex.id, t);
+                        demo?.updateExchangeTheme(ex.id, t);
+                        return true;
+                      },
+                      "Tema actualizado.",
+                    )
+                  }
+                >
+                  <span className="theme-swatch" aria-hidden="true" />
+                  {THEME_CONFIG[t].label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {feedbackAt("theme")}
+        </details>
+      )}
+      {editable && !drawn && (
+        <details className="admin-item">
+          <summary>
+            Restricciones del sorteo
+            <small>{rules.length ? `${rules.length} ${rules.length === 1 ? "restricción" : "restricciones"}` : "Quiénes no se pueden tocar"}</small>
+          </summary>
+          <DrawRestrictionsEditor participants={approved} rules={rules} busy={!!busy} embedded onChange={persistRules} />
+          {feedbackAt("rules")}
+        </details>
+      )}
+      {editable && drawn && (
+        <details className="admin-item">
+          <summary id="repetir-sorteo">
+            Repetir sorteo
+            <small>Con restricciones nuevas y un motivo para el grupo</small>
+          </summary>
+          <p className="field-help">
+            El nuevo sorteo reemplaza las asignaciones del grupo. Avisales
+            antes de hacerlo. Podés ajustar las restricciones al prepararlo.
+          </p>
+          {!confirmDraw && (
+            <button
+              id="preparar-nuevo-sorteo"
+              className="paper-outline-button"
+              disabled={!!busy}
+              onClick={openDraw}
+            >
+              Preparar nuevo sorteo
+            </button>
+          )}
+          {drawConfirmation}
+        </details>
+      )}
+      {editable && (
+        <p className="field-help admin-more">
+          Las reglas, los cupos y la lista de espera están en «Reglas y cupos del intercambio», junto a lo que ve el grupo.{" "}
+          <button className="paper-text-button" onClick={() => revealControl("reglas-y-cupos")}>
+            Ir a reglas y cupos
+          </button>
+        </p>
+      )}
+      <RepeatExchange key={ex.id} exchange={ex} />
+      <ExchangeLifecycleControls exchange={ex} />
+    </section>
+  );
+
   return (
     <div className={`workshop-page occasion-${ex.selectedTheme}`}>
       <div className="section-heading">
@@ -277,7 +561,7 @@ export function ExchangeDetailView() {
               <dt>Entrega</dt>
               <dd>
                 {formatEventDate(ex.eventDate)}
-                {!closed && <small className="event-countdown">{countdownText(ex.eventDate, getCostaRicaTodayDate(), "entrega")}</small>}
+                {!closed && <small className="event-countdown">{countdownText(ex.eventDate, today, "entrega")}</small>}
               </dd>
             </div>
             <div>
@@ -295,362 +579,184 @@ export function ExchangeDetailView() {
         </div>
         <PaperIllustration theme={ex.selectedTheme} />
       </header>
-      {message && (
-        <p className="workshop-success" role="status">
-          {message}
+      {canEnter && ex.drawNotice && (
+        <p className="next-note" role="status">
+          {ex.drawNotice}
         </p>
       )}
-      {error && !confirmDraw && (
-        <p className="workshop-error" role="alert">
-          {error}
+      {canEnter && ex.settingsNotice && (
+        <p className="next-note" role="status">
+          {ex.settingsNotice}
         </p>
       )}
-      {!canEnter ? (
-        <section className="workshop-sheet">
-          <h2>
-            {ex.currentUserMemberStatus === "pending"
-              ? "Tu lugar está en espera."
-              : "No tenés acceso a este grupo."}
-          </h2>
-          <p>
-            {ex.currentUserMemberStatus === "pending"
-              ? "La persona que organiza debe aprobar tu ingreso. Volvé a revisar más tarde; actualizamos al regresar a la app."
-              : "Consultá con la persona que organiza si creés que hubo un error."}
-          </p>
-          {real && (
-            <button
-              className="paper-button"
-              disabled={real.isRefreshing}
-              onClick={() => void real.refreshNow()}
-            >
-              Revisar mi ingreso
-            </button>
-          )}
-        </section>
-      ) : (
-        <>
-          {ex.drawNotice && (
-            <p className="next-note" role="status">
-              {ex.drawNotice}
-            </p>
-          )}
-          {ex.settingsNotice && (
-            <p className="next-note" role="status">
-              {ex.settingsNotice}
-            </p>
-          )}
-          {drawn && ex.assignment && (
-            <section className="secret-strip">
-              <div>
-                <span className="workshop-step">
-                  Hay alguien esperando tu regalo.
-                </span>
-                <h2>Tu papelito sigue aquí.</h2>
-              </div>
-              <button
-                className="paper-button"
-                onClick={() => navigate?.("asignacion_revelar", ex.id)}
-              >
-                {ex.assignment.revealed
-                  ? "Volver a ver mi persona"
-                  : "Abrir mi papelito"}
-              </button>
-            </section>
-          )}
-          {/* Once opened, the ideas are one tap away here; closed by default so the name is not on screen at a glance. */}
-          {drawn && ex.assignment?.revealed && (settings.ideas || ex.assignment.receiverPreferences) && (
-            <details className="workshop-sheet paper-ideas-shortcut">
-              <summary>
-                {settings.ideas
-                  ? `Ideas de tu papelito · ${ex.assignment.wishes.length} ${ex.assignment.wishes.length === 1 ? "idea" : "ideas"}`
-                  : "Gustos de tu papelito"}
-              </summary>
-              <PaperIdeas assignment={ex.assignment} onTogglePurchased={togglePurchased} />
-            </details>
-          )}
-          {/* While people can still join, inviting is the organizer's next step: first on every screen size. */}
-          {canInvite && (
-            <section className="workshop-sheet invite-sheet">
-              <p className="workshop-step">El siguiente paso</p>
-              <h2>Pasá la invitación.</h2>
-              {!shareUnavailable && <InvitationQR url={real ? `/unirse/${ex.inviteCode}` : '/?mode=demo'} name={ex.name} />}
-              {!real && <p className="field-help">El QR de ejemplo abre la demo; las invitaciones reales se crean con tu cuenta.</p>}
-              <p>
-                Compartí el enlace con tu familia o tus amigos.
-                {ex.requiresApproval && " Vos decidís quién entra."}
-              </p>
-              <div className="invite-actions">
-                <button
-                  className="paper-button"
-                  onClick={shareInvite}
-                  disabled={shareUnavailable}
-                >
-                  Compartir invitación
-                </button>
-                <button
-                  className="paper-outline-button"
-                  onClick={copyInvite}
-                  disabled={shareUnavailable}
-                >
-                  Copiar enlace
-                </button>
-                <button
-                  className="paper-text-button"
-                  onClick={() => {
-                    if (real) setShareUrl(invitationUrl());
-                    else void copyInvite();
-                  }}
-                  disabled={shareUnavailable}
-                >
-                  Preparar para WhatsApp
-                </button>
-              </div>
-              {shareUnavailable && (
-                <p className="field-help">
-                  No hay una invitación vigente. Revisá el cierre de
-                  inscripción antes de renovar el enlace.
-                </p>
-              )}
-              {shareUrl && (
-                <a
-                  className="paper-outline-button"
-                  href={`https://wa.me/?text=${encodeURIComponent(`¡Te invito a ${ex.name} en Papelito! ${shareUrl}`)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Abrir WhatsApp ↗
-                </a>
-              )}
-              {copyFallback && (
-                <label className="workshop-field">
-                  Copiá este enlace
-                  <input
-                    readOnly
-                    value={copyFallback}
-                    onFocus={(e) => e.target.select()}
-                  />
-                  <small>
-                    No pudimos usar el portapapeles. Seleccioná y copiá el
-                    enlace.
-                  </small>
-                </label>
-              )}
-              {real && (
-                <details className="workshop-options">
-                  <summary>Reemplazar el enlace</summary>
+      <div className={administration ? "detail-columns" : "detail-single"}>
+        <div className="detail-main">
+          <ExchangeStageCard
+            stage={visibleAction}
+            facts={stageFacts}
+            busy={!!busy || (stage.action?.kind === "check_access" && !!real?.isRefreshing)}
+            onAction={stageAction}
+            onAdminister={administration ? toAdmin : undefined}
+            feedback={feedbackAt("stage")}
+          >
+            {!drawn && drawConfirmation}
+          </ExchangeStageCard>
+          {canEnter && (
+            <>
+              {/* While people can still join, inviting is the organizer's tool right under the stage. */}
+              {canInvite && (
+                <section className="workshop-sheet invite-sheet" aria-labelledby="invitar-titulo">
+                  <h2 id="invitar-titulo">Pasá la invitación.</h2>
+                  {!shareUnavailable && <InvitationQR url={real ? `/unirse/${ex.inviteCode}` : '/?mode=demo'} name={ex.name} />}
+                  {!real && <p className="field-help">El QR de ejemplo abre la demo; las invitaciones reales se crean con tu cuenta.</p>}
                   <p>
-                    El enlace anterior dejará de funcionar. Usalo si se
-                    compartió con personas que no conocés.
+                    Compartí el enlace con tu familia o tus amigos.
+                    {ex.requiresApproval && " Vos decidís quién entra."}
                   </p>
-                  {!renew ? (
+                  <div className="invite-actions">
+                    <button
+                      id="compartir-invitacion"
+                      className="paper-button"
+                      onClick={shareInvite}
+                      disabled={shareUnavailable}
+                    >
+                      Compartir invitación
+                    </button>
+                    <button
+                      className="paper-outline-button"
+                      onClick={copyInvite}
+                      disabled={shareUnavailable}
+                    >
+                      Copiar enlace
+                    </button>
                     <button
                       className="paper-text-button"
-                      onClick={() => setRenew(true)}
-                    >
-                      Quiero cambiarlo
-                    </button>
-                  ) : (
-                    <div className="workshop-actions">
-                      <button
-                        className="paper-outline-button"
-                        disabled={!!busy}
-                        onClick={() =>
-                          void run(
-                            "invite",
-                            async () => {
-                              const token = await real.regenerateInviteLink(
-                                ex.id,
-                              );
-                              if (!token) return false;
-                              setShareUrl("");
-                              setCopyFallback("");
-                              setRenew(false);
-                              return true;
-                            },
-                            "Enlace renovado. Copiá o compartí la nueva invitación.",
-                          )
-                        }
-                      >
-                        Confirmar cambio de enlace
-                      </button>
-                      <button
-                        className="paper-text-button"
-                        onClick={() => setRenew(false)}
-                        disabled={!!busy}
-                      >
-                        Conservar enlace
-                      </button>
-                    </div>
-                  )}
-                </details>
-              )}
-            </section>
-          )}
-          <div className="detail-columns">
-            <div>
-              {!closed && (owner || !drawn) && (
-                <section className="workshop-sheet readiness-sheet">
-                  <p className="workshop-step">Antes de repartir secretos</p>
-                  <h2>
-                    {drawn
-                      ? "Así va tu grupo."
-                      : enough
-                        ? "Ya pueden sortear."
-                        : `Faltan ${ex.minParticipants - approved.length} para sortear.`}
-                  </h2>
-                  <div className="readiness-numbers">
-                    <span>
-                      <strong>{approved.length}</strong>{" "}
-                      {approved.length === 1
-                        ? "persona aprobada"
-                        : "personas aprobadas"}
-                    </span>
-                    {owner && (
-                      <span>
-                        <strong>{pending.length}</strong>{" "}
-                        {pending.length === 1 ? "por aprobar" : "por aprobar"}
-                      </span>
-                    )}
-                    {settings.ideas && (
-                      <span>
-                        <strong>{missing.length}</strong> sin ideas de regalo
-                      </span>
-                    )}
-                  </div>
-                  <p className="field-help">
-                    {settings.ideas ? "Las ideas de regalo son opcionales. " : ""}Para sortear hacen falta al menos{" "}
-                    {ex.minParticipants} personas aprobadas.
-                  </p>
-                  <p className="field-help">
-                    Inscripción hasta el{" "}
-                    {formatEventDate(ex.registrationDeadline)}.
-                  </p>
-                  {owner && !drawn && (
-                    <button
-                      className="paper-button"
-                      disabled={!enough || !!busy}
                       onClick={() => {
-                        setConfirmDraw(true);
-                        setError("");
+                        if (real) setShareUrl(invitationUrl());
+                        else void copyInvite();
                       }}
+                      disabled={shareUnavailable}
                     >
-                      Preparar sorteo
+                      Preparar para WhatsApp
                     </button>
-                  )}
-                  {!owner && !drawn && (
-                    <p>
-                      Cuando se haga el sorteo, aquí vas a poder abrir tu
-                      papelito.
+                  </div>
+                  {feedbackAt("invite")}
+                  {shareUnavailable && (
+                    <p className="field-help">
+                      No hay una invitación vigente. Revisá el cierre de
+                      inscripción antes de renovar el enlace.
                     </p>
                   )}
-                  {owner && drawn && real && (
-                    <details className="workshop-options">
-                      <summary>¿Necesitás repetir el sorteo?</summary>
-                      <p>
-                        El nuevo sorteo reemplaza las asignaciones del grupo. Avisales
-                        antes de hacerlo. Podés ajustar las restricciones al prepararlo.
-                      </p>
-                      <button
-                        className="paper-outline-button"
-                        disabled={!!busy}
-                        onClick={() => {
-                          setRedrawDraft({ exchangeId: ex.id, version: ex.currentDrawVersion ?? 0, rules: [...rules] });
-                          setConfirmDraw(true);
-                          setError("");
-                        }}
-                      >
-                        Preparar nuevo sorteo
-                      </button>
-                    </details>
+                  {shareUrl && (
+                    <a
+                      className="paper-outline-button"
+                      href={`https://wa.me/?text=${encodeURIComponent(`¡Te invito a ${ex.name} en Papelito! ${shareUrl}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Abrir WhatsApp ↗
+                    </a>
                   )}
-                  {confirmDraw && owner && (
-                    <div className="confirmation-note">
-                      <h3>
-                        {repeated
-                          ? "Un nuevo sorteo para todos"
-                          : "¿Repartimos los papelitos?"}
-                      </h3>
+                  {copyFallback && (
+                    <label className="workshop-field">
+                      Copiá este enlace
+                      <input
+                        readOnly
+                        value={copyFallback}
+                        onFocus={(e) => e.target.select()}
+                      />
+                      <small>
+                        No pudimos usar el portapapeles. Seleccioná y copiá el
+                        enlace.
+                      </small>
+                    </label>
+                  )}
+                  {real && (
+                    <details className="workshop-options">
+                      <summary>Reemplazar el enlace</summary>
                       <p>
-                        Participan {approved.length} personas aprobadas.{" "}
-                        {pending.length > 0 &&
-                          `${pending.length} solicitudes pendientes quedarán fuera.`}{" "}
-                        Cada persona verá únicamente a quien le corresponde.
+                        El enlace anterior dejará de funcionar. Usalo si se
+                        compartió con personas que no conocés.
                       </p>
-                      {!repeated && registrationOpen && (
-                        <p>
-                          La inscripción sigue abierta hasta el{" "}
-                          {formatEventDate(ex.registrationDeadline)}. Si sorteás
-                          ahora, nadie más podrá unirse con el enlace.
-                        </p>
-                      )}
-                      {approved.length === 3 && (
-                        <p>
-                          Con solo 3 personas, cada quien puede deducir quién le
-                          regala. Si el secreto importa, sumá a alguien más antes
-                          de sortear.
-                        </p>
-                      )}
-                      {repeated && redrawDraft?.exchangeId === ex.id && (
-                        <DrawRestrictionsEditor
-                          participants={approved}
-                          rules={redrawDraft.rules}
-                          busy={!!busy}
-                          draft
-                          onChange={rules => {
-                            setRedrawDraft({ ...redrawDraft, rules });
-                            setError("");
-                            return true;
-                          }}
-                        />
-                      )}
-                      {repeated && (
-                        <label className="workshop-field">
-                          Motivo del nuevo sorteo
-                          <small>Todas las personas del grupo van a ver este motivo; no nombres a nadie por su asignación.</small>
-                          <textarea
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            minLength={6}
-                            maxLength={500}
-                            rows={2}
-                          />
-                        </label>
-                      )}
-                      {error && <p className="workshop-error" role="alert">{error}</p>}
-                      <div className="workshop-actions">
-                        <button
-                          className="paper-button"
-                          disabled={!!busy}
-                          aria-busy={busy === "draw"}
-                          onClick={draw}
-                        >
-                          {busy === "draw"
-                            ? "Repartiendo secretos…"
-                            : repeated
-                              ? "Confirmar nuevo sorteo"
-                              : "Confirmar sorteo"}
-                        </button>
+                      {!renew ? (
                         <button
                           className="paper-text-button"
-                          disabled={!!busy}
-                          onClick={() => {
-                            setConfirmDraw(false);
-                            setRedrawDraft(null);
-                            setError("");
-                            setReason("");
-                          }}
+                          onClick={() => setRenew(true)}
                         >
-                          Todavía no
+                          Quiero cambiarlo
                         </button>
-                      </div>
-                    </div>
+                      ) : (
+                        <div className="workshop-actions">
+                          <button
+                            className="paper-outline-button"
+                            disabled={!!busy}
+                            onClick={() =>
+                              void run(
+                                "invite",
+                                "invite",
+                                async () => {
+                                  const token = await real.regenerateInviteLink(
+                                    ex.id,
+                                  );
+                                  if (!token) return false;
+                                  setShareUrl("");
+                                  setCopyFallback("");
+                                  setRenew(false);
+                                  return true;
+                                },
+                                "Enlace renovado. Copiá o compartí la nueva invitación.",
+                              )
+                            }
+                          >
+                            Confirmar cambio de enlace
+                          </button>
+                          <button
+                            className="paper-text-button"
+                            onClick={() => setRenew(false)}
+                            disabled={!!busy}
+                          >
+                            Conservar enlace
+                          </button>
+                        </div>
+                      )}
+                    </details>
                   )}
                 </section>
               )}
-              <section className="workshop-sheet">
+              {/* Once opened, the ideas are one tap away here; closed by default so the name is not on screen at a glance. */}
+              {drawn && ex.assignment?.revealed && (settings.ideas || ex.assignment.receiverPreferences) && (
+                <details className="workshop-sheet paper-ideas-shortcut">
+                  <summary>
+                    {settings.ideas
+                      ? `Ideas de tu papelito · ${ex.assignment.wishes.length} ${ex.assignment.wishes.length === 1 ? "idea" : "ideas"}`
+                      : "Gustos de tu papelito"}
+                  </summary>
+                  <PaperIdeas assignment={ex.assignment} onTogglePurchased={togglePurchased} />
+                </details>
+              )}
+              {settings.ideas && settings.ideasPublic && !closed && (
+                <GroupIdeas
+                  key={`group-ideas:${ex.id}`}
+                  exchange={ex}
+                  onShareIdeas={() => navigate?.("deseos_lista")}
+                  onChangeVisibility={editable ? () => revealControl(IDEAS_PUBLIC_CONTROL_ID) : undefined}
+                />
+              )}
+              {/* Whoever organizes finds the switch from the same place the group's ideas would be. */}
+              {editable && settings.ideas && !settings.ideasPublic && (
+                <section className="workshop-sheet group-ideas group-ideas-off" aria-labelledby="ideas-grupo-titulo">
+                  <h2 id="ideas-grupo-titulo">Ideas de todo el grupo</h2>
+                  <p>Por ahora, cada idea la ve solo quien le regala a esa persona.</p>
+                  <button className="paper-text-button" onClick={() => revealControl(IDEAS_PUBLIC_CONTROL_ID)}>
+                    Elegir si todo el grupo ve las ideas
+                  </button>
+                </section>
+              )}
+              {drawn && settings.messages && <AnonymousMessages key={`${ex.id}:${ex.currentDrawVersion}`} exchangeId={ex.id} version={ex.currentDrawVersion || 1} />}
+              <section className="workshop-sheet" aria-labelledby="la-gente-titulo">
                 <div className="section-heading">
-                  <h2>La gente del intercambio</h2>
-                  <span className="count-stamp">{approved.length}</span>
+                  <h2 id="la-gente-titulo">La gente del intercambio</h2>
+                  <span className="count-stamp" aria-label={`${approved.length} personas aprobadas`}>{approved.length}</span>
                 </div>
                 <ul className="participant-list">
                   {approved.map((p) => (
@@ -690,12 +796,14 @@ export function ExchangeDetailView() {
                   ))}
                 </ul>
                 {settings.ideas ? (
-                  <button
-                    className="paper-outline-button"
-                    onClick={() => navigate?.("deseos_lista")}
-                  >
-                    Preparar mis deseos
-                  </button>
+                  stage.action?.kind !== "add_wishes" && (
+                    <button
+                      className="paper-outline-button"
+                      onClick={() => navigate?.("deseos_lista")}
+                    >
+                      Preparar mis deseos
+                    </button>
+                  )
                 ) : (
                   <p className="field-help">
                     {settings.ideasNote
@@ -722,9 +830,10 @@ export function ExchangeDetailView() {
                         disabled={!!busy}
                         aria-busy={busy === confirmingMember.id}
                         onClick={async () => {
-                          if (!real) { setMemberConfirm(null); setError(""); setMessage(DEMO_ONLY_MESSAGE); return; }
+                          if (!real) { setMemberConfirm(null); say("members", DEMO_ONLY_MESSAGE); return; }
                           const done = await run(
                             confirmingMember.id,
+                            "members",
                             () => real.manageMember(confirmingMember.id, "rejected"),
                             memberConfirm.action === "reject"
                               ? `Rechazaste la solicitud de ${confirmingMember.alias}.`
@@ -748,16 +857,18 @@ export function ExchangeDetailView() {
                 {owner && pending.length > 0 && (
                   <div className="pending-members">
                     <h3>Están tocando la puerta</h3>
-                    {pending.map((p) => (
+                    {pending.map((p, index) => (
                       <div key={p.id} className="pending-row">
                         <strong>{p.alias}</strong>
                         <div className="workshop-actions">
                           <button
+                            id={index === 0 ? "primera-solicitud" : undefined}
                             className="paper-button"
                             disabled={!!busy}
                             onClick={() =>
-                              !real ? (setError(""), setMessage(DEMO_ONLY_MESSAGE)) : void run(
+                              !real ? say("members", DEMO_ONLY_MESSAGE) : void run(
                                 p.id,
+                                "members",
                                 () => real.manageMember(p.id, "approved"),
                                 `${p.alias} ya está en el intercambio.`,
                               )
@@ -777,6 +888,7 @@ export function ExchangeDetailView() {
                     ))}
                   </div>
                 )}
+                {feedbackAt("members")}
                 {canManageMembers && rejected.length > 0 && (
                   <details className="workshop-options">
                     <summary>Solicitudes rechazadas ({rejected.length})</summary>
@@ -790,6 +902,7 @@ export function ExchangeDetailView() {
                           onClick={() =>
                             void run(
                               p.id,
+                              "members",
                               () => real!.manageMember(p.id, "approved"),
                               `${p.alias} volvió al intercambio.`,
                             )
@@ -802,57 +915,25 @@ export function ExchangeDetailView() {
                   </details>
                 )}
               </section>
-            </div>
-            <aside>
-              {owner && !closed && (
-                <section className="workshop-sheet">
-                  <details className="workshop-options">
-                    <summary>El papel de esta celebración</summary>
-                    <fieldset className="theme-picker">
-                      <legend>Elegí el tema</legend>
-                      <div>
-                        {(Object.keys(THEME_CONFIG) as ThemeKey[]).map((t) => (
-                          <button
-                            className={`theme-choice occasion-${t}`}
-                            aria-pressed={ex.selectedTheme === t}
-                            disabled={!!busy}
-                            key={t}
-                            onClick={() =>
-                              void run(
-                                "theme",
-                                async () => {
-                                  if (real)
-                                    return real.updateExchangeTheme(ex.id, t);
-                                  demo?.updateExchangeTheme(ex.id, t);
-                                  return true;
-                                },
-                                "Tema actualizado.",
-                              )
-                            }
-                          >
-                            <span className="theme-swatch" aria-hidden="true" />
-                            {THEME_CONFIG[t].label}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
-                  </details>
-                  {!drawn && (
-                    <DrawRestrictionsEditor participants={approved} rules={rules} busy={!!busy} onChange={persistRules} />
-                  )}
-                </section>
+            </>
+          )}
+          {(canEnter || ex.currentUserMemberStatus === "pending") && (
+            <section className="exchange-more" aria-labelledby="mas-titulo">
+              <h2 id="mas-titulo">Más del intercambio</h2>
+              {canEnter && (
+                <>
+                  <ExchangeCalendar exchange={ex} />
+                  {settings.gathering && <BudgetPoll key={`poll:${ex.id}`} exchange={ex} />}
+                  <RepresentedParticipants key={`represented:${ex.id}`} exchange={ex} />
+                  {!editable && <ExchangeSettingsPanel key={`settings:${ex.id}`} exchange={ex} />}
+                </>
               )}
-              <ExchangeLifecycleControls exchange={ex} />
-              {ex.isCurrentUserOrganizer && <RepeatExchange key={ex.id} exchange={ex} />}
-            </aside>
-          </div>
-        </>
-      )}
-      {ex.status === 'sorteado' && settings.messages && <AnonymousMessages key={`${ex.id}:${ex.currentDrawVersion}`} exchangeId={ex.id} version={ex.currentDrawVersion || 1} />}
-      {canEnter && settings.ideas && settings.ideasPublic && !closed && <GroupIdeas key={`group-ideas:${ex.id}`} exchange={ex} />}
-      {canEnter && <><ExchangeCalendar exchange={ex} />{settings.gathering && <BudgetPoll key={`poll:${ex.id}`} exchange={ex} />}<RepresentedParticipants key={`represented:${ex.id}`} exchange={ex} /></>}
-      {canEnter && <ExchangeSettingsPanel key={`settings:${ex.id}`} exchange={ex} />}
-      {(canEnter||ex.currentUserMemberStatus==='pending')&&<OrganizationTools key={`organization:${ex.id}`} exchange={ex}/>}
+              <OrganizationTools key={`organization:${ex.id}`} exchange={ex} />
+            </section>
+          )}
+        </div>
+        {administration && <aside className="detail-aside">{administration}</aside>}
+      </div>
     </div>
   );
 }

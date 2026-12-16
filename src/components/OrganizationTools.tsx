@@ -52,7 +52,7 @@ export function OrganizationTools({exchange}:{exchange:Exchange}) {
   }
   if(!data)return <section className="workshop-sheet"><p role={error?'alert':'status'}>{error||'Preparando los detalles del encuentro…'}</p>{error&&<button className="paper-outline-button" onClick={()=>run(()=>reload(true),'Información actualizada.')}>Volver a intentar</button>}</section>;
   return <div className="organization-tools">
-    <section className="workshop-sheet organization-rules"><details><summary>Reglas y cupos del intercambio</summary>
+    <section className="workshop-sheet organization-rules"><details><summary id="reglas-y-cupos">Reglas y cupos del intercambio</summary>
       <h2>Para que todos juguemos igual.</h2>
       {!real&&<p className="field-help">En demo, los cambios quedan en este navegador. Las inscripciones y la cola real requieren una cuenta.</p>}
       <p>{data.approved?`${data.approvedCount} de ${data.capacity} lugares ocupados.`:`Este intercambio tiene hasta ${data.capacity} lugares.`} Cada persona representada ocupa su propio lugar.</p>

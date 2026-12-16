@@ -1143,3 +1143,83 @@ html:has(.install-welcome[open]) { overflow:hidden; }
 .group-ideas-person h3 { margin:.25rem 0 .5rem; }
 .group-ideas-person ul { list-style:none;padding:0;margin:0; }
 .group-ideas-person li { padding:.6rem 0;display:grid;gap:.3rem; }
+
+/* Exchange page: stage first, one action, organizer tools grouped. */
+.visually-hidden { position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0; }
+.detail-single { max-width:760px; }
+.detail-main,.detail-aside { min-width:0; }
+.stage-card { border-left:6px solid var(--occasion,#7043a2); }
+.stage-card h2 { margin:10px 0 8px; }
+.stage-card h2:focus { outline:none; }
+.stage-card h2:focus-visible { outline:3px solid var(--paper-purple);outline-offset:4px; }
+.stage-stamp { display:inline-block;margin:0;padding:5px 10px;border:1.5px dashed var(--occasion,#7043a2);background:var(--occasion-paper,#ede5f5);color:var(--occasion,#7043a2);font:700 13px/1.3 var(--font-body);letter-spacing:.6px;text-transform:uppercase;transform:rotate(-1.5deg); }
+.stage-detail { margin:0 0 14px; }
+.stage-facts { display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 16px;margin:0 0 18px;padding:12px 0;border-top:1px dashed #cebed9;border-bottom:1px dashed #cebed9; }
+.stage-facts div { min-width:0; }
+.stage-facts dt { font-size:14px;color:var(--text-secondary); }
+.stage-facts dd { margin:2px 0 0;font:700 20px/1.2 var(--font-heading);overflow-wrap:anywhere; }
+.stage-actions { display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px; }
+.stage-action { min-width:min(100%,260px); }
+.stage-card .confirmation-note { margin-top:20px; }
+.stage-card .confirmation-note h3:focus,.exchange-admin .confirmation-note h3:focus { outline:none; }
+.stage-card .confirmation-note h3:focus-visible,.exchange-admin .confirmation-note h3:focus-visible { outline:3px solid var(--paper-purple);outline-offset:4px; }
+.exchange-admin { border-top:4px solid var(--paper-ink); }
+.exchange-admin > h2:focus { outline:none; }
+.exchange-admin > h2:focus-visible { outline:3px solid var(--paper-purple);outline-offset:4px; }
+.exchange-admin > .field-help { margin:-8px 0 8px; }
+.exchange-admin details.admin-item,.exchange-admin .repeat-sheet > details,.exchange-admin .exchange-management > details { border-top:1px dashed #cebed9;padding:4px 0; }
+.exchange-admin details.admin-item > summary,.exchange-admin .repeat-sheet > details > summary,.exchange-admin .exchange-management > details > summary { min-height:52px;padding:10px 0;cursor:pointer;font:700 17px/1.3 var(--font-body);color:var(--paper-ink); }
+.exchange-admin summary small { display:block;font:400 14px/1.35 var(--font-body);color:var(--text-secondary);margin-top:2px; }
+.exchange-admin details[open] > summary { margin-bottom:8px; }
+.exchange-admin .repeat-sheet,.exchange-admin .exchange-management { border:0;background:none;padding:0;margin:0;border-radius:0; }
+.exchange-admin .exchange-settings-editor > p:first-child { margin-top:0; }
+.exchange-admin .admin-more { border-top:1px dashed #cebed9;padding-top:12px;margin:4px 0 0; }
+.restrictions-editor { margin:12px 0; }
+.restrictions-title { font-size:17px!important; }
+.exchange-more { margin-top:8px; }
+.exchange-more > h2 { font:700 21px/1.2 var(--font-heading);margin:26px 0 14px; }
+.group-ideas > details > summary { min-height:52px;padding:8px 0;cursor:pointer;font:700 19px/1.25 var(--font-heading); }
+.group-ideas > details > summary small { display:block;font:400 15px/1.35 var(--font-body);color:var(--text-secondary);margin-top:2px; }
+.group-ideas-off h2 { font-size:19px;margin:0 0 6px; }
+.group-ideas-empty { border:1px dashed #cebed9;background:var(--paper-lilac);padding:14px 16px;margin:12px 0; }
+.group-ideas-empty p { margin:0 0 10px; }
+.inline-problem { margin:10px 0; }
+.inline-problem .workshop-error { margin-bottom:10px; }
+/* Saved: a brief glow next to the control, only when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion=true]) .saved-pulse { animation:saved-pulse .7s ease-out 1; }
+  html:not([data-reduced-motion=true]) .paper-skeleton .skeleton-block { animation:skeleton-breath 1.6s ease-in-out infinite; }
+}
+@keyframes saved-pulse { from { box-shadow:0 0 0 0 rgba(44,82,59,.35); } to { box-shadow:0 0 0 10px rgba(44,82,59,0); } }
+@keyframes skeleton-breath { 50% { opacity:.55; } }
+/* Placeholders the size of what is loading, so nothing jumps when it arrives. */
+.paper-skeleton > div { display:grid;gap:16px; }
+.skeleton-block { display:block;background:#ebe3f1;border-radius:4px 14px 4px 4px; }
+.skeleton-hero { height:260px; }
+.skeleton-stage { height:190px; }
+.skeleton-sheet { height:320px; }
+.skeleton-title { height:44px;width:min(320px,70%); }
+.skeleton-card { height:118px; }
+.skeleton-row { height:64px; }
+.paper-skeleton--list { max-width:1040px;margin:auto;padding:28px 32px 110px; }
+@media (max-width:700px) {
+  .stage-action { width:100%; }
+  .paper-skeleton--list { padding:20px 16px 110px; }
+  .skeleton-hero { height:300px; }
+}
+html[data-high-contrast=true] .stage-stamp { border-style:solid; }
+html[data-high-contrast=true] .skeleton-block { background:#d6c3ea; }
+/* 404: an envelope that lost its way, on Papelito's paper. */
+.not-found-page { min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px 48px;background:var(--bg-app);color:var(--paper-ink); }
+.not-found-card { position:relative;width:min(100%,560px);background:var(--paper-white);border:1.5px solid #cebed9;border-radius:4px 22px 4px 4px;box-shadow:6px 7px 0 var(--paper-lilac);padding:28px 28px 30px;text-align:center;overflow-wrap:anywhere; }
+.not-found-brand { display:inline-flex;min-height:44px;align-items:center;color:var(--paper-ink);text-decoration:none; }
+.not-found-envelope { max-width:230px!important;margin:6px auto 0; }
+.not-found-stamp { display:inline-block;margin:4px 0 10px;padding:4px 10px;border:1.5px dashed var(--paper-purple);color:var(--paper-purple);font:700 13px/1.3 var(--font-body);letter-spacing:.6px;text-transform:uppercase;transform:rotate(-2deg); }
+.not-found-card h1 { font:750 clamp(29px,7vw,40px)/1.08 var(--font-heading);letter-spacing:-1.2px;margin:0 0 12px; }
+.not-found-card p { font-size:17px;line-height:1.5;margin:0 0 10px; }
+.not-found-invite { color:var(--text-secondary); }
+.not-found-actions { display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:20px; }
+.not-found-actions .paper-button { width:min(100%,320px); }
+.not-found-help { display:inline-flex;align-items:center;justify-content:center;min-width:44px;text-decoration:none; }
+html[data-high-contrast=true] .not-found-card { border:2px solid #46245D; }
+html[data-large-text=true] .not-found-card p { font-size:1.1rem; }

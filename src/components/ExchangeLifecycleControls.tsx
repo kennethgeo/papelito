@@ -48,11 +48,11 @@ export function ExchangeLifecycleControls({ exchange }: { exchange: Exchange }) 
   return <section className="exchange-management">
     {closed && <p role="status"><strong>{exchange.status === 'finalizado' ? 'Intercambio finalizado' : 'Intercambio cancelado'}.</strong> Los enlaces de invitación están desactivados. Los datos del intercambio se eliminarán 12 meses después del cierre.</p>}
     {exchange.isCurrentUserOrganizer && <details open={panelOpen} onToggle={(e) => setPanelOpen((e.target as HTMLDetailsElement).open)}>
-      <summary>Administrar este intercambio</summary>
+      <summary>Cerrar, transferir o eliminar</summary>
       <p>Podés cerrar, transferir o eliminar definitivamente este intercambio.</p>
       <div className="management-actions">
         {!closed && <>
-          {exchange.status === 'sorteado' && <button className="management-button" disabled={busy} onClick={() => { setOperation('finalizado'); setError(''); }}>Finalizar intercambio</button>}
+          {exchange.status === 'sorteado' && <button id="finalizar-intercambio" className="management-button" disabled={busy} onClick={() => { setOperation('finalizado'); setError(''); }}>Finalizar intercambio</button>}
           <button className="management-button danger" disabled={busy} onClick={() => { setOperation('cancelado'); setError(''); }}>Cancelar intercambio</button>
         </>}
         {candidates.length > 0 && <button className="management-button" disabled={busy} onClick={() => { setOperation('transfer'); setError(''); }}>Transferir organización</button>}

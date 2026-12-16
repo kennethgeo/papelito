@@ -30,13 +30,18 @@ const randomToken = randomBytes(24).toString("base64url");
 
 const html = (extra = {}) => ({ type: /text\/html/, mustNot: [ENGLISH_DEFAULT_ERROR], ...extra });
 const routes = [
-  { path: "/", status: 200, ...html({ must: [/<html[^>]+lang="es/, /papelito/i] }), headers: { "x-frame-options": /DENY/i, "x-content-type-options": /nosniff/i, "referrer-policy": /strict-origin-when-cross-origin/i, "permissions-policy": /camera=\(\)/, "content-security-policy-report-only": /default-src 'self'.*report-uri \/api\/csp-report/ } },
+  { path: "/", status: 200, ...html({ must: [/<html[^>]+lang="es/, /papelito/i, /<link rel="canonical" href="https:\/\/[^"]+"/, /<meta property="og:image" content="https:\/\/[^"]+\/og-image\.png"/] }), headers: { "x-frame-options": /DENY/i, "x-content-type-options": /nosniff/i, "referrer-policy": /strict-origin-when-cross-origin/i, "permissions-policy": /camera=\(\)/, "content-security-policy-report-only": /default-src 'self'.*report-uri \/api\/csp-report/ } },
   { path: "/?mode=demo", status: 200, ...html({ must: [/<html[^>]+lang="es/] }) },
-  { path: `/unirse/${randomToken}`, status: 200, ...html({ must: [/Invitación no disponible/] }), headers: { "cache-control": /no-store/ }, transientMarker: /No pudimos revisar esta invitación/ },
+  { path: `/unirse/${randomToken}`, status: 200, ...html({ must: [/Invitación no disponible/, /<meta name="robots" content="noindex, nofollow"/, /<meta property="og:title" content="Invitación a un intercambio — Papelito"/] }), headers: { "cache-control": /no-store/ }, transientMarker: /No pudimos revisar esta invitación/ },
   { path: "/papelito", status: 200, ...html({ must: [/Tu papelito/] }), headers: { "cache-control": /no-store/, "x-robots-tag": /noindex/, "referrer-policy": /^no-referrer$/ } },
   { path: "/ayuda", status: 200, ...html({ must: [/papelito/i] }) },
   { path: "/privacidad", status: 200, ...html() },
   { path: "/terminos", status: 200, ...html() },
+  { path: "/almacenamiento", status: 200, ...html() },
+  // Search engines: only the chosen public pages, never private links.
+  { path: "/sitemap.xml", status: 200, type: /xml/, must: [/<urlset/, /<loc>https?:\/\/[^<]+\/ayuda<\/loc>/], mustNot: [/<loc>[^<]*\/(unirse|papelito|api|auth)\b/, /<loc>[^<]*[?#]/] },
+  { path: "/robots.txt", status: 200, type: /text\/plain/, must: [/Disallow: \/unirse\//, /Disallow: \/papelito/, /Sitemap: https?:\/\/\S+\/sitemap\.xml/] },
+  { path: "/og-image.png", status: 200, type: /image\/png/ },
   { path: `/esta-ruta-no-existe-${randomToken.slice(0, 8)}`, status: 404, ...html({ must: [/No encontramos esta página/] }) },
   { path: "/api/auth/get-session", status: profile === "production" ? 200 : 503, type: /json/, headers: { "cache-control": /no-store/ } },
   { path: "/api/wishes/00000000-0000-4000-8000-000000000000/image", status: 401, headers: { "cache-control": /no-store/ } },

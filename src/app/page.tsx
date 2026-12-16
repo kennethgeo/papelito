@@ -11,6 +11,9 @@ import { DemoDataProvider } from '@/context/DemoDataContext';
 import { DemoAppShell } from '@/components/DemoAppShell';
 import { SessionUnavailable } from '@/components/SessionUnavailable';
 import { WelcomeView } from '@/views/WelcomeView';
+import { publicPageMetadata, SITE_DESCRIPTION, SITE_TITLE } from '@/lib/site';
+
+export const metadata = publicPageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: '/' });
 
 interface PageProps {
   searchParams: Promise<{ mode?: string }>;

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useDemoData } from "@/context/DemoDataContext";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { DemoHeader } from "@/components/DemoHeader";
 import { NavigationBottom } from "@/components/NavigationBottom";
 import { WelcomeView } from "@/views/WelcomeView";
@@ -33,23 +34,13 @@ export function DemoAppShell() {
   useKeyboardInset();
   useViewFocus(activeView, activeView === "intercambio_detalle" && currentExchange ? currentExchange.name : activeView === "bienvenida" ? "Demo" : VIEW_TITLES[activeView]);
 
+  // The browser keeps the demo's data: until it is read, a placeholder the
+  // size of the list (also what the server sends before the page runs).
   if (!isHydrated) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "var(--bg-app)",
-          fontFamily: "var(--font-heading)",
-          color: "var(--color-tinta)",
-        }}
-      >
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: "2.5rem", marginBottom: "0.75rem" }}>🎀</div>
-          <strong>Cargando demostración...</strong>
-        </div>
+      <div style={{ minHeight: "100vh", backgroundColor: "var(--bg-app)" }}>
+        <DemoHeader onLogoClick={() => undefined} />
+        <LoadingSkeleton kind="list" label="Cargando la demostración…" />
       </div>
     );
   }
