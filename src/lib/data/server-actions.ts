@@ -18,6 +18,7 @@ import {
   type CreateExchangeInput,
 } from "@/lib/repositories/exchanges";
 import { executeAndCommitDraw } from "@/lib/repositories/draw";
+import { validateDrawRestrictions, type DrawRestriction } from "@/lib/repositories/draw-restrictions";
 import {
   getMyWishes,
   saveWish,
@@ -65,7 +66,6 @@ const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_URL_LENGTH = 2048;
 const MAX_REASON_LENGTH = 500;
-const MAX_EXCLUSION_RULES = 2000;
 
 function sanitizeErrorMessage(err: unknown, fallback: string): string {
   return publicErrorMessage(err, fallback);
@@ -387,26 +387,13 @@ export async function updateExchangeThemeAction(
 
 export async function setExchangeExclusionsAction(
   exchangeId: string,
-  rules: Array<{ giverUserId: string; excludedReceiverUserId: string }>,
+  rules: DrawRestriction[],
 ): Promise<ActionResult> {
   try {
-    if (
-      !exchangeId ||
-      typeof exchangeId !== "string" ||
-      !Array.isArray(rules) ||
-      rules.length > MAX_EXCLUSION_RULES
-    ) {
+    if (!exchangeId || typeof exchangeId !== "string") {
       return { success: false, error: "Datos de restricciones inválidos." };
     }
-    for (const r of rules) {
-      if (
-        !r ||
-        typeof r.giverUserId !== "string" ||
-        typeof r.excludedReceiverUserId !== "string"
-      ) {
-        return { success: false, error: "Formato de restricción inválido." };
-      }
-    }
+    validateDrawRestrictions(rules);
     const user = await requireConsentedUser();
     await setExchangeExclusions(exchangeId, user.id, rules);
     return { success: true };
@@ -425,6 +412,7 @@ export async function triggerDrawAction(
   exchangeId: string,
   expectedVersion: number,
   invalidationReason?: string,
+  updatedRestrictions?: DrawRestriction[],
 ): Promise<ActionResult<{ version: number; count: number }>> {
   try {
     if (
@@ -437,12 +425,14 @@ export async function triggerDrawAction(
     if (invalidationReason !== undefined && (typeof invalidationReason !== "string" || invalidationReason.length > MAX_REASON_LENGTH)) {
       return { success: false, error: `El motivo puede tener hasta ${MAX_REASON_LENGTH} caracteres.` };
     }
+    if (updatedRestrictions !== undefined) validateDrawRestrictions(updatedRestrictions);
     const user = await requireConsentedUser();
     const result = await executeAndCommitDraw(
       exchangeId,
       user.id,
       expectedVersion,
       invalidationReason,
+      updatedRestrictions,
     );
     return {
       success: true,

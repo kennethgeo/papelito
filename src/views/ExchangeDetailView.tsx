@@ -19,6 +19,7 @@ import { OrganizationTools } from '@/components/OrganizationTools';
 import { ExchangeSettingsPanel } from '@/components/ExchangeSettingsPanel';
 import { GroupIdeas } from '@/components/GroupIdeas';
 import { PaperIdeas } from '@/components/PaperIdeas';
+import { DrawRestrictionsEditor, type DrawRule } from '@/components/DrawRestrictionsEditor';
 import { DEFAULT_EXCHANGE_SETTINGS, ideasElsewhere } from '@/lib/exchange-settings';
 import { NameEditor } from '@/components/NameEditor';
 import { renameExchangeAction } from '@/lib/data/name-actions';
@@ -39,9 +40,7 @@ export function ExchangeDetailView() {
   const [renew, setRenew] = useState(false);
   const [confirmDraw, setConfirmDraw] = useState(false);
   const [reason, setReason] = useState("");
-  const [giver, setGiver] = useState("");
-  const [receiver, setReceiver] = useState("");
-  const [mutual, setMutual] = useState(true);
+  const [redrawDraft, setRedrawDraft] = useState<{ exchangeId: string; version: number; rules: DrawRule[] } | null>(null);
   const [memberConfirm, setMemberConfirm] = useState<{ id: string; action: "reject" | "remove" } | null>(null);
   const memberConfirmTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (memberConfirm) memberConfirmTitle.current?.focus(); }, [memberConfirm]);
@@ -133,8 +132,6 @@ export function ExchangeDetailView() {
   const drawn = ex.status === "sorteado";
   const repeated = (ex.currentDrawVersion ?? 0) > 0;
   const registrationOpen = ex.status === "inscripcion_abierta" && getCostaRicaTodayDate() <= ex.registrationDeadline;
-  const alias = (id: string) =>
-    ex.participants.find((p) => p.id === id)?.alias ?? "Participante";
   const invitationUrl = () =>
     `${window.location.origin}/unirse/${ex.inviteCode}`;
 
@@ -183,12 +180,23 @@ export function ExchangeDetailView() {
       setError("Contá el motivo del nuevo sorteo en al menos 6 caracteres.");
       return;
     }
+    if (repeated && (!redrawDraft || redrawDraft.exchangeId !== ex.id)) {
+      setError("Volvé a preparar el nuevo sorteo para revisar sus restricciones.");
+      return;
+    }
     const ok = await run(
       "draw",
       async () => {
         const result = await real.executeDraw(
           ex.id,
           repeated ? reason.trim() : undefined,
+          repeated && redrawDraft ? {
+            expectedVersion: redrawDraft.version,
+            restrictions: redrawDraft.rules.map(rule => ({
+              giverUserId: rule.giverId,
+              excludedReceiverUserId: rule.receiverId,
+            })),
+          } : undefined,
         );
         if (!result.success) {
           setError(
@@ -204,6 +212,7 @@ export function ExchangeDetailView() {
     if (ok) {
       setConfirmDraw(false);
       setReason("");
+      setRedrawDraft(null);
     }
   }
   async function persistRules(next: typeof rules) {
@@ -224,28 +233,6 @@ export function ExchangeDetailView() {
       "Restricciones guardadas.",
     );
   }
-  async function addRule(e: React.FormEvent) {
-    e.preventDefault();
-    if (!giver || !receiver || giver === receiver) {
-      setError("Elegí dos personas distintas. Nadie puede tocarse a sí mismo.");
-      return;
-    }
-    const next = [...rules];
-    for (const [g, r] of mutual
-      ? [
-          [giver, receiver],
-          [receiver, giver],
-        ]
-      : [[giver, receiver]]) {
-      if (!next.some((rule) => rule.giverId === g && rule.receiverId === r))
-        next.push({ giverId: g, receiverId: r });
-    }
-    if (await persistRules(next)) {
-      setGiver("");
-      setReceiver("");
-    }
-  }
-
   return (
     <div className={`workshop-page occasion-${ex.selectedTheme}`}>
       <div className="section-heading">
@@ -313,7 +300,7 @@ export function ExchangeDetailView() {
           {message}
         </p>
       )}
-      {error && (
+      {error && !confirmDraw && (
         <p className="workshop-error" role="alert">
           {error}
         </p>
@@ -560,13 +547,17 @@ export function ExchangeDetailView() {
                     <details className="workshop-options">
                       <summary>¿Necesitás repetir el sorteo?</summary>
                       <p>
-                        Cambiará la persona asignada a todo el grupo. Avisales
-                        antes de hacerlo.
+                        El nuevo sorteo reemplaza las asignaciones del grupo. Avisales
+                        antes de hacerlo. Podés ajustar las restricciones al prepararlo.
                       </p>
                       <button
                         className="paper-outline-button"
                         disabled={!!busy}
-                        onClick={() => setConfirmDraw(true)}
+                        onClick={() => {
+                          setRedrawDraft({ exchangeId: ex.id, version: ex.currentDrawVersion ?? 0, rules: [...rules] });
+                          setConfirmDraw(true);
+                          setError("");
+                        }}
                       >
                         Preparar nuevo sorteo
                       </button>
@@ -599,6 +590,19 @@ export function ExchangeDetailView() {
                           de sortear.
                         </p>
                       )}
+                      {repeated && redrawDraft?.exchangeId === ex.id && (
+                        <DrawRestrictionsEditor
+                          participants={approved}
+                          rules={redrawDraft.rules}
+                          busy={!!busy}
+                          draft
+                          onChange={rules => {
+                            setRedrawDraft({ ...redrawDraft, rules });
+                            setError("");
+                            return true;
+                          }}
+                        />
+                      )}
                       {repeated && (
                         <label className="workshop-field">
                           Motivo del nuevo sorteo
@@ -612,6 +616,7 @@ export function ExchangeDetailView() {
                           />
                         </label>
                       )}
+                      {error && <p className="workshop-error" role="alert">{error}</p>}
                       <div className="workshop-actions">
                         <button
                           className="paper-button"
@@ -628,7 +633,12 @@ export function ExchangeDetailView() {
                         <button
                           className="paper-text-button"
                           disabled={!!busy}
-                          onClick={() => setConfirmDraw(false)}
+                          onClick={() => {
+                            setConfirmDraw(false);
+                            setRedrawDraft(null);
+                            setError("");
+                            setReason("");
+                          }}
                         >
                           Todavía no
                         </button>
@@ -828,79 +838,7 @@ export function ExchangeDetailView() {
                     </fieldset>
                   </details>
                   {!drawn && (
-                    <details className="workshop-options">
-                      <summary>Quiénes no se pueden tocar</summary>
-                      <p>
-                        Útil para parejas o personas del mismo hogar. Nadie
-                        puede tocarse a sí mismo.
-                      </p>
-                      <form onSubmit={addRule}>
-                        <label className="workshop-field">
-                          Persona que regala
-                          <select
-                            value={giver}
-                            onChange={(e) => setGiver(e.target.value)}
-                            disabled={!!busy}
-                          >
-                            <option value="">Elegí una persona</option>
-                            {approved.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.alias}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="workshop-field">
-                          No le puede regalar a
-                          <select
-                            value={receiver}
-                            onChange={(e) => setReceiver(e.target.value)}
-                            disabled={!!busy}
-                          >
-                            <option value="">Elegí otra persona</option>
-                            {approved.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.alias}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="workshop-check">
-                          <input
-                            type="checkbox"
-                            checked={mutual}
-                            onChange={(e) => setMutual(e.target.checked)}
-                            disabled={!!busy}
-                          />
-                          <span>Aplicar en ambas direcciones</span>
-                        </label>
-                        <button
-                          className="paper-outline-button"
-                          disabled={!!busy || !giver || !receiver}
-                        >
-                          Guardar restricción
-                        </button>
-                      </form>
-                      <ul className="rule-list">
-                        {rules.map((r) => (
-                          <li key={`${r.giverId}-${r.receiverId}`}>
-                            <span>
-                              {alias(r.giverId)} → no {alias(r.receiverId)}
-                            </span>
-                            <button
-                              className="paper-text-button"
-                              aria-label={`Quitar restricción de ${alias(r.giverId)} a ${alias(r.receiverId)}`}
-                              disabled={!!busy}
-                              onClick={() =>
-                                void persistRules(rules.filter((x) => x !== r))
-                              }
-                            >
-                              Quitar
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
+                    <DrawRestrictionsEditor participants={approved} rules={rules} busy={!!busy} onChange={persistRules} />
                   )}
                 </section>
               )}

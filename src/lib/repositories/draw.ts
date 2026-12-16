@@ -2,12 +2,14 @@ import 'server-only';
 import { PublicError } from '@/lib/data/errors';
 import { dbTransaction } from '@/lib/db/client';
 import { computeSecretSantaDraw, type ExclusionRule } from '@/lib/draw/algorithm';
+import { replaceDrawRestrictions, type DrawRestriction } from './draw-restrictions';
 
 export async function executeAndCommitDraw(
   exchangeId: string,
   actorUserId: string,
   expectedVersion: number,
-  invalidationReason?: string
+  invalidationReason?: string,
+  updatedRestrictions?: DrawRestriction[],
 ): Promise<{ success: boolean; version: number; count: number }> {
   if (typeof expectedVersion !== 'number' || !Number.isInteger(expectedVersion) || expectedVersion < 0) {
     throw new PublicError('Se requiere la versión esperada del sorteo (expectedVersion >= 0) para garantizar idempotencia.');
@@ -83,6 +85,12 @@ export async function executeAndCommitDraw(
     }
 
     const participantIds: string[] = membersRes.rows.map((m) => m.user_id);
+
+    if (updatedRestrictions !== undefined) {
+      if (ex.status !== 'sorteado') throw new PublicError('Solo podés cambiar las restricciones en este paso al repetir el sorteo.');
+      // If the new restrictions make the draw impossible, the transaction rolls back both changes.
+      await replaceDrawRestrictions(client, exchangeId, updatedRestrictions, new Set(participantIds));
+    }
 
     // 3. Fetch exclusions
     const exclRes = await client.query<{ giver_user_id: string; receiver_user_id: string }>(
