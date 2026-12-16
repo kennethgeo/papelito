@@ -304,7 +304,7 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
     level?: "solo_sorteo" | "con_ideas" | "completo";
   }): string => {
     const newId = `exc-custom-${Date.now()}`;
-    const suggested = inferThemeFromDate(data.eventDate).theme;
+    const suggested = inferThemeFromDate(data.eventDate, { extraThemesEnabled: true }).theme;
     const finalTheme = data.manualThemeOverride || suggested;
 
     const newExchange: Exchange = {

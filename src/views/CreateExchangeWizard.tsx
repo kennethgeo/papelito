@@ -47,7 +47,8 @@ export function CreateExchangeWizard() {
   const attemptFor = useRef("");
   const titleRef = useRef<HTMLHeadingElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
-  const inferred = inferThemeFromDate(eventDate);
+  const extraThemesEnabled = real ? real.extraThemesEnabled : true;
+  const inferred = inferThemeFromDate(eventDate, { extraThemesEnabled });
   const theme = manualTheme ?? inferred.theme;
 
   useEffect(() => {
@@ -257,6 +258,7 @@ export function CreateExchangeWizard() {
                 onChange={setManualTheme}
                 legend="Una ocasión, su propio papelito"
                 labelMode="short"
+                extraThemesEnabled={extraThemesEnabled}
                 help={
                   manualTheme ? (
                     <button

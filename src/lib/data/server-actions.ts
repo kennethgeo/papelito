@@ -1,6 +1,11 @@
 "use server";
 
-import { isThemeKey } from "@/lib/theme";
+import {
+  areExtraThemesEnabled,
+  EXTRA_THEME_DISABLED_MESSAGE,
+  isAllowedThemeKey,
+  isThemeKey,
+} from "@/lib/theme";
 import type { ThemeKey } from "@/types";
 import { cookies } from "next/headers";
 import { getServerSession, getFreshServerSession } from "@/lib/auth/server";
@@ -129,6 +134,13 @@ function validateCreateExchange(input: CreateExchangeInput): string | null {
     !isThemeKey(input.selectedTheme)
   ) {
     return "Tema festivo inválido.";
+  }
+  const extraThemesEnabled = areExtraThemesEnabled();
+  if (
+    !isAllowedThemeKey(input.suggestedTheme, extraThemesEnabled) ||
+    !isAllowedThemeKey(input.selectedTheme, extraThemesEnabled)
+  ) {
+    return EXTRA_THEME_DISABLED_MESSAGE;
   }
   if (typeof input.requiresApproval !== "boolean") {
     return "El indicador de aprobación es inválido.";
@@ -379,6 +391,9 @@ export async function updateExchangeThemeAction(
     }
     if (!isThemeKey(newTheme)) {
       return { success: false, error: "Tema festivo inválido." };
+    }
+    if (!isAllowedThemeKey(newTheme, areExtraThemesEnabled())) {
+      return { success: false, error: EXTRA_THEME_DISABLED_MESSAGE };
     }
     const user = await requireConsentedUser();
     await updateExchangeTheme(exchangeId, user.id, newTheme);

@@ -19,6 +19,11 @@ const {
   themeVariantForId,
   themeClassNames,
 } = await import("../src/lib/theme.ts");
+const {
+  availableThemeKeys,
+  areExtraThemesEnabled,
+  isAllowedThemeKey,
+} = await import("../src/lib/themes/index.ts");
 const { callServerAction, callServerRead } = await import("../src/lib/client-actions.ts");
 
 assert.equal(isCalendarDate("2028-02-29"), true);
@@ -216,16 +221,47 @@ for (const key of THEME_KEYS) {
   }
   assert.equal(getThemeVariant(key, "exc-navidad-2026").id, themeVariantForId("exc-navidad-2026"));
 }
-assert.equal(THEME_KEYS.length, 8, "Deben existir los 8 temas activos");
+assert.equal(THEME_KEYS.length, 8, "Deben existir los 8 temas activos en catálogo");
+
+// Reglas por defecto (interruptor apagado): no sugiere temas nuevos y limita selector a 4
+const prevExtraFlag = process.env.PAPELITO_EXTRA_THEMES;
+delete process.env.PAPELITO_EXTRA_THEMES;
+assert.equal(areExtraThemesEnabled(), false, "PAPELITO_EXTRA_THEMES debe estar apagado por defecto");
+assert.deepEqual(availableThemeKeys(false), ["navidad", "amistad", "cumpleanos", "general"]);
+assert.equal(isAllowedThemeKey("navidad", false), true);
+assert.equal(isAllowedThemeKey("ano_nuevo", false), false);
 assert.equal(inferThemeFromDate("2032-11-20").theme, "navidad");
 assert.equal(inferThemeFromDate("2032-12-25").theme, "navidad");
-assert.equal(inferThemeFromDate("2032-12-26").theme, "ano_nuevo");
-assert.equal(inferThemeFromDate("2033-01-10").theme, "ano_nuevo");
-assert.equal(inferThemeFromDate("2033-01-11").theme, "general");
-assert.equal(inferThemeFromDate("2032-08-15").theme, "dia_madre");
-assert.equal(inferThemeFromDate("2032-08-16").theme, "general");
-assert.equal(inferThemeFromDate("2032-09-10").theme, "fiestas_patrias");
-assert.equal(inferThemeFromDate("2032-09-15").theme, "fiestas_patrias");
-assert.equal(inferThemeFromDate("2032-09-17").theme, "general");
-console.log(`PASS temas visuales: ${THEME_KEYS.length} temas x 3 variantes estables, paleta nombrada, fechas CR y contraste >= 4.5:1`);
+assert.equal(inferThemeFromDate("2032-12-26").theme, "navidad");
+assert.equal(inferThemeFromDate("2032-12-31").theme, "navidad");
+assert.equal(inferThemeFromDate("2033-01-03").theme, "general");
+assert.equal(inferThemeFromDate("2032-02-14").theme, "amistad");
+assert.equal(inferThemeFromDate("2032-08-15").theme, "general");
+assert.equal(inferThemeFromDate("2032-09-15").theme, "general");
+
+// Cuando PAPELITO_EXTRA_THEMES=1 (o extraThemesEnabled: true), sugiere y habilita los 8 temas
+process.env.PAPELITO_EXTRA_THEMES = "1";
+assert.equal(areExtraThemesEnabled(), true, "PAPELITO_EXTRA_THEMES=1 debe activar temas nuevos");
+assert.equal(availableThemeKeys(true).length, 8);
+assert.equal(isAllowedThemeKey("ano_nuevo", true), true);
+assert.equal(inferThemeFromDate("2032-11-20", { extraThemesEnabled: true }).theme, "navidad");
+assert.equal(inferThemeFromDate("2032-12-25", { extraThemesEnabled: true }).theme, "navidad");
+assert.equal(inferThemeFromDate("2032-12-26", { extraThemesEnabled: true }).theme, "ano_nuevo");
+assert.equal(inferThemeFromDate("2033-01-10", { extraThemesEnabled: true }).theme, "ano_nuevo");
+assert.equal(inferThemeFromDate("2033-01-11", { extraThemesEnabled: true }).theme, "general");
+assert.equal(inferThemeFromDate("2032-08-15", { extraThemesEnabled: true }).theme, "dia_madre");
+assert.equal(inferThemeFromDate("2032-08-16", { extraThemesEnabled: true }).theme, "general");
+assert.equal(inferThemeFromDate("2032-09-10", { extraThemesEnabled: true }).theme, "fiestas_patrias");
+assert.equal(inferThemeFromDate("2032-09-15", { extraThemesEnabled: true }).theme, "fiestas_patrias");
+assert.equal(inferThemeFromDate("2032-09-17", { extraThemesEnabled: true }).theme, "general");
+
+// Un intercambio guardado con tema nuevo sigue resolviéndose visualmente aun con flag apagado
+delete process.env.PAPELITO_EXTRA_THEMES;
+assert.equal(resolveExchangeTheme("2027-01-03", "ano_nuevo"), "ano_nuevo");
+assert.equal(resolveExchangeTheme("2026-08-15", "dia_madre"), "dia_madre");
+
+if (prevExtraFlag === undefined) delete process.env.PAPELITO_EXTRA_THEMES;
+else process.env.PAPELITO_EXTRA_THEMES = prevExtraFlag;
+
+console.log(`PASS temas visuales: ${THEME_KEYS.length} temas x 3 variantes estables, paleta nombrada, interruptor PAPELITO_EXTRA_THEMES y contraste >= 4.5:1`);
 

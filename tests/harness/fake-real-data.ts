@@ -6,9 +6,11 @@ const ok = (name: string) => async (...args: unknown[]) => {
   return { success: true };
 };
 const account = {
+  extraThemesEnabled: false,
   deleteExchange: ok("deleteExchange"),
   transferExchangeOrganizer: ok("transferExchangeOrganizer"),
   updateExchangeLifecycle: ok("updateExchangeLifecycle"),
+  updateExchangeTheme: ok("updateExchangeTheme"),
 };
 (window as unknown as { __papelitoCalls: Call[] }).__papelitoCalls = calls;
 export function useOptionalRealData() {

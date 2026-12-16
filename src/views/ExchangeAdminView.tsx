@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { useOptionalRealData } from "@/context/RealDataContext";
-import { themeClassNames } from "@/lib/theme";
+import { isExtraThemeKey, THEME_CONFIG, themeClassNames } from "@/lib/theme";
 import { ThemePicker } from "@/components/ThemePicker";
 import { formatEventDate } from "@/lib/event-dates";
 import { getCostaRicaTodayDate } from "@/lib/date/costa-rica";
@@ -428,12 +428,19 @@ export function ExchangeAdminView() {
           <div className="admin-block">
             <ThemePicker
               value={ex.selectedTheme}
+              extraThemesEnabled={real ? real.extraThemesEnabled : true}
               onChange={(t) =>
                 void run(
                   "theme",
                   "theme",
                   async () => {
-                    if (real) return real.updateExchangeTheme(ex.id, t);
+                    if (real) {
+                      const res = await real.updateExchangeTheme(ex.id, t);
+                      if (!res.success && res.error) {
+                        say("theme", res.error, true);
+                      }
+                      return res.success;
+                    }
                     demo?.updateExchangeTheme(ex.id, t);
                     return true;
                   },
@@ -442,6 +449,11 @@ export function ExchangeAdminView() {
               }
               legend="Tema de la celebración"
               labelMode="full"
+              help={
+                real && !real.extraThemesEnabled && isExtraThemeKey(ex.selectedTheme)
+                  ? `Este intercambio conserva su tema actual (${THEME_CONFIG[ex.selectedTheme].label}).`
+                  : undefined
+              }
               disabled={!!busy}
             />
             {feedbackAt("theme")}

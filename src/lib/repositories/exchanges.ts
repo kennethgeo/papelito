@@ -9,7 +9,12 @@ import { toIsoTimestamp } from '@/lib/date/timestamps';
 import { replaceDrawRestrictions, type DrawRestriction } from './draw-restrictions';
 import { detailsChangeNotice, validateExchangeDetails, type ExchangeDetails } from '@/lib/exchange-details';
 import type { OwnPaperState, ThemeKey } from '@/types';
-import { isThemeKey } from '@/lib/theme';
+import {
+  areExtraThemesEnabled,
+  EXTRA_THEME_DISABLED_MESSAGE,
+  isAllowedThemeKey,
+  isThemeKey,
+} from '@/lib/theme';
 import {
   purgeExpiredClosedExchangesWithClient,
   type PurgeExpiredExchangesOptions,
@@ -176,6 +181,16 @@ export async function createExchangeWithInvitation(
   }
   if (!input.eventDate || !input.registrationDeadline) {
     throw new PublicError('Las fechas del evento y cierre de inscripción son obligatorias.');
+  }
+  if (!isThemeKey(input.suggestedTheme) || !isThemeKey(input.selectedTheme)) {
+    throw new PublicError('Tema visual inválido.');
+  }
+  const extraThemesEnabled = areExtraThemesEnabled();
+  if (
+    !isAllowedThemeKey(input.suggestedTheme, extraThemesEnabled) ||
+    !isAllowedThemeKey(input.selectedTheme, extraThemesEnabled)
+  ) {
+    throw new PublicError(EXTRA_THEME_DISABLED_MESSAGE);
   }
 
   return await dbTransaction(async (client) => {
@@ -684,6 +699,9 @@ export async function updateExchangeTheme(
 ): Promise<boolean> {
   if (!isThemeKey(newTheme)) {
     throw new PublicError('Tema visual inválido.');
+  }
+  if (!isAllowedThemeKey(newTheme, areExtraThemesEnabled())) {
+    throw new PublicError(EXTRA_THEME_DISABLED_MESSAGE);
   }
 
   return await dbTransaction(async (client) => {

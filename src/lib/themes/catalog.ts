@@ -671,10 +671,47 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
   },
 };
 
+export const BASE_THEME_KEYS = [
+  "navidad",
+  "amistad",
+  "cumpleanos",
+  "general",
+] as const satisfies readonly ThemeKey[];
+
+export const EXTRA_THEME_KEYS = [
+  "dia_madre",
+  "fiestas_patrias",
+  "oficina",
+  "ano_nuevo",
+] as const satisfies readonly ThemeKey[];
+
+const BASE_THEME_SET = new Set<string>(BASE_THEME_KEYS);
+const EXTRA_THEME_SET = new Set<string>(EXTRA_THEME_KEYS);
+
 export const THEME_KEYS = Object.keys(THEME_CONFIG) as ThemeKey[];
 
 export function isThemeKey(value: unknown): value is ThemeKey {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(THEME_CONFIG, value);
+}
+
+export function isBaseThemeKey(value: unknown): value is ThemeKey {
+  return typeof value === "string" && BASE_THEME_SET.has(value);
+}
+
+export function isExtraThemeKey(value: unknown): value is ThemeKey {
+  return typeof value === "string" && EXTRA_THEME_SET.has(value);
+}
+
+export function availableThemeKeys(extraThemesEnabled: boolean): readonly ThemeKey[] {
+  return extraThemesEnabled ? THEME_KEYS : BASE_THEME_KEYS;
+}
+
+export function isAllowedThemeKey(
+  value: unknown,
+  extraThemesEnabled: boolean
+): value is ThemeKey {
+  if (!isThemeKey(value)) return false;
+  return extraThemesEnabled ? true : isBaseThemeKey(value);
 }
 
 export function normalizeThemeKey(value: unknown, fallback: ThemeKey = "general"): ThemeKey {

@@ -6,14 +6,22 @@ export * from "./themes";
 
 /**
  * Infers an initial theme suggestion based on the event date (Costa Rica calendar).
- * Non-overlapping windows:
+ * When `extraThemesEnabled` is false (default before SQL migration & flag rollout):
+ * - Nov 20 - Dec 31: Navidad y Fin de Año
+ * - Feb 1 - Feb 29: Amistad y Compañerismo
+ * - Remainder: General
+ *
+ * When `extraThemesEnabled` is true:
  * - Nov 20 - Dec 25: Navidad y Fin de Año
  * - Dec 26 - Jan 10: Año Nuevo
  * - Feb 1 - Feb 29: Amistad y Compañerismo
  * - Aug 1 - Aug 15: Día de la Madre (CR holiday Aug 15)
  * - Sep 10 - Sep 16: Fiestas Patrias (CR Independence Sep 15)
  */
-export function inferThemeFromDate(dateString: string): {
+export function inferThemeFromDate(
+  dateString: string,
+  options?: { extraThemesEnabled?: boolean }
+): {
   theme: ThemeKey;
   reason: string;
 } {
@@ -32,8 +40,33 @@ export function inferThemeFromDate(dateString: string): {
     };
   }
 
+  const extra = options?.extraThemesEnabled ?? false;
   const month = parseInt(parts[1], 10);
   const day = parts[2] ? parseInt(parts[2], 10) : 1;
+
+  if (!extra) {
+    if ((month === 11 && day >= 20) || month === 12) {
+      return {
+        theme: "navidad",
+        reason:
+          "Fecha de época navideña (20 nov – 31 dic): sugerimos Navidad.",
+      };
+    }
+
+    if (month === 2) {
+      return {
+        theme: "amistad",
+        reason:
+          "Fecha en febrero (mes de la amistad): sugerimos el tema Amistad.",
+      };
+    }
+
+    return {
+      theme: "general",
+      reason:
+        "Fecha en calendario regular: sugerimos el tema General (o elegí Cumpleaños si aplica).",
+    };
+  }
 
   if ((month === 11 && day >= 20) || (month === 12 && day <= 25)) {
     return {
@@ -88,10 +121,11 @@ export function inferThemeFromDate(dateString: string): {
  */
 export function resolveExchangeTheme(
   eventDate: string,
-  manualOverride?: ThemeKey
+  manualOverride?: ThemeKey,
+  options?: { extraThemesEnabled?: boolean }
 ): ThemeKey {
   if (manualOverride && getThemeMeta(manualOverride).key === manualOverride) {
     return manualOverride;
   }
-  return inferThemeFromDate(eventDate).theme;
+  return inferThemeFromDate(eventDate, options).theme;
 }

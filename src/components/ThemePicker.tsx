@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { ThemeKey } from "@/types";
-import { THEME_CONFIG, THEME_KEYS } from "@/lib/theme";
+import { availableThemeKeys, THEME_CONFIG } from "@/lib/theme";
 import { ThemeMiniPreview } from "./themes";
 
 interface ThemePickerProps {
@@ -10,6 +10,7 @@ interface ThemePickerProps {
   onChange: (theme: ThemeKey) => void;
   legend: string;
   labelMode?: "short" | "full";
+  extraThemesEnabled?: boolean;
   disabled?: boolean;
   help?: ReactNode;
 }
@@ -19,14 +20,16 @@ export function ThemePicker({
   onChange,
   legend,
   labelMode = "full",
+  extraThemesEnabled = false,
   disabled = false,
   help,
 }: ThemePickerProps) {
+  const keys = availableThemeKeys(extraThemesEnabled);
   return (
-    <fieldset className="theme-picker">
+    <fieldset className={`theme-picker${labelMode === "full" ? " theme-picker--full" : ""}`}>
       <legend>{legend}</legend>
       <div className="theme-picker-grid">
-        {THEME_KEYS.map((key) => {
+        {keys.map((key) => {
           const meta = THEME_CONFIG[key];
           return (
             <button

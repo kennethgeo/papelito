@@ -107,7 +107,13 @@ COMMIT;
 | Cambios | Amplía las tres restricciones `CHECK` de `exchanges` (`suggested_theme`, `selected_theme` y `manual_theme_override`) para aceptar `'dia_madre'`, `'fiestas_patrias'`, `'oficina'` y `'ano_nuevo'` además de los cuatro temas originales |
 | Datos existentes | No se modifican ni se reescriben filas existentes |
 | Para qué | Permitir guardar e intercambiar celebraciones típicas de Costa Rica (`Día de la Madre`, `Fiestas Patrias`, `Oficina y Equipo`, `Año Nuevo`) con integridad referencial en PostgreSQL |
+| Interruptor | `PAPELITO_EXTRA_THEMES=1` en el servidor (apagado por defecto). Mientras siga apagado, solo se ofrecen y aceptan los 4 temas originales y las sugerencias por fecha mantienen Navidad del 20 de noviembre al 31 de diciembre |
 | Esquema | Sin tablas ni columnas nuevas; solo reemplaza los `CHECK` de tema en `exchanges` |
 
-**Orden:** aplicar y registrar **antes** de crear intercambios reales con los cuatro temas nuevos desde producción. En demo no depende de la base.
+### Orden obligatorio de activación
 
+Como fusionar a `main` publica producción automáticamente sin correr migraciones, los 4 temas nuevos nacen resguardados detrás de `PAPELITO_EXTRA_THEMES` (desactivado por defecto) para que fusionar antes de migrar nunca falle al crear o editar intercambios:
+
+1. **Aplicar la migración:** crear un punto de recuperación en Neon y ejecutar `npm run db:migrate` contra producción (registra `20261216_exchange_themes.sql` en `papelito_schema_migrations`).
+2. **Verificarla:** volver a correr `npm run db:migrate` para confirmar que informa las migraciones al día y validar las tres restricciones `CHECK` actualizadas en `exchanges`.
+3. **Activar el interruptor:** definir `PAPELITO_EXTRA_THEMES=1` en el entorno del Worker web de producción. Si luego se apaga el interruptor, cualquier intercambio ya guardado con uno de los 4 temas nuevos sigue viéndose con su tema sin fallar, y solo se impide seleccionarlos en creaciones o cambios nuevos. En modo demo siempre están disponibles porque no dependen de PostgreSQL.
