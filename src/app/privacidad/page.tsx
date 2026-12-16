@@ -1,12 +1,14 @@
+import { publicPageMetadata } from '@/lib/site';
 import React from 'react';
 import Link from 'next/link';
 import { RibbonLogo } from '@/components/RibbonLogo';
 import { LEGAL_CONSTANTS } from '@/lib/legal/constants';
 
-export const metadata = {
+export const metadata = publicPageMetadata({
   title: 'Política de Privacidad — Papelito',
   description: 'Tratamiento de datos personales de acuerdo con la Ley 8968 de la República de Costa Rica.',
-};
+  path: '/privacidad',
+});
 
 export default function PrivacidadPage() {
   return (

@@ -51,7 +51,7 @@ test('calendario privado y presupuesto acordado con confirmación',async({page})
   await expect(page.getByRole('heading',{name:'Fiesta con mi gente',exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading',{name:'Fiesta con mi gente',exact:true})).toBeVisible();
-  await page.getByText(/^Cómo funciona este intercambio/).click();
+  await page.locator('.exchange-admin summary', { hasText: 'Fechas, presupuesto y descripción' }).click();
   const details = page.locator('.exchange-details-editor');
   await details.getByLabel('Fecha de entrega o reunión').fill('2099-12-26');
   await details.getByLabel('Cierre de inscripciones').fill('2099-12-27');
@@ -63,9 +63,9 @@ test('calendario privado y presupuesto acordado con confirmación',async({page})
   await details.getByRole('button', {name:'Guardar datos del intercambio'}).click();
   await expect(details.getByRole('status')).toHaveText('Datos del intercambio guardados.');
   await page.reload();
-  await expect(page.locator('.exchange-invitation')).toContainText('Podemos reunirnos en el salón.');
+  await expect(page.getByRole('region', { name: 'Nota de quien organiza' })).toContainText('Podemos reunirnos en el salón.');
   await expect(page.locator('.event-facts')).toContainText(/17\s?500/);
-  await page.getByText(/^Cómo funciona este intercambio/).click();
+  await page.locator('.exchange-admin summary', { hasText: 'Fechas, presupuesto y descripción' }).click();
   await expect(details.getByLabel('Fecha de entrega o reunión')).toHaveValue('2099-12-26');
   await expect(details.getByLabel('Cierre de inscripciones')).toHaveValue('2099-12-20');
   await noOverflow(page);
@@ -240,9 +240,9 @@ test("crear en dos pasos, corregir errores y conservar tema manual", async ({
   await expect(
     page.getByRole("heading", { name: "Faltan 2 para sortear." }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Preparar sorteo", exact: true }),
-  ).toBeDisabled();
+  // Sin gente suficiente, la acción destacada es invitar y no hay un sorteo deshabilitado a la vista.
+  await expect(page.locator(".stage-card").getByRole("button", { name: "Invitar personas", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Preparar sorteo", exact: true })).toHaveCount(0);
   await noOverflow(page);
 });
 
@@ -273,6 +273,23 @@ test("deseo rápido, selección persistente, edición y borrado confirmado", asy
   await expect(
     card.getByLabel("Navidad en Familia Carvajal", { exact: true }),
   ).toBeChecked();
+  await page.evaluate(() => {
+    const key = "el_lazo_demo_exchanges_v1";
+    const exchanges = JSON.parse(localStorage.getItem(key) ?? "[]") as Array<{ name: string; status: string }>;
+    const exchange = exchanges.find((item) => item.name === "Navidad en Familia Carvajal");
+    if (!exchange) throw new Error("Intercambio de demostración ausente.");
+    exchange.status = "finalizado";
+    localStorage.setItem(key, JSON.stringify(exchanges));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Mis deseos", exact: true }).click();
+  await card.locator("summary").click();
+  const closedExchange = card.getByRole("checkbox", { name: /Navidad en Familia Carvajal/ });
+  await expect(closedExchange).toBeEnabled();
+  await expect(closedExchange).toBeChecked();
+  await closedExchange.uncheck();
+  await expect(closedExchange).toBeDisabled();
+  await expect(closedExchange).not.toBeChecked();
   await card
     .getByRole("button", {
       name: "Editar Una plantita y una maceta amarilla",
@@ -463,8 +480,9 @@ test('guía solo en la lista y página de error 404 en español', async ({ page 
   await expect(page.getByRole('complementary', { name: 'Guía de Papelito' })).toBeVisible();
   await page.getByRole('button', { name: 'Mis deseos', exact: true }).click();
   await expect(page.getByRole('complementary', { name: 'Guía de Papelito' })).toHaveCount(0);
-  await page.goto('/esta-pagina-no-existe');
-  await expect(page.getByRole('heading', { name: 'No encontramos esta página.' })).toBeVisible();
+  const missing = await page.goto('/esta-pagina-no-existe');
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'No encontramos esta página', level: 1 })).toBeVisible();
 });
 
 test('acceso: Google primero, luego correo y la passkey como opción secundaria', async ({ page }) => {
@@ -492,7 +510,7 @@ test('cabeceras de seguridad: CSP en modo reporte, Permissions-Policy y detecci�
   violations.length = 0;
 });
 
-// Tablero con los seis grupos de la demo, en una fecha fija de Costa Rica.
+// Tablero con los siete grupos de la demo, en una fecha fija de Costa Rica.
 async function openBoard(page: import("@playwright/test").Page) {
   await page.clock.setFixedTime(new Date("2026-11-04T12:00:00-06:00"));
   await page.evaluate(() => localStorage.setItem("papelito-guide-seen", "yes"));
@@ -515,7 +533,7 @@ test("tablero: qué hacer primero, orden por vencimiento y sobre solo con papeli
   await expect(tasks.first()).toContainText("Fútbol de los jueves");
   await expect(tasks.first()).toContainText("Cierra mañana");
   await expect(tasks.nth(1)).toContainText("Revisar 3 solicitudes");
-  await expect(page.locator(".paper-invitation")).toHaveCount(6);
+  await expect(page.locator(".paper-invitation")).toHaveCount(7);
   await expect(page.locator(".paper-invitation").first()).toContainText("Fútbol de los jueves");
   await expect(page.locator(".paper-invitation").filter({ hasText: "Cumpleaños de Sofi" })).toContainText("En preparación");
   // El tablero no recibe destinatarios: el nombre real solo existe tras abrir.
@@ -534,12 +552,12 @@ test("tablero: filtro de rol y tareas adicionales", async ({ page }) => {
   await openBoard(page);
   const filters = page.getByRole("group", { name: "Filtrar intercambios" });
   await filters.getByRole("button", { name: "Organizo", exact: true }).click();
-  await expect(page.locator(".paper-invitation")).toHaveCount(4);
+  await expect(page.locator(".paper-invitation")).toHaveCount(5);
   await expect(page.locator(".paper-invitation").filter({ hasText: "Navidad en Familia Carvajal" })).toHaveCount(0);
   await filters.getByRole("button", { name: "Me invitaron", exact: true }).click();
   await expect(page.locator(".paper-invitation")).toHaveCount(2);
   await filters.getByRole("button", { name: "Todos", exact: true }).click();
-  await expect(page.locator(".paper-invitation")).toHaveCount(6);
+  await expect(page.locator(".paper-invitation")).toHaveCount(7);
 });
 
 test("tablero: primera pantalla por tamaño, sin desbordes", async ({ page }, testInfo) => {
@@ -630,4 +648,529 @@ test('enlace personal: el secreto va en el fragmento y nunca en una URL que lleg
   await page.goto('/papelito');
   await expect(page.getByRole('heading', { name: 'Abrí el enlace completo' })).toBeVisible();
   await noOverflow(page);
+});
+
+// ── Recorrido del intercambio: etapa, ideas del grupo, administración y estados ──
+
+async function openDemoExchange(page: import("@playwright/test").Page, name: string) {
+  // From any view: the board, on the fixed date, then the group by its card.
+  await page.clock.setFixedTime(new Date("2026-11-04T12:00:00-06:00"));
+  await page.evaluate(() => localStorage.setItem("papelito-guide-seen", "yes"));
+  await page.goto("/?mode=demo");
+  await expect(page.getByRole("heading", { name: "Mis intercambios", level: 1 })).toBeVisible();
+  await page.locator(".paper-invitation").filter({ hasText: name }).first().click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+}
+
+/** WCAG contrast of an element's text against the first opaque background behind it. */
+async function contrastOf(locator: import("@playwright/test").Locator) {
+  return locator.evaluate((el) => {
+    const parse = (color: string) => {
+      const [r, g, b, a = 1] = (color.match(/rgba?\(([^)]+)\)/)?.[1] ?? "0,0,0").split(/[ ,/]+/).filter(Boolean).map(Number);
+      return { r, g, b, a };
+    };
+    const lum = ({ r, g, b }: { r: number; g: number; b: number }) => {
+      const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    let node: Element | null = el;
+    let bg = { r: 255, g: 255, b: 255, a: 1 };
+    while (node) {
+      const color = parse(getComputedStyle(node).backgroundColor);
+      if (color.a > 0.5) { bg = color; break; }
+      node = node.parentElement;
+    }
+    const [high, low] = [lum(parse(getComputedStyle(el).color)), lum(bg)].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  });
+}
+
+async function touchTargets(page: import("@playwright/test").Page, selector: string) {
+  for (const target of await page.locator(selector).all()) {
+    if (!(await target.isVisible())) continue;
+    const box = (await target.boundingBox())!;
+    expect(box.height, await target.innerText()).toBeGreaterThanOrEqual(44);
+    expect(box.width, await target.innerText()).toBeGreaterThanOrEqual(44);
+  }
+}
+
+test("intercambio: una acción destacada por etapa lleva al control correcto", async ({ page }, testInfo) => {
+  // Participante después del sorteo: abrir su papelito es lo primero.
+  await openDemoExchange(page, "Navidad en Familia Carvajal");
+  const stage = page.locator(".stage-card");
+  await expect(stage).toContainText("Papelito disponible");
+  await expect(stage.locator(".paper-button")).toHaveCount(1);
+  // En la primera pantalla (390 × 844 y escritorio), sin desplazarse.
+  if (testInfo.project.name !== "mobile-320")
+    expect(await aboveNav(page, stage.getByRole("button", { name: "Abrir mi papelito", exact: true }))).toBe(true);
+  const people = page.getByRole("heading", { name: "La gente del intercambio" });
+  expect((await stage.boundingBox())!.y).toBeLessThan((await people.boundingBox())!.y);
+  await stage.getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  await expect(page.locator(".paper-reveal-closed")).toBeVisible();
+
+  // Quien organiza con solicitudes y gente suficiente: revisar primero, sortear a un paso.
+  await openDemoExchange(page, "Generación 2015 del colegio");
+  await expect(stage).toContainText("Listo para sortear");
+  await expect(stage.locator(".paper-button")).toHaveCount(1);
+  await stage.getByRole("button", { name: "Revisar 3 solicitudes", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Aprobar a Sofía C.", exact: true })).toBeFocused();
+  await stage.getByRole("button", { name: "Preparar sorteo", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "¿Repartimos los papelitos?" })).toBeFocused();
+  await expect(stage).toContainText("3 solicitudes pendientes quedarán fuera");
+  await page.getByRole("button", { name: "Todavía no", exact: true }).click();
+  await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeFocused();
+
+  // Falta gente: invitar lleva a compartir la invitación.
+  await openDemoExchange(page, "Las primas de San Ramón");
+  await expect(page.getByRole("heading", { name: "Falta 1 para sortear." })).toBeVisible();
+  await stage.getByRole("button", { name: "Invitar personas", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Compartir invitación", exact: true })).toBeFocused();
+
+  // Listo para sortear: el botón abre la confirmación y le da el foco.
+  await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+  await expect(stage).toContainText("Listo para sortear");
+  await stage.getByRole("button", { name: "Preparar sorteo", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "¿Repartimos los papelitos?" })).toBeFocused();
+  await touchTargets(page, ".stage-card button");
+  await noOverflow(page);
+});
+
+test("intercambio: ideas de todo el grupo cerca del resumen y el interruptor a mano para quien organiza", async ({ page }) => {
+  await openDemoExchange(page, "Equipo de Soporte");
+  const ideas = page.getByRole("region", { name: "Ideas de todo el grupo" });
+  await expect(ideas).toBeVisible();
+  expect((await ideas.boundingBox())!.y).toBeLessThan((await page.getByRole("heading", { name: "La gente del intercambio" }).boundingBox())!.y);
+  await ideas.locator("summary").click();
+  await expect(ideas.getByRole("heading", { name: "Mónica A." })).toBeVisible();
+  await expect(ideas).toContainText("Planta suculenta en maceta de barro");
+  await expect(ideas).toContainText("Cuaderno de tapa dura", { useInnerText: true });
+  await touchTargets(page, ".group-ideas summary, .group-ideas button");
+
+  // Desde el mismo lugar, quien organiza llega al interruptor y puede apagarlo.
+  await ideas.getByRole("button", { name: "Cambiar quién ve las ideas", exact: true }).click();
+  const toggle = page.getByLabel("Todo el grupo ve las ideas de regalo");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await page.getByRole("button", { name: "Guardar cómo funciona", exact: true }).click();
+  await expect(page.locator(".exchange-admin").getByRole("status")).toContainText("Guardado");
+  const off = page.locator(".group-ideas-off");
+  await expect(off).toContainText("cada idea la ve solo quien le regala");
+  await off.getByRole("button", { name: "Elegir si todo el grupo ve las ideas", exact: true }).click();
+  await expect(toggle).toBeFocused();
+
+  // Sin ideas todavía: explica cómo compartir una y lleva a «Mis deseos».
+  await openDemoExchange(page, "Las primas de San Ramón");
+  await page.locator(".group-ideas-off").getByRole("button", { name: "Elegir si todo el grupo ve las ideas", exact: true }).click();
+  await page.getByLabel("Todo el grupo ve las ideas de regalo").check();
+  await page.getByRole("button", { name: "Guardar cómo funciona", exact: true }).click();
+  const empty = page.getByRole("region", { name: "Ideas de todo el grupo" });
+  await empty.locator("summary").click();
+  await expect(empty).toContainText("Todavía nadie compartió ideas en este intercambio.");
+  await expect(empty).toContainText("marcá «Las primas de San Ramón»");
+  await empty.getByRole("button", { name: "Ir a Mis deseos", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Regalos que te harían ilusión.", level: 1 })).toBeVisible();
+
+  // Quien participa sin la opción activada no ve ni la lista ni el interruptor.
+  await openDemoExchange(page, "Navidad en Familia Carvajal");
+  await expect(page.locator(".group-ideas")).toHaveCount(0);
+  await noOverflow(page);
+});
+
+test("administrar: quien organiza llega a la configuración, las fechas y las restricciones del nuevo sorteo", async ({ page }) => {
+  await openDemoExchange(page, "Equipo de Soporte");
+  await expect(page.locator(".stage-card")).toContainText("Papelito abierto");
+  await page.locator(".stage-card").getByRole("button", { name: "Administrar intercambio", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Administrar intercambio", level: 2 })).toBeFocused();
+  const admin = page.locator("#administrar");
+  for (const title of ["Cómo funciona el intercambio", "Fechas, presupuesto y descripción", "Tema de la celebración", "Repetir sorteo", "Repetir este intercambio"])
+    await expect(admin.locator("summary", { hasText: title })).toBeVisible();
+  await touchTargets(page, ".exchange-admin summary");
+
+  await admin.locator("summary", { hasText: "Repetir sorteo" }).click();
+  await admin.getByRole("button", { name: "Preparar nuevo sorteo", exact: true }).click();
+  await expect(admin.getByRole("heading", { name: "Un nuevo sorteo para todos" })).toBeFocused();
+  await expect(admin.getByRole("heading", { name: "Editar restricciones del nuevo sorteo" })).toBeVisible();
+  await admin.getByLabel("Persona que regala").selectOption({ label: "Mónica A." });
+  await admin.getByLabel("No le puede regalar a").selectOption({ label: "Josué B." });
+  await admin.getByRole("button", { name: "Agregar restricción", exact: true }).click();
+  await expect(admin.locator(".rule-list")).toContainText("Mónica A. → no Josué B.");
+  await expect(admin.locator(".rule-list")).toContainText("Josué B. → no Mónica A.");
+  await admin.getByLabel("Motivo del nuevo sorteo").fill("Se sumó una pareja al grupo");
+  await admin.getByRole("button", { name: "Confirmar nuevo sorteo", exact: true }).click();
+  await expect(admin.getByRole("status").filter({ hasText: "de ejemplo" })).toBeVisible();
+  await expect(page.locator(".stage-card").getByRole("status")).toHaveCount(0);
+  await admin.getByRole("button", { name: "Todavía no", exact: true }).click();
+  await expect(admin.getByRole("button", { name: "Preparar nuevo sorteo", exact: true })).toBeFocused();
+  await expect(admin.locator(".rule-list")).toHaveCount(0);
+  await noOverflow(page);
+});
+
+test("estados: esqueleto solo en la primera carga, error junto al control y confirmación tras guardar", async ({ page }) => {
+  // El HTML del servidor trae el esqueleto con texto para lectores; al cargar, desaparece.
+  const html = await (await page.request.get("/?mode=demo")).text();
+  expect(html).toContain("paper-skeleton");
+  expect(html).toContain("Cargando la demostración…");
+  await expect(page.locator(".paper-skeleton")).toHaveCount(0);
+
+  await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+  const admin = page.locator("#administrar");
+  await admin.locator("summary", { hasText: "Fechas, presupuesto y descripción" }).click();
+  const details = admin.locator(".exchange-details-editor");
+  await details.getByRole("textbox", { name: "Descripción (opcional)" }).fill("Texto que no se pierde");
+  await details.getByLabel("Fecha de entrega o reunión").fill("2099-12-26");
+  await details.getByLabel("Cierre de inscripciones").fill("2099-12-27");
+  await details.getByRole("button", { name: "Guardar datos del intercambio" }).click();
+  // El error aparece junto al formulario, no arriba, y lo escrito se conserva.
+  await expect(details.getByRole("alert")).toContainText("La inscripción debe cerrar antes");
+  await expect(page.locator(".stage-card .workshop-error")).toHaveCount(0);
+  await expect(details.getByRole("textbox", { name: "Descripción (opcional)" })).toHaveValue("Texto que no se pierde");
+  await expect(details.getByRole("status")).toHaveCount(0);
+
+  // Movimiento permitido: un pulso breve acompaña la confirmación.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await details.getByLabel("Cierre de inscripciones").fill("2099-12-20");
+  await details.getByRole("button", { name: "Guardar datos del intercambio" }).click();
+  await expect(details.getByRole("status")).toHaveText("Datos del intercambio guardados.");
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "saved-pulse").length)).toBeGreaterThan(0);
+
+  // Movimiento reducido del sistema: la misma confirmación, sin animación.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await admin.locator("summary", { hasText: "Tema de la celebración" }).click();
+  await admin.getByRole("button", { name: "Navidad y Fin de Año" }).click();
+  await expect(admin.getByRole("status").filter({ hasText: "Tema actualizado." })).toBeVisible();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+
+  // Preferencia de Papelito «menos movimiento», aunque el sistema permita movimiento.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() => localStorage.setItem("papelito-accessibility", JSON.stringify({ motion: true })));
+  await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+  await admin.locator("summary", { hasText: "Tema de la celebración" }).click();
+  await admin.getByRole("button", { name: "Amistad y Compañerismo" }).click();
+  await expect(admin.getByRole("status").filter({ hasText: "Tema actualizado." })).toBeVisible();
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "saved-pulse").length)).toBe(0);
+});
+
+test("accesibilidad: contraste por tema, texto grande, alto contraste y teclado en la etapa", async ({ page }) => {
+  const groups = [
+    ["Navidad en Familia Carvajal", "navidad"],
+    ["Secret Santa de la Oficina - TecnoCR", "amistad"],
+    ["Cumpleaños de Sofi (Intercambio temático)", "cumpleanos"],
+    ["Equipo de Soporte", "general"],
+  ] as const;
+  for (const contrast of [false, true]) {
+    await page.evaluate((on) => localStorage.setItem("papelito-accessibility", JSON.stringify({ contrast: on, large: on })), contrast);
+    for (const [name, theme] of groups) {
+      await openDemoExchange(page, name);
+      await expect(page.locator(`.occasion-${theme}`).first()).toBeVisible();
+      for (const selector of [".stage-stamp", ".stage-card h2", ".stage-detail", ".stage-card .paper-button", ".stage-card .paper-text-button"]) {
+        for (const element of await page.locator(selector).all())
+          expect(await contrastOf(element), `${theme} ${selector} ${contrast ? "alto contraste" : ""}`).toBeGreaterThanOrEqual(4.5);
+      }
+      await noOverflow(page);
+    }
+  }
+  await touchTargets(page, ".stage-card button, .exchange-admin summary");
+
+  // Teclado: desde el título, la acción destacada está a pocas tabulaciones y con foco visible.
+  await openDemoExchange(page, "Navidad en Familia Carvajal");
+  const action = page.locator(".stage-card").getByRole("button", { name: "Abrir mi papelito", exact: true });
+  let reached = false;
+  for (let i = 0; i < 4 && !reached; i++) {
+    await page.keyboard.press("Tab");
+    reached = await action.evaluate((el) => el === document.activeElement);
+  }
+  expect(reached, "la acción destacada se alcanza en 4 tabulaciones o menos").toBe(true);
+  const outline = await action.evaluate((el) => { const s = getComputedStyle(el); return { width: parseFloat(s.outlineWidth), style: s.outlineStyle }; });
+  expect(outline.width).toBeGreaterThanOrEqual(3);
+  expect(outline.style).toBe("solid");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".paper-reveal-closed")).toBeVisible();
+});
+
+test("404: tarjeta con el sobre, dos salidas y estado HTTP, aparte de invitación, acceso y enlace personal", async ({ page }) => {
+  const response = await page.goto("/una-ruta-inventada-para-probar");
+  expect(response!.status()).toBe(404);
+  await expect(page).toHaveTitle(/Página no encontrada/);
+  await expect(page.getByRole("heading", { name: "No encontramos esta página", level: 1 })).toBeVisible();
+  await expect(page.locator(".not-found-envelope")).toBeVisible();
+  await expect(page.getByText("Si te llegó una invitación")).toBeVisible();
+  const home = page.getByRole("link", { name: "Volver al inicio", exact: true });
+  const help = page.getByRole("link", { name: "Ir a Ayuda", exact: true });
+  for (const link of [home, help]) {
+    const box = (await link.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+  for (const text of [page.locator(".not-found-card h1"), page.locator(".not-found-card p").first(), page.locator(".not-found-invite"), home, help])
+    expect(await contrastOf(text)).toBeGreaterThanOrEqual(4.5);
+  await noOverflow(page);
+  await help.click();
+  await expect(page).toHaveURL(/\/ayuda$/);
+
+  // Una invitación inválida tiene su propio aviso, no la página 404.
+  const invite = await page.goto("/unirse/token-inventado-para-probar");
+  expect(invite!.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Invitación no disponible" })).toBeVisible();
+  await expect(page.locator(".not-found-card")).toHaveCount(0);
+  // La portada con el acceso y el enlace personal tampoco son una 404.
+  const login = await page.goto("/");
+  expect(login!.status()).toBe(200);
+  await expect(page.locator(".paper-access, .paper-welcome").first()).toBeVisible();
+  await expect(page.locator(".not-found-card")).toHaveCount(0);
+  await page.goto("/papelito");
+  await expect(page.getByRole("heading", { name: "Abrí el enlace completo" })).toBeVisible();
+  await expect(page.locator(".not-found-card")).toHaveCount(0);
+});
+
+test("metadatos: vista previa de la portada, canónica, sitemap y robots sin datos privados", async ({ page }) => {
+  await page.goto("/");
+  const meta = (key: string) => page.locator(`meta[property="${key}"], meta[name="${key}"]`).first().getAttribute("content");
+  expect(await meta("og:title")).toBe("Papelito — Un pequeño gran secreto");
+  expect(await meta("og:description")).toContain("amigo secreto");
+  expect(await meta("og:locale")).toBe("es_CR");
+  expect(new URL((await meta("og:image"))!).pathname).toBe("/og-image.png");
+  expect(await meta("twitter:card")).toBe("summary_large_image");
+  expect(new URL((await page.locator('link[rel="canonical"]').getAttribute("href"))!).pathname).toBe("/");
+  const image = await page.request.get("/og-image.png");
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toContain("image/png");
+
+  const sitemap = await page.request.get("/sitemap.xml");
+  expect(sitemap.status()).toBe(200);
+  expect(sitemap.headers()["content-type"]).toContain("xml");
+  const locations = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]));
+  expect(locations.map((url) => url.pathname).sort()).toEqual(["/", "/almacenamiento", "/ayuda", "/privacidad", "/terminos"]);
+  expect(locations.every((url) => !url.search && !url.hash)).toBe(true);
+
+  const robots = await (await page.request.get("/robots.txt")).text();
+  for (const path of ["/api/", "/auth/", "/unirse/", "/papelito", "/demo"]) expect(robots).toContain(`Disallow: ${path}`);
+  expect(robots).toMatch(/Sitemap: https?:\/\/\S+\/sitemap\.xml/);
+
+  // Enlaces privados: la misma vista previa para todos, fuera de buscadores y sin el token.
+  const token = `tok${Date.now()}abc`;
+  await page.goto(`/unirse/${token}`);
+  expect(await meta("og:title")).toBe("Invitación a un intercambio — Papelito");
+  expect(await meta("robots")).toContain("noindex");
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  // What a link preview reads (title, meta and link tags) never carries the token.
+  const preview = await page.locator("head").evaluate((head) => [...head.querySelectorAll("title, meta, link")].map((el) => el.outerHTML).join("\n"));
+  expect(preview).toContain("og:title");
+  expect(preview).not.toContain(token);
+  await page.goto("/papelito");
+  expect(await meta("og:title")).toBe("Tu papelito");
+  expect(await meta("robots")).toContain("noindex");
+  // El HTML que envía el servidor para la demo no trae nombres, deseos ni asignaciones.
+  const demoHtml = await (await page.request.get("/?mode=demo")).text();
+  for (const privateText of ["María Eugenia", "Tía Maruja", "Delantal de cocina"]) expect(demoHtml).not.toContain(privateText);
+
+  // Páginas públicas enlazadas desde la portada, con su canónica y regreso al inicio.
+  for (const [name, path] of [["Privacidad", "/privacidad"], ["Ayuda", "/ayuda"], ["Términos", "/terminos"], ["Cookies y almacenamiento", "/almacenamiento"]] as const) {
+    await page.goto("/");
+    await page.getByRole("link", { name, exact: true }).first().click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(new URL((await page.locator('link[rel="canonical"]').getAttribute("href"))!).pathname).toBe(path);
+    await expect(page.locator('a[href="/"]').first()).toBeVisible();
+    await noOverflow(page);
+  }
+});
+
+test("encuesta abierta: la etapa lleva a cerrarla y el sorteo vuelve al cerrarla o apagar la reunión", async ({ page }) => {
+  const stage = page.locator(".stage-card");
+  const poll = page.locator(".budget-sheet");
+  const openPoll = async () => {
+    await poll.locator("summary").click();
+    await poll.getByRole("button", { name: "Abrir encuesta", exact: true }).click();
+    await expect(poll.getByRole("combobox", { name: "Presupuesto que se aplicará" })).toBeVisible();
+  };
+
+  // Con solicitudes pendientes: la encuesta primero y la revisión sigue a mano.
+  await openDemoExchange(page, "Generación 2015 del colegio");
+  await openPoll();
+  await expect(stage).toContainText("Encuesta abierta");
+  await expect(stage.getByRole("button", { name: "Ir a la encuesta", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Preparar sorteo", exact: true })).toHaveCount(0);
+  await stage.getByRole("button", { name: "Revisar 3 solicitudes", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Aprobar a Sofía C.", exact: true })).toBeFocused();
+
+  // Grupo completo sin solicitudes: «Ya pueden sortear» hasta que se abre la encuesta.
+  await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+  await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+  await openPoll();
+  await expect(page.getByRole("heading", { name: "Falta cerrar la encuesta de presupuesto." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ya pueden sortear." })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Preparar sorteo", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Confirmar sorteo", exact: true })).toHaveCount(0);
+  // La acción lleva directo al monto de la encuesta, aunque la sección esté cerrada.
+  await poll.locator("summary").click();
+  await stage.getByRole("button", { name: "Ir a la encuesta", exact: true }).click();
+  await expect(poll.getByRole("combobox", { name: "Presupuesto que se aplicará" })).toBeFocused();
+  // Al volver al intercambio sigue bloqueado.
+  await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+  await expect(stage).toContainText("Encuesta abierta");
+
+  // Apagar «Encuesta de presupuesto y asistencia» vuelve a ofrecer el sorteo.
+  const admin = page.locator("#administrar");
+  const gathering = admin.getByRole("checkbox", { name: /Encuesta de presupuesto y asistencia/ });
+  await admin.locator("summary", { hasText: "Cómo funciona el intercambio" }).click();
+  await admin.getByLabel("A medida").check();
+  await gathering.uncheck();
+  await admin.getByRole("button", { name: "Guardar cómo funciona", exact: true }).click();
+  await expect(stage).toContainText("Listo para sortear");
+  await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+  await expect(poll).toHaveCount(0);
+
+  // Encenderla de nuevo: la encuesta abierta vuelve a bloquear; cerrarla devuelve el sorteo.
+  await gathering.check();
+  await admin.getByRole("button", { name: "Guardar cómo funciona", exact: true }).click();
+  await expect(stage).toContainText("Encuesta abierta");
+  await stage.getByRole("button", { name: "Ir a la encuesta", exact: true }).click();
+  await poll.getByRole("combobox", { name: "Presupuesto que se aplicará" }).selectOption("10000");
+  await poll.getByRole("button", { name: "Cerrar encuesta", exact: true }).click();
+  await poll.getByRole("button", { name: "Confirmar presupuesto", exact: true }).click();
+  await expect(poll.getByRole("status")).toContainText("Presupuesto acordado:");
+  await expect(stage).toContainText("Listo para sortear");
+  await stage.getByRole("button", { name: "Preparar sorteo", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "¿Repartimos los papelitos?" })).toBeFocused();
+  await noOverflow(page);
+});
+
+test.describe("ideas del grupo con lectura controlada", () => {
+  // Sin service worker, cada lectura de la demo pasa por la red que controla la prueba.
+  test.use({ serviceWorkers: "block" });
+
+  test("ideas del grupo: consulta nueva al reabrir, sin lista anterior ni respuestas tardías", async ({ page }) => {
+    const source = JSON.parse(fs.readFileSync("public/demo-data/ideas-del-grupo.json", "utf8"));
+    type Person = { alias: string; ideas: Array<{ id: string }> };
+    // Mónica retiró la planta suculenta de este intercambio.
+    const withdrawn = { "exc-soporte-2026": (source["exc-soporte-2026"] as Person[]).map((p) => ({ ...p, ideas: p.ideas.filter((i) => i.id !== "gi-1") })) };
+    type Reply = { status?: number; body?: unknown; abort?: boolean; hold?: Promise<void> };
+    const replies: Reply[] = [];
+    let reads = 0;
+    await page.route("**/demo-data/ideas-del-grupo.json", async (route) => {
+      reads++;
+      const reply: Reply = replies.shift() ?? { body: source };
+      if (reply.hold) await reply.hold;
+      if (reply.abort) return route.abort("failed");
+      await route.fulfill({ status: reply.status ?? 200, contentType: "application/json", body: JSON.stringify(reply.body ?? {}) });
+    });
+    const held = () => { let release!: () => void; const hold = new Promise<void>((resolve) => { release = resolve; }); return { hold, release }; };
+
+    await openDemoExchange(page, "Equipo de Soporte");
+    const ideas = page.getByRole("region", { name: "Ideas de todo el grupo" });
+    const summary = ideas.locator("summary");
+    const plant = ideas.getByText("Planta suculenta en maceta de barro");
+    const chocolate = ideas.getByText("Chocolate oscuro de cacao costarricense");
+    const reopen = async () => { await summary.click(); await summary.click(); };
+
+    await summary.click();
+    await expect(plant).toBeVisible();
+    expect(reads).toBe(1);
+
+    // Reabrir consulta de nuevo y oculta la lista anterior mientras espera; lo retirado ya no aparece.
+    const slow = held();
+    replies.push({ body: withdrawn, hold: slow.hold });
+    await reopen();
+    await expect(ideas.locator(".paper-skeleton")).toBeVisible();
+    await expect(ideas.locator(".group-ideas-person")).toHaveCount(0);
+    slow.release();
+    await expect(chocolate).toBeVisible();
+    await expect(plant).toHaveCount(0);
+    expect(reads).toBe(2);
+
+    // Una respuesta tardía de una consulta anterior se descarta.
+    const late = held();
+    replies.push({ body: source, hold: late.hold }, { body: withdrawn });
+    await reopen();
+    await reopen();
+    await expect(chocolate).toBeVisible();
+    await expect.poll(() => reads).toBe(4);
+    late.release();
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    await expect(plant).toHaveCount(0);
+    await expect(chocolate).toBeVisible();
+
+    // Si la consulta falla, no vuelve la lista anterior; «Volver a intentar» consulta otra vez.
+    replies.push({ abort: true });
+    await reopen();
+    await expect(ideas.getByRole("alert")).toContainText("No pudimos cargar las ideas del grupo");
+    await expect(ideas.locator(".group-ideas-person")).toHaveCount(0);
+    await ideas.getByRole("button", { name: "Volver a intentar", exact: true }).click();
+    await expect(plant).toBeVisible();
+
+    // Si el acceso cambió, tampoco.
+    replies.push({ status: 403 });
+    await reopen();
+    await expect(ideas.getByRole("status")).toContainText("no está disponible para tu cuenta");
+    await expect(ideas.locator(".group-ideas-person")).toHaveCount(0);
+    await expect(ideas.getByRole("button", { name: "Volver a intentar", exact: true })).toHaveCount(0);
+    // Los accesos a la configuración y la nota de la demo siguen ahí.
+    await expect(ideas.getByRole("button", { name: "Cambiar quién ve las ideas", exact: true })).toBeVisible();
+    expect(reads).toBe(7);
+  });
+});
+
+test.describe("encuesta con lectura controlada", () => {
+  // Sin service worker, la lectura de la encuesta de la demo pasa por la red que controla la prueba.
+  test.use({ serviceWorkers: "block" });
+
+  test("encuesta: mientras se consulta o si falla, la etapa no ofrece el sorteo y deja reintentar", async ({ page }) => {
+    type Reply = { abort?: boolean; status?: number; hold?: Promise<void> };
+    const replies: Reply[] = [];
+    let reads = 0;
+    await page.route("**/demo-data/encuestas.json", async (route) => {
+      reads++;
+      const reply: Reply = replies.shift() ?? {};
+      if (reply.hold) await reply.hold;
+      if (reply.abort) return route.abort("failed");
+      await route.fulfill({ status: reply.status ?? 200, contentType: "application/json", body: "{}" });
+    });
+    const held = () => { let release!: () => void; const hold = new Promise<void>((resolve) => { release = resolve; }); return { hold, release }; };
+    const stage = page.locator(".stage-card");
+    const drawOffered = page.getByRole("button", { name: "Preparar sorteo", exact: true });
+
+    // Respuesta demorada: «Revisando…», nunca «Listo para sortear» ni el botón del sorteo.
+    const slow = held();
+    replies.push({ hold: slow.hold });
+    await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+    await expect(page.getByRole("heading", { name: "Revisando la encuesta de presupuesto…" })).toBeVisible();
+    await expect(stage).toHaveAttribute("aria-busy", "true");
+    await expect(stage).not.toContainText("Listo para sortear");
+    await expect(page.getByRole("heading", { name: "Ya pueden sortear." })).toHaveCount(0);
+    await expect(drawOffered).toHaveCount(0);
+    slow.release();
+    await expect(stage).toContainText("Listo para sortear");
+    await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+
+    // Lectura fallida: lo dice, no ofrece el sorteo y permite reintentar.
+    replies.push({ abort: true });
+    await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+    await expect(page.getByRole("heading", { name: "No pudimos revisar la encuesta de presupuesto." })).toBeVisible();
+    await expect(stage).toContainText("Sin confirmar");
+    await expect(drawOffered).toHaveCount(0);
+    await expect(page.locator(".budget-sheet").getByRole("alert")).toContainText("No pudimos revisar la encuesta de presupuesto");
+    const retrying = held();
+    replies.push({ hold: retrying.hold });
+    await stage.getByRole("button", { name: "Volver a intentar", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Revisando la encuesta de presupuesto…" })).toBeVisible();
+    await expect(drawOffered).toHaveCount(0);
+    retrying.release();
+    await expect(stage).toContainText("Listo para sortear");
+    await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+
+    // Error del servidor con solicitudes pendientes: reintentar primero y la revisión sigue a mano.
+    replies.push({ status: 503 });
+    await openDemoExchange(page, "Generación 2015 del colegio");
+    await expect(page.getByRole("heading", { name: "No pudimos revisar la encuesta de presupuesto." })).toBeVisible();
+    await expect(drawOffered).toHaveCount(0);
+    await stage.getByRole("button", { name: "Revisar 3 solicitudes", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Aprobar a Sofía C.", exact: true })).toBeFocused();
+    // El reintento desde la sección de la encuesta también funciona.
+    await page.locator(".budget-sheet").getByRole("button", { name: "Volver a intentar", exact: true }).click();
+    await expect(stage).toContainText("Listo para sortear");
+    await expect(stage.getByRole("button", { name: "Revisar 3 solicitudes", exact: true })).toBeVisible();
+    await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+    expect(reads).toBe(5);
+  });
 });

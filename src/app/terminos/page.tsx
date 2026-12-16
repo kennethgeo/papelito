@@ -1,12 +1,14 @@
+import { publicPageMetadata } from '@/lib/site';
 import React from 'react';
 import Link from 'next/link';
 import { RibbonLogo } from '@/components/RibbonLogo';
 import { LEGAL_CONSTANTS } from '@/lib/legal/constants';
 
-export const metadata = {
+export const metadata = publicPageMetadata({
   title: 'Términos y Condiciones — Papelito',
   description: 'Términos y condiciones de uso para la plataforma de intercambios de regalos Papelito.',
-};
+  path: '/terminos',
+});
 
 export default function TerminosPage() {
   return (

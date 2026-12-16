@@ -26,7 +26,7 @@ Con workflows reutilizables, GitHub nombra el check como `<job que llama> / <job
 
 ### Qué verifica `verify`
 
-Tipos, lint, pruebas de algoritmo, backend, conexión, PWA, recorrido, social, funciones seleccionadas, ciclo de vida, endurecimiento y concurrencia (PostgreSQL real temporal); compilación de Next y de Workers; `wrangler deploy --dry-run` del Worker web y del scheduler (pausado y activo); el bundle servido por workerd (`npm run test:workerd`, incluido el transporte push) y 60 casos de navegador sobre `next start` y otros 60 sobre workerd. El detalle y los límites de cada suite están en `docs/PRUEBAS.md`.
+Tipos, lint, pruebas de algoritmo, backend, conexión, PWA, recorrido, social, funciones seleccionadas, ciclo de vida, endurecimiento y concurrencia (PostgreSQL real temporal); compilación de Next y de Workers; `wrangler deploy --dry-run` del Worker web y del scheduler (pausado y activo); el bundle servido por workerd (`npm run test:workerd`, incluido el transporte push) y 93 casos de navegador sobre `next start` y otros 93 sobre workerd. El detalle y los límites de cada suite están en `docs/PRUEBAS.md`.
 
 `test:workerd` levanta el bundle real de Workers con `wrangler dev` en modo local y comprueba rutas, cabeceras y estados de falla. No contacta Cloudflare, Neon ni Neon Auth: los escenarios usan configuración vacía o direcciones de loopback inalcanzables. No reemplaza la verificación posterior en producción.
 
@@ -38,10 +38,13 @@ Tipos, lint, pruebas de algoritmo, backend, conexión, PWA, recorrido, social, f
 | --- | --- |
 | `/` | 200 HTML en español; `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` y `Content-Security-Policy-Report-Only` |
 | `/?mode=demo` | 200 HTML |
-| `/unirse/<token inválido aleatorio>` | 200 con «Invitación no disponible» y `no-store` |
+| `/unirse/<token inválido aleatorio>` | 200 con «Invitación no disponible», `no-store`, `noindex` y la vista previa genérica «Invitación a un intercambio» |
 | `/papelito` | 200 con `no-store`, `X-Robots-Tag: noindex` y `Referrer-Policy: no-referrer`. La página no lleva datos: el secreto del enlace personal va en el fragmento de la dirección |
 | `/ayuda`, `/privacidad`, `/terminos` | 200 HTML sin la página de error por defecto en inglés |
-| Ruta inexistente | 404 |
+| Ruta inexistente | 404 con «No encontramos esta página» |
+| `/sitemap.xml` | 200 XML solo con las páginas públicas elegidas; ninguna dirección de `/unirse`, `/papelito`, `/api` o `/auth`, ni con `?` o `#` |
+| `/robots.txt` | 200 texto con `Disallow` para `/unirse/` y `/papelito`, y la dirección del sitemap |
+| `/og-image.png` | 200 PNG de la vista previa de marca |
 | `/api/auth/get-session` sin sesión | 200 en producción, 503 sin servicios configurados; `no-store` |
 | `/api/wishes/<uuid>/image` sin sesión | 401 con `no-store` |
 | `/api/version` | 200 JSON con la versión; `no-store`. Con `--expect-version` debe coincidir con el commit publicado |
@@ -58,17 +61,36 @@ Tipos, lint, pruebas de algoritmo, backend, conexión, PWA, recorrido, social, f
 
 Un 500 de la propia aplicación cuenta como `defective`.
 
-### Reversión
+### Reversión en producción (incidente real)
 
-Antes de publicar, `deploy-web` registra la versión con más tráfico (`wrangler deployments status --json`, procesada por `scripts/active-version.mjs`). Si la verificación falla, el resumen del job muestra el veredicto y el comando exacto:
+Antes de publicar, `deploy-web` registra la versión con más tráfico (`wrangler deployments status --json`, procesada por `scripts/active-version.mjs`). Si la verificación falla tras publicar en producción, el resumen del job muestra el veredicto y el comando exacto para el Worker de producción `papelitocr`:
 
 ```bash
 npx wrangler rollback <version-id> --name papelitocr --message "Rollback after failed checks for <sha>" -y
 ```
 
-La reversión automática existe pero está desactivada. Solo se ejecuta si la variable del repositorio `PAPELITO_AUTO_ROLLBACK` vale `true`, el veredicto es `defective` y se conoce la versión anterior. Activarla requiere haber probado antes una reversión manual con esa misma cuenta.
+Si además hubiera daño inesperado de datos, restaurar la rama `production` de Neon desde el punto de recuperación previo al despliegue (ver `docs/MIGRACIONES.md`), sin borrar ni rotar secretos (`INVITATION_TOKEN_SECRET`, `NEON_AUTH_COOKIE_SECRET`).
+
+La reversión automática existe pero está desactivada. Solo se ejecuta si la variable del repositorio `PAPELITO_AUTO_ROLLBACK` vale `true`, el veredicto es `defective` y se conoce la versión anterior. Activarla requiere haber probado antes una reversión manual en un entorno de prueba con esa misma cuenta.
 
 La reversión de código no deshace migraciones de base de datos: cada migración documenta su compatibilidad hacia atrás en `docs/MIGRACIONES.md`.
+
+### Ensayo de recuperación (rama descartable y entorno de prueba)
+
+Los simulacros nunca deben tocar `production` ni ejecutar `wrangler rollback --name papelitocr`. Para ensayar una recuperación e integridad de extremo a extremo con datos ficticios:
+
+1. Crear una rama descartable de Neon desde `production` (`neon branches create --project-id spring-frog-51248337 --parent production --name ensayo-recuperacion-<fecha>`) y vaciar todas sus tablas antes de sembrar datos ficticios (o usar `npm run test:neon:e2e -- --sanitized-clone`, que automatiza el clonado, sanitización, prueba y borrado).
+2. Verificar migraciones y su registro SHA-256 dos veces contra esa rama descartable (`applyVersionedMigrations` en `scripts/db-migrate.mjs`) y validar transacciones con `ROLLBACK` (`scripts/test-neon.mjs` apuntando únicamente a la rama de ensayo).
+3. Para ensayar el código del Worker y su reversión: desplegar y revertir exclusivamente un Worker de prueba dedicado (`--name papelitocr-staging` u otro nombre de ensayo, nunca `papelitocr`) o verificar el bundle local en `workerd` con `npm run test:workerd` y `scripts/smoke-check.mjs --base http://127.0.0.1:<puerto> --profile unconfigured`.
+4. Eliminar la rama descartable de Neon (`neon branches delete ensayo-recuperacion-<fecha> --project-id spring-frog-51248337`) y el Worker temporal de prueba al finalizar.
+
+## Indexación y vista previa de enlaces
+
+- **Canónica:** `https://papelitocr.pages.dev` (`src/lib/site.ts`). Es fija a propósito: la dirección de Workers y las vistas previas apuntan ahí.
+- **Sitemap:** `/sitemap.xml` lista solo Inicio, Ayuda, Privacidad, Términos y Almacenamiento. `/consentimiento` sigue accesible, pero queda fuera del sitemap hasta que se decida aparte.
+- **Robots:** `/robots.txt` pide no rastrear `/api/`, `/auth/`, `/unirse/`, `/papelito` ni `/demo`. Las invitaciones y el enlace personal además llevan `noindex`, y `/papelito` envía `X-Robots-Tag: noindex`.
+- **Vista previa:** la portada y las páginas públicas comparten `public/og-image.png` (1200 × 630, sin nombres ni datos). Las invitaciones y el enlace personal usan siempre el mismo título genérico, sin nombre de grupo ni token.
+- **Después de publicar:** el smoke check revisa `/robots.txt`, `/sitemap.xml` y la imagen. Si Cloudflare activa su `robots.txt` administrado, puede anteponer reglas propias: revisá que las de Papelito sigan presentes.
 
 ## Versiones y códigos de soporte
 

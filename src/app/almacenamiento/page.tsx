@@ -1,11 +1,13 @@
+import { publicPageMetadata } from '@/lib/site';
 import React from 'react';
 import Link from 'next/link';
 import { RibbonLogo } from '@/components/RibbonLogo';
 
-export const metadata = {
+export const metadata = publicPageMetadata({
   title: 'Cookies y Almacenamiento — Papelito',
   description: 'Información sobre cookies y almacenamiento local utilizado en Papelito.',
-};
+  path: '/almacenamiento',
+});
 
 export default function AlmacenamientoPage() {
   return (

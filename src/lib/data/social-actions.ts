@@ -27,7 +27,9 @@ export async function anonymousThreadsAction(exchangeId: string) { return safe(a
 export async function sendAnonymousMessageAction(exchangeId: string, threadId: string, body: string) {
   return safe(async () => {
     const result = await sendAnonymousMessage(exchangeId, threadId, await user(), body);
-    await notifyUser(result.recipientId, `message:${result.messageId}`, { body: 'Tenés un mensaje nuevo en tu intercambio. Abrí Papelito para leerlo.', exchangeId }).catch(() => undefined);
+    if (!result.deduplicated) {
+      await notifyUser(result.recipientId, `message:${result.messageId}`, { body: 'Tenés un mensaje nuevo en tu intercambio. Abrí Papelito para leerlo.', exchangeId }).catch(() => undefined);
+    }
     return true;
   });
 }

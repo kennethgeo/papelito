@@ -5,11 +5,13 @@ import type { Participant } from "@/types";
 
 export type DrawRule = { giverId: string; receiverId: string };
 
-export function DrawRestrictionsEditor({ participants, rules, busy, draft = false, onChange }: {
+export function DrawRestrictionsEditor({ participants, rules, busy, draft = false, embedded = false, onChange }: {
   participants: Pick<Participant, "id" | "alias">[];
   rules: DrawRule[];
   busy: boolean;
   draft?: boolean;
+  /** Already inside a section with its own title: shown open, with a heading. */
+  embedded?: boolean;
   onChange: (rules: DrawRule[]) => boolean | Promise<boolean>;
 }) {
   const [giver, setGiver] = useState("");
@@ -32,9 +34,9 @@ export function DrawRestrictionsEditor({ participants, rules, busy, draft = fals
     }
   }
 
-  return (
-    <details className="workshop-options">
-      <summary>{draft ? "Editar restricciones del nuevo sorteo" : "Quiénes no se pueden tocar"}</summary>
+  const title = draft ? "Editar restricciones del nuevo sorteo" : "Quiénes no se pueden tocar";
+  const body = (
+    <>
       <p className="field-help">
         {draft ? "Los cambios se aplican al confirmar el nuevo sorteo." : "Podés evitar que ciertas personas, como parejas o familiares, se saquen entre sí."}
       </p>
@@ -80,6 +82,17 @@ export function DrawRestrictionsEditor({ participants, rules, busy, draft = fals
           ))}
         </ul>
       )}
+    </>
+  );
+  return embedded ? (
+    <div className="restrictions-editor">
+      <h3 className="restrictions-title">{title}</h3>
+      {body}
+    </div>
+  ) : (
+    <details className="workshop-options">
+      <summary>{title}</summary>
+      {body}
     </details>
   );
 }

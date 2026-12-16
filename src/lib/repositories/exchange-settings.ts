@@ -151,49 +151,132 @@ export type GroupIdea = {
 };
 export type GroupIdeas = Array<{ userId: string; alias: string; ideas: GroupIdea[] }>;
 
+export type GroupIdeasReadResult =
+  | { state: 'sin_acceso' }
+  | { state: 'aprobacion_pendiente' }
+  | { state: 'rechazado' }
+  | { state: 'cerrado' }
+  | { state: 'deseos_desactivados'; ideasNote: string }
+  | { state: 'solo_quien_regala' }
+  | { state: 'sin_deseos_compartidos' }
+  | { state: 'disponible'; people: GroupIdeas };
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * Everyone's ideas, for exchanges whose organizer made them visible to the
- * whole group. Only approved members see them, only approved members' ideas
- * are listed, and nobody's purchase marks are included.
+ * Single-read query for group ideas and typed UI state.
+ * The subquery returning wishes verifies in the same SQL statement that the
+ * caller is an approved member, the exchange is active, and both `ideas` and
+ * `ideas_public` are enabled, never joining assignments or purchase marks.
  */
-export async function getGroupIdeas(exchangeId: string, userId: string): Promise<GroupIdeas> {
-  const access = await dbQuery<{ status: string }>(
-    `SELECT e.status FROM exchanges e JOIN memberships m ON m.exchange_id = e.id AND m.user_id = $2 AND m.status = 'approved' WHERE e.id = $1`,
+export async function readGroupIdeasState(exchangeId: string, userId: string): Promise<GroupIdeasReadResult> {
+  if (!UUID_REGEX.test(exchangeId)) return { state: 'sin_acceso' };
+  const res = await dbQuery<{
+    status: string;
+    member_status: 'approved' | 'pending' | 'rejected' | null;
+    user_id: string | null;
+    alias: string | null;
+    wish_id: string | null;
+    title: string | null;
+    description: string | null;
+    url: string | null;
+    approximate_price: string | null;
+    currency: Currency | null;
+    priority: 'alta' | 'media' | 'baja' | null;
+    has_photo: boolean | null;
+  } & SettingsRow>(
+    `SELECT e.status,
+            viewer.status AS member_status,
+            ${settingsColumns('s')},
+            wish.user_id,
+            wish.alias,
+            wish.id AS wish_id,
+            wish.title,
+            wish.description,
+            wish.url,
+            wish.approximate_price,
+            wish.currency,
+            wish.priority,
+            wish.has_photo
+     FROM exchanges e
+     LEFT JOIN memberships viewer ON viewer.exchange_id = e.id AND viewer.user_id = $2
+     LEFT JOIN exchange_settings s ON s.exchange_id = e.id
+     LEFT JOIN LATERAL (
+       SELECT m.user_id,
+              p.alias,
+              w.id,
+              w.title,
+              w.description,
+              w.url,
+              w.approximate_price::text AS approximate_price,
+              w.currency,
+              w.priority,
+              EXISTS(SELECT 1 FROM wish_photos f WHERE f.wish_id = w.id) AS has_photo
+       FROM memberships m
+       JOIN profiles p ON p.user_id = m.user_id
+       JOIN wish_selections ws ON ws.exchange_id = e.id AND ws.user_id = m.user_id
+       JOIN wishes w ON w.id = ws.wish_id AND w.user_id = m.user_id
+       WHERE m.exchange_id = e.id
+         AND m.status = 'approved'
+         AND viewer.status = 'approved'
+         AND e.status NOT IN ('finalizado', 'cancelado')
+         AND COALESCE(s.ideas_enabled, true)
+         AND COALESCE(s.ideas_public, false)
+       ORDER BY p.alias, m.user_id, w.created_at DESC
+       LIMIT 2000
+     ) wish ON true
+     WHERE e.id = $1`,
     [exchangeId, userId],
   );
-  if (!access.rows[0]) throw new PublicError('Este intercambio no está disponible para tu cuenta.');
-  if (['finalizado', 'cancelado'].includes(access.rows[0].status)) throw new PublicError('Este intercambio ya cerró.');
-  const settings = await getExchangeSettings(exchangeId);
-  if (!settings.ideas || !settings.ideasPublic) throw new PublicError('En este intercambio, las ideas de regalo las ve solo quien regala.');
-  const res = await dbQuery<{
-    user_id: string; alias: string; id: string; title: string; description: string | null; url: string | null;
-    approximate_price: string | null; currency: Currency; priority: 'alta' | 'media' | 'baja'; has_photo: boolean;
-  }>(
-    `SELECT m.user_id, p.alias, w.id, w.title, w.description, w.url, w.approximate_price::text, w.currency, w.priority,
-            EXISTS(SELECT 1 FROM wish_photos f WHERE f.wish_id = w.id) AS has_photo
-     FROM memberships m
-     JOIN profiles p ON p.user_id = m.user_id
-     JOIN wish_selections ws ON ws.exchange_id = m.exchange_id AND ws.user_id = m.user_id
-     JOIN wishes w ON w.id = ws.wish_id AND w.user_id = m.user_id
-     WHERE m.exchange_id = $1 AND m.status = 'approved'
-     ORDER BY p.alias, m.user_id, w.created_at DESC
-     LIMIT 2000`,
-    [exchangeId],
-  );
+  const first = res.rows[0];
+  if (!first || !first.member_status) return { state: 'sin_acceso' };
+  if (first.member_status === 'pending') return { state: 'aprobacion_pendiente' };
+  if (first.member_status === 'rejected') return { state: 'rechazado' };
+  if (['finalizado', 'cancelado'].includes(first.status)) return { state: 'cerrado' };
+  const settings = settingsFromRow(first);
+  if (!settings.ideas) return { state: 'deseos_desactivados', ideasNote: settings.ideasNote };
+  if (!settings.ideasPublic) return { state: 'solo_quien_regala' };
+
   const people = new Map<string, { userId: string; alias: string; ideas: GroupIdea[] }>();
   for (const row of res.rows) {
+    if (!row.wish_id || !row.user_id || !row.alias || !row.title || !row.currency || !row.priority) continue;
     const person = people.get(row.user_id) ?? { userId: row.user_id, alias: row.alias, ideas: [] };
     person.ideas.push({
-      id: row.id,
+      id: row.wish_id,
       title: row.title,
       description: row.description || '',
       url: row.url || '',
       approximatePrice: row.approximate_price ? Number(row.approximate_price) : undefined,
       currency: row.currency,
       priority: row.priority,
-      hasPhoto: row.has_photo,
+      hasPhoto: Boolean(row.has_photo),
     });
     people.set(row.user_id, person);
   }
-  return [...people.values()];
+  const list = [...people.values()];
+  return list.length === 0 ? { state: 'sin_deseos_compartidos' } : { state: 'disponible', people: list };
+}
+
+/**
+ * Everyone's ideas, for exchanges whose organizer made them visible to the
+ * whole group. Only approved members see them, only approved members' ideas
+ * are listed, and nobody's purchase marks are included.
+ */
+export async function getGroupIdeas(exchangeId: string, userId: string): Promise<GroupIdeas> {
+  const result = await readGroupIdeasState(exchangeId, userId);
+  switch (result.state) {
+    case 'sin_acceso':
+    case 'aprobacion_pendiente':
+    case 'rechazado':
+      throw new PublicError('Este intercambio no está disponible para tu cuenta.');
+    case 'cerrado':
+      throw new PublicError('Este intercambio ya cerró.');
+    case 'deseos_desactivados':
+    case 'solo_quien_regala':
+      throw new PublicError('En este intercambio, las ideas de regalo las ve solo quien regala.');
+    case 'sin_deseos_compartidos':
+      return [];
+    case 'disponible':
+      return result.people;
+  }
 }

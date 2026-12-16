@@ -86,13 +86,13 @@ export async function addRepresented(exchangeId: string, userId: string, alias: 
     return id;
   });
 }
-export async function representedWish(exchangeId: string, userId: string, representedId: string, title: string) {
+export async function representedWish(exchangeId: string, userId: string, representedId: string, title: string, clientRequestId?: string) {
   await approvedMember(exchangeId, userId);
   const owned = await dbQuery('SELECT user_id FROM profiles WHERE user_id = $1 AND guardian_user_id = $2 AND represented_exchange_id = $3', [representedId, userId, exchangeId]);
   if (!owned.rowCount) throw new PublicError('Esta persona no está a tu cargo en el intercambio.');
-  if (typeof title !== 'string' || !title.trim() || title.length > 150) throw new PublicError('Escribí una idea de hasta 150 caracteres.');
+  if (typeof title !== 'string' || !title.trim() || title.length > 150 || title.includes('\0')) throw new PublicError('Escribí una idea de hasta 150 caracteres.');
   await assertIdeasEnabled(exchangeId);
-  const wish = await saveWish(representedId, { title });
+  const wish = await saveWish(representedId, { title, clientRequestId });
   try { await toggleWishInExchange(representedId, exchangeId, wish.wishId, true); }
   catch { throw new PublicError('Guardamos la idea. La aprobación de quien organiza es necesaria para compartirla.'); }
   return true;
@@ -120,14 +120,23 @@ export async function revealRepresented(exchangeId: string, userId: string, repr
   return revealAssignment(exchangeId, representedId);
 }
 export async function submitSupportReport(userId: string, description: string, area: string) {
-  if (typeof description !== 'string' || description.trim().length < 10 || description.length > 2000) throw new PublicError('Describí el problema con entre 10 y 2000 caracteres.');
+  if (typeof description !== 'string' || description.includes('\0') || description.trim().length < 10 || description.length > 2000) throw new PublicError('Describí el problema con entre 10 y 2000 caracteres.');
   const allowed = ['acceso', 'intercambios', 'deseos', 'mensajes', 'instalacion', 'otro'];
   if (!allowed.includes(area)) throw new PublicError('Elegí el área del problema.');
+  const trimmed = description.trim();
   return dbTransaction(async client => {
     await client.query('SELECT user_id FROM profiles WHERE user_id = $1 FOR UPDATE', [userId]);
+    const duplicate = await client.query<{ id: string }>(
+      `SELECT id FROM support_reports
+       WHERE user_id = $1 AND area = $2 AND description = $3
+         AND created_at > now() - interval '10 minutes'
+       ORDER BY created_at DESC LIMIT 1`,
+      [userId, area, trimmed],
+    );
+    if (duplicate.rows[0]) return duplicate.rows[0].id;
     const count = await client.query<{ n: string }>("SELECT count(*)::text AS n FROM support_reports WHERE user_id = $1 AND created_at > now() - interval '1 day'", [userId]);
     if (Number(count.rows[0].n) >= 5) throw new PublicError('Ya recibimos cinco reportes tuyos hoy. Para seguimiento, usá el correo de soporte.');
-    const res = await client.query<{ id: string }>('INSERT INTO support_reports (user_id, description, area) VALUES ($1, $2, $3) RETURNING id', [userId, description.trim(), area]);
+    const res = await client.query<{ id: string }>('INSERT INTO support_reports (user_id, description, area) VALUES ($1, $2, $3) RETURNING id', [userId, trimmed, area]);
     return res.rows[0].id;
   });
 }

@@ -9,14 +9,19 @@ import { getCostaRicaTodayDate } from "@/lib/date/costa-rica";
 import { detailsChangeNotice, exchangeDetailsOf, validateExchangeDetails } from "@/lib/exchange-details";
 import type { Exchange } from "@/types";
 
+/** Id of the registration deadline field, so «Cambiar el cierre de inscripción» can lead to it. */
+export const DEADLINE_CONTROL_ID = "cierre-inscripcion";
+
 export function ExchangeDetailsEditor({ exchange }: { exchange: Exchange }) {
   const real = useOptionalRealData();
   const demo = useOptionalDemoData();
   const current = exchangeDetailsOf(exchange);
   const canEditDeadline = exchange.status === "inscripcion_abierta";
-  const [feedback, setFeedback] = useState<{ error: boolean; text: string }>();
+  const [feedback, setFeedback] = useState<{ error: boolean; text: string; n: number }>();
   const [pending, startTransition] = useTransition();
   const saving = useRef(false);
+  // Each message gets a new key, so a repeated confirmation is announced and glows again.
+  const messages = useRef(0);
 
   function save(form: HTMLFormElement) {
     if (saving.current) return;
@@ -29,11 +34,11 @@ export function ExchangeDetailsEditor({ exchange }: { exchange: Exchange }) {
     };
     const invalid = validateExchangeDetails(next, current, canEditDeadline, getCostaRicaTodayDate());
     if (invalid) {
-      setFeedback({ error: true, text: invalid });
+      setFeedback({ error: true, text: invalid, n: ++messages.current });
       return;
     }
     if (!detailsChangeNotice(current, next)) {
-      setFeedback({ error: false, text: "Los datos ya están al día." });
+      setFeedback({ error: false, text: "Los datos ya están al día.", n: ++messages.current });
       return;
     }
 
@@ -44,17 +49,17 @@ export function ExchangeDetailsEditor({ exchange }: { exchange: Exchange }) {
         if (real) {
           const result = await callServerAction(() => updateExchangeDetailsAction(exchange.id, next, current));
           if (!result.success) {
-            setFeedback({ error: true, text: result.error || "No pudimos guardar los datos del intercambio." });
+            setFeedback({ error: true, text: result.error || "No pudimos guardar los datos del intercambio.", n: ++messages.current });
             return;
           }
           if (!await real.refreshNow()) {
-            setFeedback({ error: true, text: "Guardamos los datos. Actualizá el grupo para verlos al día." });
+            setFeedback({ error: true, text: "Guardamos los datos. Actualizá el grupo para verlos al día.", n: ++messages.current });
             return;
           }
         } else {
           demo?.updateExchangeDetails(exchange.id, next);
         }
-        setFeedback({ error: false, text: "Datos del intercambio guardados." });
+        setFeedback({ error: false, text: "Datos del intercambio guardados.", n: ++messages.current });
       } finally {
         saving.current = false;
       }
@@ -75,7 +80,7 @@ export function ExchangeDetailsEditor({ exchange }: { exchange: Exchange }) {
           </label>
           <label className="workshop-field">
             Cierre de inscripciones
-            <input type="date" name="registrationDeadline" defaultValue={current.registrationDeadline} readOnly={!canEditDeadline} required />
+            <input type="date" id={DEADLINE_CONTROL_ID} name="registrationDeadline" defaultValue={current.registrationDeadline} readOnly={!canEditDeadline} required />
           </label>
         </div>
         {!canEditDeadline && <p className="field-help">La inscripción ya cerró. Podés cambiar la entrega y los demás datos.</p>}
@@ -90,7 +95,7 @@ export function ExchangeDetailsEditor({ exchange }: { exchange: Exchange }) {
         <button className="paper-button" disabled={pending}>{pending ? "Guardando…" : "Guardar datos del intercambio"}</button>
       </fieldset>
       {feedback && (
-        <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "workshop-error" : "workshop-success"}>
+        <p key={feedback.n} role={feedback.error ? "alert" : "status"} className={feedback.error ? "workshop-error" : "workshop-success saved-pulse"}>
           {feedback.text}
         </p>
       )}

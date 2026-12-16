@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOptionalRealData } from '@/context/RealDataContext';
 import { budgetPollAction, changeBudgetPollAction, representedAction, addRepresentedAction, representedWishAction, removeRepresentedAction, deleteRepresentedWishAction, revealRepresentedAction, setRepresentedAccessAction, createPersonalLinkAction } from '@/lib/data/selected-actions';
 import { formatTimestamp } from '@/lib/date/timestamps';
@@ -12,18 +12,97 @@ import { NameEditor } from './NameEditor';
 import { renameRepresentedAction } from '@/lib/data/name-actions';
 
 type Poll = Awaited<ReturnType<typeof getBudgetPoll>>;
-export function BudgetPoll({ exchange }: { exchange: Exchange }) {
+
+/** Id of the poll's budget field (organizer) and of its summary, so the page can lead to them. */
+export const POLL_CONTROL_ID = 'presupuesto-encuesta';
+export const POLL_SECTION_ID = 'encuesta-presupuesto';
+
+type PollRead = { success: boolean; data?: Poll; error?: string };
+const POLL_READ_ERROR = 'No pudimos revisar la encuesta de presupuesto. Revisá la conexión e intentá de nuevo.';
+const DEMO_POLLS_URL = '/demo-data/encuestas.json';
+
+/**
+ * The demo's poll: fictitious starting polls read over the network, like the
+ * real one, with what this browser changed on top.
+ */
+async function readDemoBudgetPoll(exchangeId: string): Promise<PollRead> {
+  try {
+    const response = await fetch(DEMO_POLLS_URL, { cache: 'no-store' });
+    if (!response.ok) return { success: false, error: POLL_READ_ERROR };
+    const polls = (await response.json()) as Record<string, Poll>;
+    let local: Poll | undefined;
+    try { const saved = localStorage.getItem(`papelito-poll:${exchangeId}`); if (saved) local = JSON.parse(saved); } catch {}
+    return { success: true, data: local ?? polls?.[exchangeId] ?? null };
+  } catch {
+    return { success: false, error: POLL_READ_ERROR };
+  }
+}
+
+/**
+ * «off»: not read (the person is not approved, or «Encuesta de presupuesto y
+ * asistencia» is off). «checking»: no answer yet. «failed»: the read failed,
+ * so whether it is open is unknown. «ready»: `poll` is the answer (null when
+ * there is none).
+ */
+export type BudgetPollStatus = 'off' | 'checking' | 'ready' | 'failed';
+
+/**
+ * The group's budget poll, read once for the whole exchange page: the stage
+ * needs to know whether it is still open, because the server does not let
+ * anyone draw while it is, and must not guess while the answer is unknown.
+ * Read again after each refresh of the group (keeping the last answer
+ * meanwhile) and after any change to how the exchange works (forgetting it).
+ */
+export function useBudgetPoll(exchange: Exchange | null | undefined, enabled: boolean) {
   const real = useOptionalRealData();
-  const [poll, setPoll] = useState<Poll>(null), [amounts, setAmounts] = useState(['5000', '10000', '15000']);
-  const [chosen, setChosen] = useState(''); const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loaded, setLoaded] = useState(false);
   const isReal = !!real;
-  useEffect(() => { let active = true; queueMicrotask(async () => {
-    if (!active) return;
-    if (isReal) { const r = await callServerRead(() => budgetPollAction(exchange.id), 'la encuesta'); if (!active) return; if (r.success) setPoll(r.data || null); else setError(r.error || 'No pudimos cargar la encuesta.'); }
-    else { try { setPoll(JSON.parse(localStorage.getItem(`papelito-poll:${exchange.id}`) || 'null')); } catch {} }
-    setLoaded(true);
-  }); return () => { active = false; }; }, [exchange.id, isReal]);
+  const synced = real?.lastSyncedAt ?? null;
+  const exchangeId = enabled ? exchange?.id ?? '' : '';
+  // An answer belongs to one exchange and one version of its settings.
+  const key = exchangeId ? `${exchangeId}:${exchange?.settings?.revision ?? 0}` : '';
+  const [answer, setAnswer] = useState<{ key: string; read: PollRead } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const latest = useRef(0);
+  useEffect(() => {
+    if (!key) return;
+    const request = ++latest.current;
+    let active = true;
+    queueMicrotask(async () => {
+      if (!active) return;
+      let read: PollRead;
+      try {
+        read = isReal ? await callServerRead(() => budgetPollAction(exchangeId), 'la encuesta de presupuesto') : await readDemoBudgetPoll(exchangeId);
+      } catch {
+        read = { success: false };
+      }
+      // Only the latest read may answer.
+      if (active && request === latest.current) setAnswer({ key, read });
+    });
+    return () => { active = false; };
+  }, [key, exchangeId, isReal, synced, attempt]);
+
+  const known = answer && answer.key === key ? answer.read : null;
+  const status: BudgetPollStatus = !key ? 'off' : !known ? 'checking' : known.success ? 'ready' : 'failed';
+  return {
+    status,
+    poll: known?.success ? known.data ?? null : null,
+    error: known && !known.success ? known.error || POLL_READ_ERROR : '',
+    /** Reads again, showing «checking» until the answer arrives. */
+    retry: () => { setAnswer(null); setAttempt((n) => n + 1); },
+    /** After a change this page made: the new state is known. */
+    setPoll: (poll: Poll) => setAnswer({ key, read: { success: true, data: poll } }),
+  };
+}
+export type BudgetPollState = ReturnType<typeof useBudgetPoll>;
+
+export function BudgetPoll({ exchange, state }: { exchange: Exchange; state: BudgetPollState }) {
+  const real = useOptionalRealData();
+  const { poll, setPoll, status } = state;
+  const [error, setError] = useState('');
+  const loaded = status === 'ready';
+  const [amounts, setAmounts] = useState(['5000', '10000', '15000']);
+  const [chosen, setChosen] = useState(''); const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
   async function change(operation: 'create' | 'vote' | 'close', value: unknown) {
     if (busy) return; setBusy(true); setError('');
     try {
@@ -39,8 +118,10 @@ export function BudgetPoll({ exchange }: { exchange: Exchange }) {
       setConfirm(false);
     } finally { setBusy(false); }
   }
-  if (!loaded || (!poll && (!exchange.isCurrentUserOrganizer || exchange.status !== 'inscripcion_abierta'))) return error ? <p role="alert">{error}</p> : null;
-  return <section className="workshop-sheet budget-sheet"><details><summary>Acordar el presupuesto</summary>
+  // Unknown is not «no poll»: say so here too, with a way to read again.
+  if (status === 'failed') return <section className="workshop-sheet budget-sheet" aria-label="Acordar el presupuesto"><p className="workshop-error" role="alert">{state.error}</p><button className="paper-outline-button" onClick={state.retry}>Volver a intentar</button></section>;
+  if (!loaded || (!poll && (!exchange.isCurrentUserOrganizer || exchange.status !== 'inscripcion_abierta'))) return null;
+  return <section className="workshop-sheet budget-sheet"><details><summary id={POLL_SECTION_ID}>Acordar el presupuesto</summary>
     <h2>Un monto cómodo para todos.</h2><p>Un voto por persona aprobada. Podés cambiarlo mientras la encuesta esté abierta; los demás ven solo el total.</p>
     {!real && <p className="field-help">Encuesta de demostración, guardada en este navegador.</p>}
     {!poll ? <form onSubmit={e => { e.preventDefault(); const values = amounts.filter(Boolean).map(Number); if (values.length < 2 || values.some(v => !Number.isFinite(v) || v <= 0) || new Set(values).size !== values.length) { setError('Elegí de dos a cinco montos distintos y positivos.'); return; } void change('create', values); }}>
@@ -50,7 +131,7 @@ export function BudgetPoll({ exchange }: { exchange: Exchange }) {
     </form> : <>
       <div className="poll-options">{poll.options.map(amount => <button key={amount} className="paper-outline-button" disabled={busy || poll.closed || exchange.status !== 'inscripcion_abierta'} aria-pressed={poll.myVote === amount} onClick={() => void change('vote', amount)}>{formatMoney(amount, exchange.currency)} · {poll.counts.find(c => c.amount === amount)?.count || 0} votos{poll.myVote === amount ? ' · Tu voto' : ''}</button>)}</div>
       {poll.closed ? <p role="status">{poll.chosen !== null ? `Presupuesto acordado: ${formatMoney(poll.chosen, exchange.currency)}.` : 'La encuesta se cerró con el sorteo, sin cambiar el presupuesto.'}</p> : exchange.isCurrentUserOrganizer && exchange.status === 'inscripcion_abierta' && <>
-        <label className="workshop-field">Presupuesto que se aplicará<select value={chosen} onChange={e => { setChosen(e.target.value); setConfirm(false); }}><option value="">Elegí el monto</option>{poll.options.map(a => <option key={a} value={a}>{formatMoney(a, exchange.currency)}</option>)}</select></label>
+        <label className="workshop-field">Presupuesto que se aplicará<select id={POLL_CONTROL_ID} value={chosen} onChange={e => { setChosen(e.target.value); setConfirm(false); }}><option value="">Elegí el monto</option>{poll.options.map(a => <option key={a} value={a}>{formatMoney(a, exchange.currency)}</option>)}</select></label>
         {!confirm ? <button className="paper-button" disabled={!chosen || busy} onClick={() => setConfirm(true)}>Cerrar encuesta</button> : <div className="confirmation-note"><p>Se cerrará la votación y este será el presupuesto del intercambio. Revisá los resultados; si hay empate, la decisión queda en tus manos.</p><button className="paper-button" disabled={busy} onClick={() => void change('close', Number(chosen))}>Confirmar presupuesto</button><button className="paper-text-button" onClick={() => setConfirm(false)}>Seguir votando</button></div>}
       </>}
     </>}{error && <p role="alert" className="workshop-error">{error}</p>}
@@ -66,12 +147,15 @@ export function RepresentedParticipants({ exchange }: { exchange: Exchange }) {
   const [linkNotice, setLinkNotice] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({}), [opened, setOpened] = useState<string[]>([]), [removing, setRemoving] = useState('');
   const [deletingWish, setDeletingWish] = useState('');
+  const inFlight = useRef(false);
   const isReal = !!real;
   useEffect(() => { let active = true; if (!isReal) return; queueMicrotask(async () => { const r = await callServerRead(() => representedAction(exchange.id), 'las personas a tu cargo'); if (active) { if (r.success && r.data) setPeople(r.data); else setError(r.error || 'No pudimos cargar las personas a tu cargo.'); } }); return () => { active = false; }; }, [exchange.id, isReal, exchange.currentDrawVersion, exchange.status, peopleRevision]);
   async function run(action: () => Promise<{ success: boolean; error?: string }>) {
-    if (busy) return; setBusy(true); setError('');
+    if (inFlight.current || busy) return;
+    inFlight.current = true;
+    setBusy(true); setError('');
     try { const r = await action(); if (!r.success) { setError(r.error || 'No se pudo guardar.'); return; } const next = await callServerRead(() => representedAction(exchange.id), 'las personas a tu cargo'); if (next.success && next.data) setPeople(next.data); await real?.refreshNow(); }
-    finally { setBusy(false); }
+    finally { inFlight.current = false; setBusy(false); }
   }
   return <section className="workshop-sheet represented-tools"><details><summary>Personas a mi cargo</summary><h2>Una cuenta, un poquito de ayuda.</h2>
     <p>Podés representar hasta cinco familiares en este intercambio. Cada uno participa con su alias y sus propios deseos. Tu cuenta también participa.</p>

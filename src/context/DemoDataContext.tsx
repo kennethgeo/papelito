@@ -32,10 +32,9 @@ import {
   type ExchangeSettings,
 } from "@/lib/exchange-settings";
 import { goBackOr, pushView, readViewFromUrl, replaceView } from "@/lib/view-history";
-
-function prefersReducedMotion() {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.reducedMotion === "true";
-}
+import { prefersReducedMotion } from "@/lib/reveal-control";
+import type { ActionResult } from "@/lib/data/server-actions";
+import type { GroupIdeas, GroupIdeasReadResult } from "@/lib/repositories/exchange-settings";
 
 interface DemoDataContextType {
   exchanges: Exchange[];
@@ -79,7 +78,16 @@ interface DemoDataContextType {
   ) => void;
   updateProfileAlias: (alias: string) => void;
   resetDemoData: () => void;
+  /**
+   * «Ideas de todo el grupo» with fictitious people, plus the demo person's own
+   * shared wishes. Read over the network like the real list, so the page waits,
+   * fails and refreshes the same way.
+   */
+  readGroupIdeas: (exchangeId: string) => Promise<ActionResult<GroupIdeasReadResult>>;
 }
+
+/** Fictitious ideas of the demo's other people, by exchange. */
+const DEMO_GROUP_IDEAS_URL = "/demo-data/ideas-del-grupo.json";
 
 const DemoDataContext = createContext<DemoDataContextType | undefined>(
   undefined,
@@ -428,6 +436,36 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   };
 
+  const readGroupIdeas = async (exchangeId: string): Promise<ActionResult<GroupIdeasReadResult>> => {
+    let others: GroupIdeas;
+    try {
+      const response = await fetch(DEMO_GROUP_IDEAS_URL, { cache: "no-store" });
+      if (response.status === 403 || response.status === 404) return { success: true, data: { state: "sin_acceso" } };
+      if (!response.ok) return { success: false, error: "No pudimos cargar las ideas del grupo. Revisá la conexión e intentá de nuevo." };
+      const all = (await response.json()) as Record<string, unknown>;
+      others = Array.isArray(all?.[exchangeId]) ? (all[exchangeId] as GroupIdeas) : [];
+    } catch {
+      return { success: false, error: "No pudimos cargar las ideas del grupo. Revisá la conexión e intentá de nuevo." };
+    }
+    const own = userWishes
+      .filter((w) => (w.selectedInExchanges ?? (w.exchangeId ? [w.exchangeId] : [])).includes(exchangeId))
+      .map((w) => ({
+        id: w.id,
+        title: w.title,
+        description: w.description ?? "",
+        url: w.url ?? "",
+        approximatePrice: w.approximatePrice,
+        currency: w.currency,
+        priority: w.priority,
+        hasPhoto: false,
+      }));
+    const people = [...others];
+    if (own.length) people.push({ userId: userProfile.id, alias: userProfile.alias, ideas: own });
+    if (!people.length) return { success: true, data: { state: "sin_deseos_compartidos" } };
+    people.sort((a, b) => a.alias.localeCompare(b.alias, "es"));
+    return { success: true, data: { state: "disponible", people } };
+  };
+
   const resetDemoData = () => {
     try {
       localStorage.removeItem(STORAGE_KEYS.EXCHANGES);
@@ -475,6 +513,7 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
         toggleWishInExchange,
         updateProfileAlias,
         resetDemoData,
+        readGroupIdeas,
       }}
     >
       {children}

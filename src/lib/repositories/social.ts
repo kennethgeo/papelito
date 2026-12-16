@@ -28,12 +28,15 @@ const THREADS_SQL = `SELECT a.id, (a.giver_id = $2) AS am_giver
     AND COALESCE(s.messages_enabled, true)
     AND (a.giver_id = $2 OR a.receiver_id = $2)`;
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface AnonymousThread {
   id: string;
   direction: 'giving' | 'receiving';
   messages: Array<{ id: string; body: string; mine: boolean; createdAt: string }>;
 }
 export async function getAnonymousThreads(exchangeId: string, userId: string): Promise<AnonymousThread[]> {
+  if (!UUID_REGEX.test(exchangeId)) return [];
   const threads = await dbQuery<{ id: string; am_giver: boolean }>(THREADS_SQL, [exchangeId, userId]);
   const result: AnonymousThread[] = [];
   for (const thread of threads.rows) {
@@ -46,7 +49,9 @@ export async function getAnonymousThreads(exchangeId: string, userId: string): P
   return result;
 }
 export async function sendAnonymousMessage(exchangeId: string, threadId: string, userId: string, raw: unknown) {
-  if (typeof raw !== 'string' || !raw.trim() || raw.trim().length > 1000) throw new PublicError('Escribí un mensaje de 1 a 1000 caracteres.');
+  if (typeof raw !== 'string' || raw.includes('\0') || !raw.trim() || raw.trim().length > 1000) throw new PublicError('Escribí un mensaje de 1 a 1000 caracteres.');
+  if (!UUID_REGEX.test(exchangeId) || !UUID_REGEX.test(threadId)) throw new PublicError('Esta conversación no está disponible. Actualizá el intercambio.');
+  const trimmed = raw.trim();
   return dbTransaction(async client => {
     // Serialize with draw/close operations so an old thread cannot receive a late message.
     await client.query('SELECT id FROM exchanges WHERE id = $1 FOR UPDATE', [exchangeId]);
@@ -54,14 +59,26 @@ export async function sendAnonymousMessage(exchangeId: string, threadId: string,
     const threads = await client.query<{ id: string; am_giver: boolean }>(THREADS_SQL, [exchangeId, userId]);
     const thread = threads.rows.find(t => t.id === threadId);
     if (!thread) throw new PublicError('Esta conversación no está disponible. Actualizá el intercambio.');
-    const limits = await client.query<{ total: string; recent: string }>(`SELECT count(*)::text AS total,
-      count(*) FILTER (WHERE from_giver = $2 AND created_at > now() - interval '10 seconds')::text AS recent
-      FROM anonymous_messages WHERE assignment_id = $1`, [thread.id, thread.am_giver]);
-    if (Number(limits.rows[0].total) >= 200) throw new PublicError('Esta conversación alcanzó su límite de 200 mensajes.');
-    if (Number(limits.rows[0].recent) > 0) throw new PublicError('Esperá unos segundos antes de enviar otro mensaje.');
-    const inserted = await client.query<{ id: string }>('INSERT INTO anonymous_messages (assignment_id, from_giver, body) VALUES ($1, $2, $3) RETURNING id', [thread.id, thread.am_giver, raw.trim()]);
     const recipient = await client.query<{ user_id: string }>(`SELECT CASE WHEN $2 THEN receiver_id ELSE giver_id END AS user_id FROM assignments WHERE id = $1`, [thread.id, thread.am_giver]);
+    const latest = await client.query<{ id: string; body: string }>(
+      `SELECT id, body FROM anonymous_messages
+       WHERE assignment_id = $1 AND from_giver = $2 AND created_at > now() - interval '10 seconds'
+       ORDER BY created_at DESC, id DESC LIMIT 1`,
+      [thread.id, thread.am_giver],
+    );
+    if (latest.rows[0]) {
+      if (latest.rows[0].body === trimmed) {
+        return { messageId: latest.rows[0].id, recipientId: recipient.rows[0].user_id, deduplicated: true };
+      }
+      throw new PublicError('Esperá unos segundos antes de enviar otro mensaje.');
+    }
+    const limits = await client.query<{ total: string }>(
+      'SELECT count(*)::text AS total FROM anonymous_messages WHERE assignment_id = $1',
+      [thread.id],
+    );
+    if (Number(limits.rows[0].total) >= 200) throw new PublicError('Esta conversación alcanzó su límite de 200 mensajes.');
+    const inserted = await client.query<{ id: string }>('INSERT INTO anonymous_messages (assignment_id, from_giver, body) VALUES ($1, $2, $3) RETURNING id', [thread.id, thread.am_giver, trimmed]);
     // Recipient is server-only; the action only returns a success flag.
-    return { messageId: inserted.rows[0].id, recipientId: recipient.rows[0].user_id };
+    return { messageId: inserted.rows[0].id, recipientId: recipient.rows[0].user_id, deduplicated: false };
   });
 }

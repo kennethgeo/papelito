@@ -1,20 +1,27 @@
 'use client';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { HELP_ITEMS } from '@/lib/help';
 import { supportReportAction } from '@/lib/data/selected-actions';
 import { callServerAction } from '@/lib/client-actions';
 export function HelpCenter({ demo = false }: { demo?: boolean }) {
   const [search, setSearch] = useState(''), [area, setArea] = useState('otro'), [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [receipt, setReceipt] = useState(''), [review, setReview] = useState(false);
+  const sending = useRef(false);
   const id = useId();
   const normalized = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const items = HELP_ITEMS.filter(item => normalized(item.join(' ')).includes(normalized(search)));
   async function send() {
+    if (sending.current || busy) return;
+    sending.current = true;
     setBusy(true); setError('');
-    const r = await callServerAction(() => supportReportAction(description, area));
-    if (r.success && r.data) { setReceipt(r.data); setReview(false); setDescription(''); }
-    else setError(r.error || 'No pudimos recibir tu reporte. Podés escribir al correo de soporte.');
-    setBusy(false);
+    try {
+      const r = await callServerAction(() => supportReportAction(description, area));
+      if (r.success && r.data) { setReceipt(r.data); setReview(false); setDescription(''); }
+      else setError(r.error || 'No pudimos recibir tu reporte. Podés escribir al correo de soporte.');
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
   }
   return <div className="help-center"><section className="workshop-sheet"><h2>Una mano con tu papelito.</h2>
     <label className="workshop-field" htmlFor={`${id}-search`}>Buscar ayuda</label><input id={`${id}-search`} className="help-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Invitación, contraseña, sorteo…" />

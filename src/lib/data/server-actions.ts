@@ -140,8 +140,12 @@ function validateCreateExchange(input: CreateExchangeInput): string | null {
 
 function validateSaveWish(input: SaveWishInput): string | null {
   if (!input || typeof input !== "object") return "Datos de deseo inválidos.";
+  if (input.id !== undefined && (typeof input.id !== "string" || !UUID_REGEX.test(input.id))) {
+    return "Identificador de deseo inválido.";
+  }
   if (
     typeof input.title !== "string" ||
+    input.title.includes("\0") ||
     input.title.trim().length < 1 ||
     input.title.trim().length > 150
   ) {
@@ -149,14 +153,14 @@ function validateSaveWish(input: SaveWishInput): string | null {
   }
   if (
     input.description !== undefined &&
-    (typeof input.description !== "string" || input.description.length > 500)
+    (typeof input.description !== "string" || input.description.includes("\0") || input.description.length > 500)
   ) {
     return "La descripción no puede superar los 500 caracteres.";
   }
   if (input.clientRequestId !== undefined && (typeof input.clientRequestId !== "string" || !UUID_REGEX.test(input.clientRequestId))) {
     return "Intento de guardado inválido. Recargá la página.";
   }
-  if (input.url !== undefined && typeof input.url !== "string") return "El enlace ingresado no es válido.";
+  if (input.url !== undefined && (typeof input.url !== "string" || input.url.includes("\0"))) return "El enlace ingresado no es válido.";
   if (input.url !== undefined && input.url.length > MAX_URL_LENGTH) return "El enlace es demasiado largo.";
   if (input.url !== undefined && input.url.trim().length > 0) {
     try {
@@ -173,9 +177,10 @@ function validateSaveWish(input: SaveWishInput): string | null {
       typeof input.approximatePrice !== "number" ||
       !Number.isFinite(input.approximatePrice) ||
       input.approximatePrice < 0 ||
-      input.approximatePrice > 100_000_000
+      input.approximatePrice > 100_000_000 ||
+      Math.abs(Math.round(input.approximatePrice * 100) - input.approximatePrice * 100) > 0.000001
     ) {
-      return "El precio aproximado debe ser un número válido no negativo.";
+      return "El precio aproximado debe ser un número válido no negativo con hasta dos decimales.";
     }
   }
   if (input.currency !== undefined && !VALID_CURRENCIES.has(input.currency)) {
@@ -245,7 +250,7 @@ export async function regenerateInvitationAction(
   exchangeId: string,
 ): Promise<ActionResult<{ inviteToken: string }>> {
   try {
-    if (!exchangeId || typeof exchangeId !== "string") {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
       return {
         success: false,
         error: "Identificador de intercambio inválido.",
@@ -317,7 +322,7 @@ export async function getExchangeDetailsAction(
   exchangeId: string,
 ): Promise<ActionResult<Awaited<ReturnType<typeof getExchangeDetails>>>> {
   try {
-    if (!exchangeId || typeof exchangeId !== "string") {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
       return {
         success: false,
         error: "Identificador de intercambio inválido.",
@@ -340,6 +345,9 @@ export async function manageMemberStatusAction(
   newStatus: "approved" | "rejected",
 ): Promise<ActionResult> {
   try {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
+      return { success: false, error: "Identificador de intercambio inválido." };
+    }
     if (newStatus !== "approved" && newStatus !== "rejected") {
       return { success: false, error: "Estado de participante inválido." };
     }
@@ -362,7 +370,7 @@ export async function updateExchangeThemeAction(
   newTheme: "navidad" | "amistad" | "cumpleanos" | "general",
 ): Promise<ActionResult> {
   try {
-    if (!exchangeId || typeof exchangeId !== "string") {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
       return {
         success: false,
         error: "Identificador de intercambio inválido.",
@@ -390,7 +398,7 @@ export async function setExchangeExclusionsAction(
   rules: DrawRestriction[],
 ): Promise<ActionResult> {
   try {
-    if (!exchangeId || typeof exchangeId !== "string") {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
       return { success: false, error: "Datos de restricciones inválidos." };
     }
     validateDrawRestrictions(rules);
@@ -415,6 +423,9 @@ export async function triggerDrawAction(
   updatedRestrictions?: DrawRestriction[],
 ): Promise<ActionResult<{ version: number; count: number }>> {
   try {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
+      return { success: false, error: "Identificador de intercambio inválido." };
+    }
     if (
       typeof expectedVersion !== "number" ||
       !Number.isInteger(expectedVersion) ||
@@ -422,7 +433,7 @@ export async function triggerDrawAction(
     ) {
       return { success: false, error: "Versión esperada del sorteo inválida." };
     }
-    if (invalidationReason !== undefined && (typeof invalidationReason !== "string" || invalidationReason.length > MAX_REASON_LENGTH)) {
+    if (invalidationReason !== undefined && (typeof invalidationReason !== "string" || invalidationReason.includes("\0") || invalidationReason.length > MAX_REASON_LENGTH)) {
       return { success: false, error: `El motivo puede tener hasta ${MAX_REASON_LENGTH} caracteres.` };
     }
     if (updatedRestrictions !== undefined) validateDrawRestrictions(updatedRestrictions);
@@ -450,6 +461,9 @@ export async function getMyAssignmentAction(
   exchangeId: string,
 ): Promise<ActionResult<Awaited<ReturnType<typeof getMyAssignment>>>> {
   try {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
+      return { success: false, error: "Identificador de intercambio inválido." };
+    }
     const user = await requireConsentedUser();
     const assignment = await getMyAssignment(exchangeId, user.id);
     return { success: true, data: assignment };
@@ -465,6 +479,9 @@ export async function revealAssignmentAction(
   exchangeId: string,
 ): Promise<ActionResult> {
   try {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
+      return { success: false, error: "Identificador de intercambio inválido." };
+    }
     const user = await requireConsentedUser();
     await revealAssignment(exchangeId, user.id);
     return { success: true };
@@ -482,6 +499,10 @@ export async function toggleWishPurchaseAction(
   purchased: boolean,
 ): Promise<ActionResult> {
   try {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId) ||
+        !wishId || typeof wishId !== "string" || !UUID_REGEX.test(wishId)) {
+      return { success: false, error: "Identificador inválido." };
+    }
     if (typeof purchased !== "boolean") {
       return { success: false, error: "Indicador de compra inválido." };
     }
@@ -534,6 +555,9 @@ export async function saveWishAction(
 
 export async function deleteWishAction(wishId: string): Promise<ActionResult> {
   try {
+    if (!wishId || typeof wishId !== "string" || !UUID_REGEX.test(wishId)) {
+      return { success: false, error: "Identificador de deseo inválido." };
+    }
     const user = await requireConsentedUser();
     await deleteWish(user.id, wishId);
     return { success: true };
@@ -551,6 +575,10 @@ export async function toggleWishInExchangeAction(
   selected: boolean,
 ): Promise<ActionResult> {
   try {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId) ||
+        !wishId || typeof wishId !== "string" || !UUID_REGEX.test(wishId)) {
+      return { success: false, error: "Identificador inválido." };
+    }
     if (typeof selected !== "boolean") {
       return { success: false, error: "Indicador de selección inválido." };
     }
@@ -727,7 +755,7 @@ export async function acceptInvitationAction(
   }>
 > {
   try {
-    if (!token || typeof token !== "string" || token.trim().length < 8) {
+    if (!token || typeof token !== "string" || token.trim().length < 8 || token.trim().length > 128) {
       return { success: false, error: "Token de invitación inválido." };
     }
     const user = await requireConsentedUser();
@@ -748,7 +776,7 @@ export async function updateExchangeLifecycleStatusAction(
   ActionResult<{ status: "finalizado" | "cancelado"; closedAt: string }>
 > {
   try {
-    if (!exchangeId || typeof exchangeId !== "string") {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
       return {
         success: false,
         error: "Identificador de intercambio inválido.",
@@ -806,7 +834,7 @@ export async function transferExchangeOrganizerAction(
   newOrganizerUserId: string,
 ): Promise<ActionResult> {
   try {
-    if (!exchangeId || typeof exchangeId !== "string") {
+    if (!exchangeId || typeof exchangeId !== "string" || !UUID_REGEX.test(exchangeId)) {
       return {
         success: false,
         error: "Identificador de intercambio inválido.",

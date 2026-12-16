@@ -17,6 +17,14 @@ import {
 import { GoogleJoinButton } from "@/components/GoogleJoinButton";
 import { JoinExchangeClientAction } from "@/components/JoinExchangeClientAction";
 import { formatEventDate, formatMoney } from "@/lib/event-dates";
+import { privatePageMetadata } from "@/lib/site";
+
+// The same words for every invitation: a link preview must not reveal the
+// group's name, its people or the token.
+export const metadata = privatePageMetadata({
+  title: "Invitación a un intercambio — Papelito",
+  description: "Te invitaron a un intercambio de amigo secreto en Papelito. Abrí el enlace para ver la invitación.",
+});
 
 interface PreviewState {
   valid: boolean;
