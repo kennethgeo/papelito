@@ -42,7 +42,7 @@ import type { AppSnapshot } from "@/lib/repositories/app-snapshot";
 import type { DrawRestriction } from "@/lib/repositories/draw-restrictions";
 import { LEGAL_CONSTANTS } from "@/lib/legal/constants";
 import { clearOfflineCopy } from '../../public/offline-vault.js';
-import { goBackOr, pushView, readViewFromUrl, replaceView } from "@/lib/view-history";
+import { goBackOr, pushView, readViewFromUrl, replaceView, type AdminSection } from "@/lib/view-history";
 import {
   Exchange,
   Wish,
@@ -53,13 +53,21 @@ import {
 } from "@/types";
 
 export type NavigationTab = "intercambios" | "deseos" | "cuenta";
-export type AppView =
-  | "intercambios_lista"
-  | "intercambio_crear"
-  | "intercambio_detalle"
-  | "asignacion_revelar"
-  | "deseos_lista"
-  | "cuenta_perfil";
+export type { AppView } from "@/lib/view-history";
+import type { AppView } from "@/lib/view-history";
+import type { ActionResult } from "@/lib/data/server-actions";
+
+/** What a wish form sends; `id` edits an existing one. */
+export type WishInput = {
+  id?: string;
+  title: string;
+  description?: string;
+  url?: string;
+  approximatePrice?: number;
+  currency?: "CRC" | "USD";
+  priority?: "alta" | "media" | "baja";
+  clientRequestId?: string;
+};
 
 export interface RealUser {
   id: string;
@@ -89,7 +97,8 @@ interface RealDataContextType {
   refreshNow: () => Promise<boolean>;
   errorMessage: string | null;
   switchTab: (tab: NavigationTab) => void;
-  navigateTo: (view: AppView, exchangeId?: string) => void;
+  /** `section` opens one part of «Administrar intercambio». */
+  navigateTo: (view: AppView, exchangeId?: string, section?: AdminSection) => void;
   /** «Volver»: previous in-app entry, or the fallback view. */
   goBack: (fallback: AppView, exchangeId?: string) => void;
   createExchange: (data: {
@@ -148,6 +157,14 @@ interface RealDataContextType {
     clientRequestId?: string;
   }) => Promise<boolean>;
   deleteWish: (wishId: string) => Promise<boolean>;
+  /**
+   * Saves a wish and returns its id or the reason it failed, without the
+   * notice at the top: the form says what happened next to it. With the
+   * same `clientRequestId`, retrying never creates a second wish.
+   */
+  createWish: (wish: WishInput) => Promise<ActionResult<{ wishId: string }>>;
+  /** Shares or withdraws a wish in one exchange; repeating it changes nothing. No notice at the top either. */
+  shareWish: (exchangeId: string, wishId: string, selected: boolean) => Promise<ActionResult>;
   toggleWishInExchange: (
     exchangeId: string,
     wishId: string,
@@ -375,7 +392,7 @@ export function RealDataProvider({
     queueMicrotask(() => {
       if (active) showView(initial.view, initial.exchangeId ?? undefined, false);
     });
-    replaceView(initial.view, initial.exchangeId);
+    replaceView(initial.view, initial.exchangeId, initial.section);
     const onPopState = () => {
       const target = readViewFromUrl(window.location.search);
       showView(target.view, target.exchangeId ?? undefined, true);
@@ -435,9 +452,9 @@ export function RealDataProvider({
     pushView(view);
   };
 
-  const navigateTo = (view: AppView, exchangeId?: string) => {
+  const navigateTo = (view: AppView, exchangeId?: string, section?: AdminSection) => {
     showView(view, exchangeId);
-    pushView(view, exchangeId ?? selectedRef.current);
+    pushView(view, exchangeId ?? selectedRef.current, section ?? null);
   };
 
   const goBack = (fallback: AppView, exchangeId?: string) => {
@@ -714,6 +731,18 @@ export function RealDataProvider({
     return false;
   };
 
+  const createWish = async (wish: WishInput) => {
+    const res = await callServerAction(() => saveWishAction(wish));
+    if (res.success) await reloadWishes();
+    return res;
+  };
+
+  const shareWish = async (exchangeId: string, wishId: string, selected: boolean) => {
+    const res = await callServerAction(() => toggleWishInExchangeAction(exchangeId, wishId, selected));
+    if (res.success) await refreshApp(true);
+    return res;
+  };
+
   const deleteWishHandler = async (wishId: string) => {
     setErrorMessage(null);
     const res = await callServerAction(() => deleteWishAction(wishId));
@@ -889,6 +918,8 @@ export function RealDataProvider({
         toggleWishPurchased,
         saveWish: saveWishHandler,
         deleteWish: deleteWishHandler,
+        createWish,
+        shareWish,
         toggleWishInExchange,
         updateUserAlias,
         confirmConsent: confirmConsentHandler,

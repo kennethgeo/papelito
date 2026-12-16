@@ -8,6 +8,8 @@ import { CreateExchangeWizard } from "@/views/CreateExchangeWizard";
 import { WishesListView } from "@/views/WishesListView";
 import { ExchangesListView } from "@/views/ExchangesListView";
 import { ExchangeDetailView } from "@/views/ExchangeDetailView";
+import { ExchangeAdminView } from "@/views/ExchangeAdminView";
+import { AddWishView } from "@/views/AddWishView";
 import { AccountView } from "@/views/AccountView";
 import { ConsentGateCard } from "@/components/ConsentGateCard";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
@@ -109,6 +111,8 @@ export function RealAppShell() {
               ))}
             {activeView === "intercambio_crear" && <CreateExchangeWizard />}
             {activeView === "intercambio_detalle" && <ExchangeDetailView />}
+            {activeView === "intercambio_administrar" && <ExchangeAdminView />}
+            {activeView === "intercambio_deseo" && <AddWishView />}
             {activeView === "asignacion_revelar" &&
               (currentExchange?.assignment ? (
                 <div className="reveal-shell">

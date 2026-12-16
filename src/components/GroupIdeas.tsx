@@ -102,10 +102,10 @@ export function GroupIdeas({
           <div className="group-ideas-empty">
             <p><strong>Todavía nadie compartió ideas en este intercambio.</strong></p>
             <p>
-              Para compartir una, abrí «Mis deseos», guardá la idea y marcá «{exchange.name}» al elegir dónde compartirla.
+              Podés agregar la primera acá mismo: queda compartida en «{exchange.name}» sin elegir el intercambio de nuevo.
             </p>
             {onShareIdeas && (
-              <button className="paper-outline-button" onClick={onShareIdeas}>Ir a Mis deseos</button>
+              <button className="paper-outline-button" onClick={onShareIdeas}>Agregar un deseo</button>
             )}
           </div>
         )}

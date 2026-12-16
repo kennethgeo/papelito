@@ -6,7 +6,11 @@ import { consumeOpenSection } from '@/lib/view-history';
 import { useOptionalRealData } from '@/context/RealDataContext';
 import type { Exchange } from '@/types';
 
-export function ExchangeLifecycleControls({ exchange }: { exchange: Exchange }) {
+/**
+ * Finish, cancel, transfer or delete. `embedded`: shown open inside
+ * «Administrar intercambio › Cerrar o eliminar», which is already its own section.
+ */
+export function ExchangeLifecycleControls({ exchange, embedded = false }: { exchange: Exchange; embedded?: boolean }) {
   const real = useOptionalRealData();
   const [operation, setOperation] = useState<'finalizado' | 'cancelado' | 'transfer' | 'delete' | null>(null);
   const [target, setTarget] = useState('');
@@ -47,8 +51,8 @@ export function ExchangeLifecycleControls({ exchange }: { exchange: Exchange }) 
   if (!exchange.isCurrentUserOrganizer && !closed) return null;
   return <section className="exchange-management">
     {closed && <p role="status"><strong>{exchange.status === 'finalizado' ? 'Intercambio finalizado' : 'Intercambio cancelado'}.</strong> Los enlaces de invitación están desactivados. Los datos del intercambio se eliminarán 12 meses después del cierre.</p>}
-    {exchange.isCurrentUserOrganizer && <details open={panelOpen} onToggle={(e) => setPanelOpen((e.target as HTMLDetailsElement).open)}>
-      <summary>Cerrar, transferir o eliminar</summary>
+    {exchange.isCurrentUserOrganizer && <details open={embedded || panelOpen} onToggle={(e) => setPanelOpen((e.target as HTMLDetailsElement).open)}>
+      {!embedded && <summary>Cerrar, transferir o eliminar</summary>}
       <p>Podés cerrar, transferir o eliminar definitivamente este intercambio.</p>
       <div className="management-actions">
         {!closed && <>
@@ -59,7 +63,7 @@ export function ExchangeLifecycleControls({ exchange }: { exchange: Exchange }) 
         <button className="management-button danger" disabled={busy} onClick={() => { setOperation('delete'); setTypedName(''); setConfirmIrreversible(false); setError(''); }}>Eliminar intercambio</button>
       </div>
       {operation && <div className="management-note">
-        {operation === 'delete' ? <RecentLoginGate purpose="eliminar un intercambio" returnTo={`/?vista=intercambio&intercambio=${encodeURIComponent(exchange.id)}&abrir=eliminar`}>
+        {operation === 'delete' ? <RecentLoginGate purpose="eliminar un intercambio" returnTo={`/?vista=administrar&intercambio=${encodeURIComponent(exchange.id)}&seccion=cierre&abrir=eliminar`}>
           <h3>Eliminar «{exchange.name}»</h3>
           <p>Se borrarán inmediatamente este intercambio, sus {exchange.participants.length} participantes, invitaciones, sorteos, asignaciones, mensajes y selecciones de deseos. Todos perderán acceso. Esta acción no se puede deshacer. Las cuentas y listas personales de deseos se conservan.</p>
           <p>Si querés conservar el historial, usá «Finalizar» o «Cancelar»: esos cierres se conservan 12 meses.</p>

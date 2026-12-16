@@ -9,6 +9,8 @@ import { WelcomeView } from "@/views/WelcomeView";
 import { ExchangesListView } from "@/views/ExchangesListView";
 import { CreateExchangeWizard } from "@/views/CreateExchangeWizard";
 import { ExchangeDetailView } from "@/views/ExchangeDetailView";
+import { ExchangeAdminView } from "@/views/ExchangeAdminView";
+import { AddWishView } from "@/views/AddWishView";
 import { RibbonReveal } from "@/components/RibbonReveal";
 import { WishesListView } from "@/views/WishesListView";
 import { AccountView } from "@/views/AccountView";
@@ -70,6 +72,8 @@ export function DemoAppShell() {
         {activeView === "intercambios_lista" && <ExchangesListView />}
         {activeView === "intercambio_crear" && <CreateExchangeWizard />}
         {activeView === "intercambio_detalle" && <ExchangeDetailView />}
+        {activeView === "intercambio_administrar" && <ExchangeAdminView />}
+        {activeView === "intercambio_deseo" && <AddWishView />}
         {activeView === "asignacion_revelar" &&
           currentExchange &&
           currentExchange.assignment && (

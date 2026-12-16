@@ -3,6 +3,7 @@
 import React, {
   createContext,
   useContext,
+  useRef,
   useState,
   useEffect,
   useSyncExternalStore,
@@ -31,9 +32,10 @@ import {
   parseSettingsInput,
   type ExchangeSettings,
 } from "@/lib/exchange-settings";
-import { goBackOr, pushView, readViewFromUrl, replaceView } from "@/lib/view-history";
+import { goBackOr, pushView, readViewFromUrl, replaceView, type AdminSection } from "@/lib/view-history";
 import { prefersReducedMotion } from "@/lib/reveal-control";
 import type { ActionResult } from "@/lib/data/server-actions";
+import type { WishInput } from "@/context/RealDataContext";
 import type { GroupIdeas, GroupIdeasReadResult } from "@/lib/repositories/exchange-settings";
 
 interface DemoDataContextType {
@@ -46,7 +48,8 @@ interface DemoDataContextType {
   activeView: AppView;
   isHydrated: boolean;
   // Actions
-  navigateTo: (view: AppView, exchangeId?: string) => void;
+  /** `section` opens one part of «Administrar intercambio». */
+  navigateTo: (view: AppView, exchangeId?: string, section?: AdminSection) => void;
   goBack: (fallback: AppView, exchangeId?: string) => void;
   switchTab: (tab: ActiveTab) => void;
   setCurrentExchangeId: (id: string | null) => void;
@@ -84,7 +87,33 @@ interface DemoDataContextType {
    * fails and refreshes the same way.
    */
   readGroupIdeas: (exchangeId: string) => Promise<ActionResult<GroupIdeasReadResult>>;
+  /** Same contract as the real app: see RealDataContext.createWish. */
+  createWish: (wish: WishInput) => Promise<ActionResult<{ wishId: string }>>;
+  /** Same contract and rules as the real app: see RealDataContext.shareWish. */
+  shareWish: (exchangeId: string, wishId: string, selected: boolean) => Promise<ActionResult>;
+  /** Draw restrictions of a demo exchange, kept with it. */
+  saveExclusions: (exchangeId: string, rules: Array<{ giverUserId: string; excludedReceiverUserId: string }>) => Promise<boolean>;
+  /** Photos added in the demo, for this visit only. */
+  wishPhotos: Record<string, string>;
+  setWishPhoto: (wishId: string, dataUrl: string | null) => void;
 }
+
+/**
+ * The demo has no server. Before saving or sharing a wish it makes one round
+ * trip, so it fails like the real app when there is no connection.
+ */
+const DEMO_CONNECTION_URL = "/demo-data/conexion.json";
+export async function demoRoundTrip(): Promise<string | null> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    return "Estás sin conexión. El cambio no se envió; podés volver a intentarlo cuando regresés a internet.";
+  try {
+    const response = await fetch(DEMO_CONNECTION_URL, { cache: "no-store" });
+    return response.ok ? null : "No pudimos confirmar el cambio. Revisá el estado antes de repetirlo.";
+  } catch {
+    return "No pudimos confirmar el cambio. Revisá el estado antes de repetirlo.";
+  }
+}
+const DEMO_IDEAS_OFF = "Quien organiza eligió que las ideas de regalo de este intercambio se compartan por otro lado.";
 
 /** Fictitious ideas of the demo's other people, by exchange. */
 const DEMO_GROUP_IDEAS_URL = "/demo-data/ideas-del-grupo.json";
@@ -214,6 +243,8 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
       view === "intercambios_lista" ||
       view === "intercambio_crear" ||
       view === "intercambio_detalle" ||
+      view === "intercambio_administrar" ||
+      view === "intercambio_deseo" ||
       view === "asignacion_revelar"
     ) {
       setActiveTab("intercambios");
@@ -227,9 +258,9 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const navigateTo = (view: AppView, exchangeId?: string) => {
+  const navigateTo = (view: AppView, exchangeId?: string, section?: AdminSection) => {
     showView(view, exchangeId);
-    if (view !== "bienvenida") pushView(view, exchangeId ?? currentExchangeId);
+    if (view !== "bienvenida") pushView(view, exchangeId ?? currentExchangeId, section ?? null);
   };
 
   const switchTab = (tab: ActiveTab) => {
@@ -249,7 +280,7 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     const initial = readViewFromUrl(window.location.search);
     queueMicrotask(() => showView(initial.view, initial.exchangeId ?? undefined));
-    replaceView(initial.view, initial.exchangeId);
+    replaceView(initial.view, initial.exchangeId, initial.section);
     const onPopState = () => {
       const target = readViewFromUrl(window.location.search);
       showView(target.view, target.exchangeId ?? undefined);
@@ -436,6 +467,54 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   };
 
+  // Same attempt, same wish: a retried save never adds a second one.
+  const demoAttempts = useRef(new Map<string, string>());
+  const [wishPhotos, setWishPhotos] = useState<Record<string, string>>({});
+  const createWish = async (wish: WishInput): Promise<ActionResult<{ wishId: string }>> => {
+    const problem = await demoRoundTrip();
+    if (problem) return { success: false, error: problem };
+    const fields = {
+      title: wish.title,
+      description: wish.description ?? "",
+      url: wish.url ?? "",
+      approximatePrice: wish.approximatePrice,
+      currency: wish.currency ?? "CRC",
+      priority: wish.priority ?? "media",
+    };
+    if (wish.id) {
+      updateUserWish(wish.id, fields);
+      return { success: true, data: { wishId: wish.id } };
+    }
+    const earlier = wish.clientRequestId ? demoAttempts.current.get(wish.clientRequestId) : undefined;
+    if (earlier) return { success: true, data: { wishId: earlier } };
+    const id = `wish-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    if (wish.clientRequestId) demoAttempts.current.set(wish.clientRequestId, id);
+    setUserWishes((prev) => [{ ...fields, id, selectedInExchanges: [], createdAt: new Date().toISOString() }, ...prev]);
+    return { success: true, data: { wishId: id } };
+  };
+  const shareWish = async (exchangeId: string, wishId: string, selected: boolean): Promise<ActionResult> => {
+    const problem = await demoRoundTrip();
+    if (problem) return { success: false, error: problem };
+    const ex = exchanges.find((e) => e.id === exchangeId);
+    const approved = ex && (ex.participants.find((p) => p.id === userProfile.id)?.status ?? "approved") === "approved";
+    if (!ex || !approved) return { success: false, error: "Para compartir deseos tenés que estar aprobado en el intercambio." };
+    if (selected && ["finalizado", "cancelado"].includes(ex.status)) return { success: false, error: "Este intercambio ya cerró; no podés compartir nuevas ideas." };
+    if (selected && ex.settings?.ideas === false) return { success: false, error: DEMO_IDEAS_OFF };
+    toggleWishInExchange(exchangeId, wishId, selected);
+    return { success: true };
+  };
+  const saveExclusions = async (exchangeId: string, rules: Array<{ giverUserId: string; excludedReceiverUserId: string }>) => {
+    setExchanges((prev) => prev.map((e) => e.id === exchangeId ? { ...e, exclusions: rules.map((r) => ({ giverId: r.giverUserId, receiverId: r.excludedReceiverUserId })) } : e));
+    return true;
+  };
+  const setWishPhoto = (wishId: string, dataUrl: string | null) =>
+    setWishPhotos((prev) => {
+      const next = { ...prev };
+      if (dataUrl) next[wishId] = dataUrl;
+      else delete next[wishId];
+      return next;
+    });
+
   const readGroupIdeas = async (exchangeId: string): Promise<ActionResult<GroupIdeasReadResult>> => {
     let others: GroupIdeas;
     try {
@@ -514,6 +593,11 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updateProfileAlias,
         resetDemoData,
         readGroupIdeas,
+        createWish,
+        shareWish,
+        saveExclusions,
+        wishPhotos,
+        setWishPhoto,
       }}
     >
       {children}
