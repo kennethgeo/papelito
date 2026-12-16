@@ -195,19 +195,17 @@ test("cuatro cuentas: crear, invitar, aprobar, deseos, sorteo, secreto y reconex
         .click();
       const idea = `Idea de Prueba ${i + 1}`;
       await page.getByLabel("Idea de regalo", { exact: true }).fill(idea);
+      // Un solo intercambio disponible: marcado de entrada y el camino corto.
+      await expect(page.getByRole("checkbox", { name: `Compartir en ${group}`, exact: true })).toBeChecked();
       await page
-        .getByRole("button", { name: "Guardar idea", exact: true })
+        .getByRole("button", { name: "Guardar y compartir", exact: true })
         .click();
       const card = page
         .getByRole("article")
         .filter({
           has: page.getByRole("heading", { name: idea, exact: true }),
         });
-      // Guardar es privado; compartir es un paso aparte y explícito.
-      await expect(card.getByText("Solo en tu lista. Nadie más la ve.", { exact: true })).toBeVisible();
-      await card.getByRole("button", { name: "Compartir en un intercambio", exact: true }).click();
-      await card.getByRole("button", { name: `Compartir en ${group}`, exact: true }).click();
-      await expect(card.getByRole("status")).toHaveText(`Compartida en ${group}.`);
+      await expect(page.getByText(`Idea guardada y compartida en ${group}.`, { exact: true })).toBeVisible();
       await expect(card.locator(".wish-share-chip")).toContainText(group);
       if (i === 0) {
         const photo = await sharp({create:{width:40,height:30,channels:3,background:'#7043a2'}}).png().toBuffer();
@@ -301,7 +299,7 @@ test("cuatro cuentas: crear, invitar, aprobar, deseos, sorteo, secreto y reconex
       .getByLabel("Idea de regalo", { exact: true })
       .fill("Borrador sin conexión");
     await owner
-      .getByRole("button", { name: "Guardar idea", exact: true })
+      .getByRole("button", { name: /^Guardar y compartir/ })
       .click();
     await expect(owner.getByRole("alert").first()).toBeVisible();
     await expect(

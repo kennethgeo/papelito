@@ -267,7 +267,11 @@ test("deseo rápido, selección persistente, edición y borrado confirmado", asy
   await page
     .getByLabel("Idea de regalo", { exact: true })
     .fill("Una plantita y una maceta amarilla");
-  await page.getByRole("button", { name: "Guardar idea", exact: true }).click();
+  // Por defecto se comparte en todos los intercambios disponibles; acá se quitan todos para guardarla en privado.
+  await expect(page.locator(".wish-composer .share-summary")).toHaveText(/^Se compartirá en tus \d+ intercambios disponibles\. Podés quitar los que querás aquí\.$/);
+  await untickAll(page.locator(".wish-composer"));
+  await expect(page.locator(".wish-composer .share-summary")).toHaveText("No se compartirá en ningún intercambio: quedará solo en Mis deseos.");
+  await page.getByRole("button", { name: "Guardar solo en Mis deseos", exact: true }).click();
   const card = page
     .getByRole("article")
     .filter({
@@ -276,10 +280,10 @@ test("deseo rápido, selección persistente, edición y borrado confirmado", asy
       }),
     });
   await expect(card).toBeVisible();
-  // Guardada en privado: los destinos aparecen solo al pedirlos.
+  // Guardada en privado: para compartirla después, los destinos aparecen solo al pedirlos.
   await expect(card).toContainText("Solo en tu lista. Nadie más la ve.");
+  await expect(page.getByLabel("Idea de regalo", { exact: true })).toBeFocused();
   const shareToggle = card.getByRole("button", { name: "Compartir en un intercambio", exact: true });
-  await expect(shareToggle).toBeFocused();
   await expect(card.getByRole("button", { name: /^Compartir en Navidad/ })).toHaveCount(0);
   await shareToggle.click();
   await expect(shareToggle).toHaveAttribute("aria-expanded", "true");
@@ -678,6 +682,52 @@ test('enlace personal: el secreto va en el fragmento y nunca en una URL que lleg
 });
 
 // ── Recorrido del intercambio: etapa, ideas del grupo, administración y estados ──
+
+/** Unticks every group in a wish form's destinations, from the list in the same form. */
+async function untickAll(form: import("@playwright/test").Locator) {
+  const toggle = form.getByRole("button", { name: /^Elegir intercambios/ });
+  if (await toggle.count()) await toggle.click();
+  for (const box of await form.locator(".share-destinations input[type=checkbox]").all()) await box.uncheck();
+}
+
+type GroupChange = { status?: string; ideas?: boolean; ideasPublic?: boolean };
+/** Changes demo groups before the visit (closed, ideas off or shown to everyone), by name. */
+async function changeGroups(page: import("@playwright/test").Page, changes: Record<string, GroupChange>) {
+  await page.goto("/?mode=demo");
+  await page.waitForFunction(() => !!localStorage.getItem("el_lazo_demo_exchanges_v1"));
+  await page.evaluate((all) => {
+    const key = "el_lazo_demo_exchanges_v1";
+    const exchanges = JSON.parse(localStorage.getItem(key) ?? "[]") as Array<{ name: string; status: string; settings?: Record<string, unknown> }>;
+    for (const [name, change] of Object.entries(all)) {
+      const exchange = exchanges.find((item) => item.name === name);
+      if (!exchange) throw new Error(`Intercambio de demostración ausente: ${name}`);
+      if (change.status) exchange.status = change.status;
+      if (change.ideas !== undefined || change.ideasPublic !== undefined) {
+        const base = { level: "a_medida", ideas: true, tastes: true, messages: true, gathering: true, ideasPublic: false, ideasNote: "", revision: 2, ...(exchange.settings ?? {}) };
+        exchange.settings = { ...base, level: "a_medida", ...(change.ideas !== undefined ? { ideas: change.ideas } : {}), ...(change.ideasPublic !== undefined ? { ideasPublic: change.ideasPublic } : {}) };
+      }
+    }
+    localStorage.setItem(key, JSON.stringify(exchanges));
+  }, changes);
+  // The demo reads them when it starts.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Crear intercambio", exact: true })).toBeVisible();
+}
+const OTHER_GROUPS_OFF: Record<string, GroupChange> = {
+  "Navidad en Familia Carvajal": { ideas: false },
+  "Secret Santa de la Oficina - TecnoCR": { ideas: false },
+  "Cumpleaños de Sofi (Intercambio temático)": { ideas: false },
+  "Generación 2015 del colegio": { ideas: false },
+  "Las primas de San Ramón": { ideas: false },
+  "Equipo de Soporte": { ideas: false },
+};
+/** Three groups take ideas (one shows them to everyone); two closed and two with ideas off are not offered. */
+const THREE_GROUPS: Record<string, GroupChange> = {
+  "Navidad en Familia Carvajal": { status: "finalizado" },
+  "Las primas de San Ramón": { status: "cancelado" },
+  "Cumpleaños de Sofi (Intercambio temático)": { ideas: false },
+  "Generación 2015 del colegio": { ideas: false },
+};
 
 async function openDemoExchange(page: import("@playwright/test").Page, name: string) {
   // From any view: the board, on the fixed date, then the group by its card.
@@ -1312,7 +1362,9 @@ test.describe("agregar un deseo con conexión controlada", () => {
     });
     return { replies, state };
   }
-  async function openAddWish(page: import("@playwright/test").Page) {
+  // By default only this group takes ideas: the short path with a single group.
+  async function openAddWish(page: import("@playwright/test").Page, changes: Record<string, GroupChange> = OTHER_GROUPS_OFF) {
+    await changeGroups(page, changes);
     await openDemoExchange(page, group);
     const entry = page.getByRole("button", { name: "Agregar un deseo", exact: true });
     await expect(entry).toHaveCount(1);
@@ -1332,6 +1384,10 @@ test.describe("agregar un deseo con conexión controlada", () => {
     // Los detalles opcionales esperan cerrados.
     for (const label of ["Enlace al regalo", "Precio aproximado", "Foto del regalo", "Descripción"])
       await expect(page.getByLabel(label, { exact: true })).toHaveCount(0);
+    // Un solo intercambio disponible: dice cuál, marcado, y el camino sigue corto.
+    await expect(page.getByRole("checkbox", { name: `Compartir en ${group}`, exact: true })).toBeChecked();
+    await expect(page.locator(".share-destinations")).toContainText("La ve quien te regala.");
+    await expect(page.getByRole("button", { name: /^Elegir intercambios/ })).toHaveCount(0);
     // Sin nombre no se envía nada y el error queda en el campo.
     const name = page.getByLabel("¿Qué te gustaría recibir?", { exact: true });
     await page.getByRole("button", { name: "Guardar y compartir", exact: true }).click();
@@ -1390,9 +1446,9 @@ test.describe("agregar un deseo con conexión controlada", () => {
     await save.click();
     const pendingShare = page.getByRole("heading", { name: "Guardamos tu deseo, pero falta compartirlo." });
     await expect(pendingShare).toBeFocused();
-    await expect(page.getByRole("alert").filter({ hasText: "ya está en Mis deseos" })).toContainText(`No pudimos compartirlo en ${group}`);
+    await expect(page.getByRole("alert").filter({ hasText: "ya está en Mis deseos" })).toContainText(`${group}: No pudimos confirmar el cambio`);
     expect(state.calls).toBe(7);
-    await page.getByRole("button", { name: "Reintentar compartir", exact: true }).click();
+    await page.getByRole("button", { name: `Reintentar en ${group}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: `Listo: tu deseo quedó en ${group}.` })).toBeFocused();
     expect(state.calls).toBe(8);
 
@@ -1446,6 +1502,101 @@ test.describe("agregar un deseo con conexión controlada", () => {
     await expect(card.getByRole("link", { name: /Ver regalo/ })).toHaveAttribute("href", "https://example.com/guantes");
     await expect(card.getByRole("img", { name: "Referencia visual del regalo" })).toBeVisible();
     await expect(card.locator(".wish-share-chip")).toContainText(group);
+  });
+
+  test("varios intercambios: marcados de entrada, uno se quita en el mismo formulario y se guarda en todos con un toque", async ({ page }, testInfo) => {
+    const phone = testInfo.project.name !== "desktop";
+    const { state } = await control(page);
+    await openAddWish(page, THREE_GROUPS);
+    const form = page.locator(".add-wish-sheet form");
+    // El aviso, antes del botón: cuántos y que se pueden quitar ahí mismo; quién ve las ideas donde es todo el grupo.
+    await expect(form.locator(".share-summary")).toHaveText("Se compartirá en tus 3 intercambios disponibles. Podés quitar los que querás aquí.");
+    await expect(form.locator(".share-public")).toHaveText("En Equipo de Soporte la ve todo el grupo.");
+    const save = form.getByRole("button", { name: "Guardar y compartir en 3 intercambios", exact: true });
+    // En el teléfono, escribir y guardar caben en el primer pantallazo, sin abrir la lista.
+    if (phone) expect(await aboveNav(page, save), "el botón de guardado en el primer pantallazo").toBe(true);
+    await noOverflow(page);
+    // La lista, en el mismo formulario: este intercambio primero; los cerrados o sin ideas no aparecen.
+    const toggle = form.getByRole("button", { name: "Elegir intercambios · 3 de 3", exact: true });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    const boxes = form.getByRole("checkbox");
+    await expect(boxes).toHaveCount(3);
+    await expect(boxes.first()).toHaveAccessibleName(group);
+    for (const name of [group, "Secret Santa de la Oficina - TecnoCR", "Equipo de Soporte"]) await expect(form.getByRole("checkbox", { name, exact: true })).toBeChecked();
+    for (const name of ["Navidad en Familia Carvajal", "Las primas de San Ramón", "Cumpleaños de Sofi (Intercambio temático)", "Generación 2015 del colegio"])
+      await expect(form.getByRole("checkbox", { name, exact: true })).toHaveCount(0);
+    await expect(form.getByRole("checkbox", { name: "Equipo de Soporte", exact: true })).toHaveAccessibleDescription("Todo el grupo ve las ideas");
+    // Quitar uno: el aviso y el botón lo reflejan, sin cambiar de vista.
+    await form.getByRole("checkbox", { name: "Secret Santa de la Oficina - TecnoCR", exact: true }).uncheck();
+    await expect(form.locator(".share-summary")).toHaveText("Se compartirá en 2 de tus 3 intercambios disponibles. Podés cambiarlos aquí.");
+    await expect(form.getByRole("button", { name: "Ocultar intercambios · 2 de 3", exact: true })).toBeVisible();
+    expect(page.url()).toMatch(/vista=agregar-deseo/);
+    // Escribir el título y un solo toque.
+    await page.getByLabel("¿Qué te gustaría recibir?", { exact: true }).fill("Botella para el agua");
+    await form.getByRole("button", { name: "Guardar y compartir en 2 intercambios", exact: true }).click();
+    const done = page.getByRole("heading", { name: "Listo: tu deseo quedó en 2 intercambios." });
+    await expect(done).toBeFocused();
+    await expect(page.locator(".wish-result")).toContainText(`«Botella para el agua» se compartió en ${group} y Equipo de Soporte.`);
+    expect(state.calls).toBe(3); // guardar una vez y compartir en cada uno de los 2
+    // Un solo deseo, compartido donde quedó marcado.
+    await page.locator(".wish-result").getByRole("button", { name: "Ver Mis deseos", exact: true }).click();
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Botella para el agua", exact: true }) });
+    await expect(card).toHaveCount(1);
+    await expect(card.locator(".wish-share-chip")).toHaveText([new RegExp(`^${group}`), /^Equipo de Soporte/]);
+  });
+
+  test("Mis deseos: si falla un destino, dice cuáles quedaron y reintenta solo el pendiente", async ({ page }, testInfo) => {
+    const phone = testInfo.project.name !== "desktop";
+    const { replies, state } = await control(page);
+    await changeGroups(page, THREE_GROUPS);
+    await page.getByRole("button", { name: "Mis deseos", exact: true }).click();
+    const composer = page.locator(".wish-composer");
+    await expect(composer.locator(".share-summary")).toHaveText("Se compartirá en tus 3 intercambios disponibles. Podés quitar los que querás aquí.");
+    const save = composer.getByRole("button", { name: "Guardar y compartir en 3 intercambios", exact: true });
+    if (phone) expect(await aboveNav(page, save), "el botón de guardado en el primer pantallazo").toBe(true);
+    await composer.getByLabel("Idea de regalo", { exact: true }).fill("Audífonos inalámbricos");
+    // Guardar va bien; compartir falla solo en el segundo intercambio (en orden: Secret Santa, Fútbol, Soporte).
+    replies.push({}, {}, { abort: true }, {});
+    await save.click();
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Audífonos inalámbricos", exact: true }) });
+    await expect(page.locator(".wish-pool .workshop-success")).toHaveText(
+      `Idea guardada y compartida en Secret Santa de la Oficina - TecnoCR y Equipo de Soporte. Falta compartirla en ${group}.`,
+    );
+    await expect(card.getByRole("alert")).toContainText(`No pudimos compartirla en ${group}`);
+    await expect(card.locator(".wish-share-chip")).toHaveCount(2);
+    expect(state.calls).toBe(4);
+    const retry = card.getByRole("button", { name: `Reintentar en ${group}`, exact: true });
+    await expect(retry).toBeFocused();
+    await retry.click();
+    await expect(card.getByRole("status")).toHaveText(`Compartida en ${group}.`);
+    expect(state.calls).toBe(5); // solo el pendiente: ni otra idea ni otro envío a los demás
+    await expect(card.locator(".wish-share-chip")).toHaveCount(3);
+    await expect(page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Audífonos inalámbricos", exact: true }) })).toHaveCount(1);
+    // La idea siguiente vuelve a empezar con todos marcados.
+    await expect(composer.locator(".share-summary")).toHaveText("Se compartirá en tus 3 intercambios disponibles. Podés quitar los que querás aquí.");
+  });
+
+  test("Mis deseos: desmarcar todos o no tener grupos disponibles guarda solo en Mis deseos", async ({ page }) => {
+    const { state } = await control(page);
+    await changeGroups(page, THREE_GROUPS);
+    await page.getByRole("button", { name: "Mis deseos", exact: true }).click();
+    const composer = page.locator(".wish-composer");
+    await composer.getByLabel("Idea de regalo", { exact: true }).fill("Una libreta de tapas duras");
+    await untickAll(composer);
+    await expect(composer.locator(".share-summary")).toHaveText("No se compartirá en ningún intercambio: quedará solo en Mis deseos.");
+    await expect(composer.locator(".share-public")).toHaveCount(0);
+    await composer.getByRole("button", { name: "Guardar solo en Mis deseos", exact: true }).click();
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Una libreta de tapas duras", exact: true }) });
+    await expect(card).toContainText("Solo en tu lista. Nadie más la ve.");
+    await expect(page.locator(".wish-pool .workshop-success")).toHaveText("Idea guardada solo en Mis deseos. Nadie más la ve hasta que la compartás.");
+    expect(state.calls).toBe(1);
+    // Sin ningún grupo que acepte ideas: lo dice y ofrece guardar solo en Mis deseos.
+    await changeGroups(page, { ...THREE_GROUPS, ...OTHER_GROUPS_OFF, "Fútbol de los jueves": { ideas: false } });
+    await page.getByRole("button", { name: "Mis deseos", exact: true }).click();
+    await expect(composer.locator(".share-summary")).toHaveText("Por ahora no tenés intercambios que acepten ideas: se guardará solo en Mis deseos.");
+    await expect(composer.getByRole("button", { name: /^Elegir intercambios/ })).toHaveCount(0);
+    await expect(composer.getByRole("button", { name: "Guardar solo en Mis deseos", exact: true })).toBeVisible();
   });
 
   test("intercambio que no acepta ideas: explica por qué y no ofrece el formulario", async ({ page }) => {
@@ -1515,9 +1666,14 @@ test("administrar y agregar un deseo: texto grande, alto contraste, foco visible
   await noOverflow(page);
   await touchTargets(page, ".add-wish-page button");
   await page.getByLabel("Descripción", { exact: true }).click();
+  // Después de los detalles, la lista de intercambios y luego el guardado, todo con teclado.
   await page.keyboard.press("Tab");
-  const save = page.getByRole("button", { name: "Guardar y compartir", exact: true });
+  await expect(page.getByRole("button", { name: /^Elegir intercambios · \d+ de \d+$/ })).toBeFocused();
+  await page.keyboard.press("Tab");
+  const save = page.getByRole("button", { name: /^Guardar y compartir en \d+ intercambios$/ });
   await expect(save).toBeFocused();
+  expect(await contrastOf(page.locator(".share-summary"))).toBeGreaterThanOrEqual(4.5);
+  expect(await contrastOf(page.locator(".share-public"))).toBeGreaterThanOrEqual(4.5);
   const ring = await ringOf(save);
   expect(ring.width).toBeGreaterThanOrEqual(3);
   expect(ring.style).toBe("solid");
