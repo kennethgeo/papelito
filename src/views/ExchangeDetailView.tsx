@@ -573,9 +573,6 @@ export function ExchangeDetailView() {
               <dd>{ex.organizerName}</dd>
             </div>
           </dl>
-          {ex.description && (
-            <p className="handwritten-message">{ex.description}</p>
-          )}
         </div>
         <PaperIllustration theme={ex.selectedTheme} />
       </header>
@@ -601,6 +598,12 @@ export function ExchangeDetailView() {
           >
             {!drawn && drawConfirmation}
           </ExchangeStageCard>
+          {/* The organizer's note follows the stage, so the next step is on the first screen of a phone. */}
+          {ex.description && (
+            <section className="exchange-note" aria-label="Nota de quien organiza">
+              <p className="handwritten-message">{ex.description}</p>
+            </section>
+          )}
           {canEnter && (
             <>
               {/* While people can still join, inviting is the organizer's tool right under the stage. */}

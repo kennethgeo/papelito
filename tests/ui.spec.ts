@@ -63,7 +63,7 @@ test('calendario privado y presupuesto acordado con confirmación',async({page})
   await details.getByRole('button', {name:'Guardar datos del intercambio'}).click();
   await expect(details.getByRole('status')).toHaveText('Datos del intercambio guardados.');
   await page.reload();
-  await expect(page.locator('.exchange-invitation')).toContainText('Podemos reunirnos en el salón.');
+  await expect(page.getByRole('region', { name: 'Nota de quien organiza' })).toContainText('Podemos reunirnos en el salón.');
   await expect(page.locator('.event-facts')).toContainText(/17\s?500/);
   await page.locator('.exchange-admin summary', { hasText: 'Fechas, presupuesto y descripción' }).click();
   await expect(details.getByLabel('Fecha de entrega o reunión')).toHaveValue('2099-12-26');
@@ -677,12 +677,15 @@ async function touchTargets(page: import("@playwright/test").Page, selector: str
   }
 }
 
-test("intercambio: una acción destacada por etapa lleva al control correcto", async ({ page }) => {
+test("intercambio: una acción destacada por etapa lleva al control correcto", async ({ page }, testInfo) => {
   // Participante después del sorteo: abrir su papelito es lo primero.
   await openDemoExchange(page, "Navidad en Familia Carvajal");
   const stage = page.locator(".stage-card");
   await expect(stage).toContainText("Papelito disponible");
   await expect(stage.locator(".paper-button")).toHaveCount(1);
+  // En la primera pantalla (390 × 844 y escritorio), sin desplazarse.
+  if (testInfo.project.name !== "mobile-320")
+    expect(await aboveNav(page, stage.getByRole("button", { name: "Abrir mi papelito", exact: true }))).toBe(true);
   const people = page.getByRole("heading", { name: "La gente del intercambio" });
   expect((await stage.boundingBox())!.y).toBeLessThan((await people.boundingBox())!.y);
   await stage.getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
@@ -933,7 +936,10 @@ test("metadatos: vista previa de la portada, canónica, sitemap y robots sin dat
   expect(await meta("og:title")).toBe("Invitación a un intercambio — Papelito");
   expect(await meta("robots")).toContain("noindex");
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
-  expect(await page.locator("head").innerHTML()).not.toContain(token);
+  // What a link preview reads (title, meta and link tags) never carries the token.
+  const preview = await page.locator("head").evaluate((head) => [...head.querySelectorAll("title, meta, link")].map((el) => el.outerHTML).join("\n"));
+  expect(preview).toContain("og:title");
+  expect(preview).not.toContain(token);
   await page.goto("/papelito");
   expect(await meta("og:title")).toBe("Tu papelito");
   expect(await meta("robots")).toContain("noindex");

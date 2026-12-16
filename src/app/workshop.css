@@ -1223,3 +1223,19 @@ html[data-high-contrast=true] .skeleton-block { background:#d6c3ea; }
 .not-found-help { display:inline-flex;align-items:center;justify-content:center;min-width:44px;text-decoration:none; }
 html[data-high-contrast=true] .not-found-card { border:2px solid #46245D; }
 html[data-large-text=true] .not-found-card p { font-size:1.1rem; }
+.exchange-note { margin:-6px 0 24px; padding:4px 0 4px 4px; }
+.exchange-note .handwritten-message { margin:0;font-size:17px; }
+/* Phones: a compact invitation so the stage and its action fit the first screen. */
+@media (max-width:700px) {
+  .exchange-invitation { padding:18px 18px 14px;margin:8px 0 20px; }
+  .exchange-invitation .workshop-step { margin-bottom:6px; }
+  .workshop-page .exchange-invitation h1 { margin:2px 0 8px;font-size:31px; }
+  .exchange-invitation .occasion-label { margin:0 0 8px; }
+  .exchange-invitation .event-facts { margin:4px 0 0;gap:8px 20px; }
+  .exchange-invitation .name-editor, .exchange-invitation .paper-text-button { margin-bottom:4px; }
+  .stage-card { padding-top:18px;padding-bottom:20px; }
+  .stage-card h2 { font-size:23px; }
+  .stage-detail { margin-bottom:12px; }
+}
+.group-ideas-person li > p { margin:0; }
+.group-ideas-person li > :empty { display:none; }
