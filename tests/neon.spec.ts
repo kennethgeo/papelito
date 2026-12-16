@@ -117,17 +117,19 @@ test("cuatro cuentas: crear, invitar, aprobar, deseos, sorteo, secreto y reconex
     await expect(
       owner.getByRole("heading", { name: group, exact: true }),
     ).toBeVisible();
+    // Invitación, solicitudes, reglas y lista de espera: «Administrar intercambio › Personas e invitaciones».
+    await owner.getByRole('button', { name: 'Administrar intercambio', exact: true }).click();
+    await owner.getByRole('button', { name: /^Personas e invitaciones/ }).click();
     await owner.getByRole('button', { name: 'Mostrar QR de invitación' }).click();
     await expect(owner.getByRole('img', { name: `Código QR para unirse a ${group}` })).toHaveAttribute('src', /^data:image\/png;base64,/);
-    await owner.getByText('Reglas y cupos del intercambio',{exact:true}).click();
-    await owner.getByText('Editar reglas y capacidad',{exact:true}).click();
     await owner.getByLabel('Cantidad máxima de participantes',{exact:true}).fill('3');
     await owner.getByLabel('Reglas para este grupo',{exact:true}).fill('Regalo envuelto y sin nombre visible.');
     await owner.getByRole('button',{name:'Guardar reglas y cupos',exact:true}).click();
     await expect(owner.getByRole('status').filter({hasText:'Reglas y capacidad guardadas.'})).toBeVisible();
+    // Actualizar el grupo no pisa un borrador; descartarlo vuelve a lo guardado.
     await owner.getByLabel('Reglas para este grupo',{exact:true}).fill('Borrador local que todavía no guardé.');
-    await owner.getByRole('button',{name:'Marcar reglas leídas para Prueba 1',exact:true}).click();
-    await expect(owner.getByRole('status').filter({hasText:'Lectura de reglas registrada.'})).toBeVisible();
+    await owner.getByRole('button',{name:'Actualizar grupo',exact:true}).click();
+    await expect(owner.getByRole('button',{name:'Actualizar grupo',exact:true})).toBeEnabled();
     await expect(owner.getByLabel('Reglas para este grupo',{exact:true})).toHaveValue('Borrador local que todavía no guardé.');
     await owner.getByRole('button',{name:'Descartar edición y actualizar organización',exact:true}).click();
     await expect(owner.getByLabel('Reglas para este grupo',{exact:true})).toHaveValue('Regalo envuelto y sin nombre visible.');
@@ -158,9 +160,7 @@ test("cuatro cuentas: crear, invitar, aprobar, deseos, sorteo, secreto y reconex
       await owner
         .getByRole("button", { name: `Aprobar a ${person.name}`, exact: true })
         .click();
-    await expect(
-      owner.getByRole("heading", { name: "Ya pueden sortear." }),
-    ).toBeVisible();
+    await expect(owner.getByRole("heading", { name: /^Participantes · 3$/ })).toBeVisible();
     await pages[3].getByRole('button',{name:'Revisar mi ingreso',exact:true}).click();
     await expect(pages[3].getByRole('heading',{name:'Tu lugar en la fila: 1.',exact:true})).toBeVisible();
     await expect(pages[3].getByRole('heading',{name:'La gente del intercambio',exact:true})).toHaveCount(0);
@@ -168,10 +168,16 @@ test("cuatro cuentas: crear, invitar, aprobar, deseos, sorteo, secreto y reconex
     await owner.getByLabel('Cantidad máxima de participantes',{exact:true}).fill('4');
     await owner.getByRole('button',{name:'Guardar reglas y cupos',exact:true}).click();
     await expect(owner.getByRole('status').filter({hasText:'Reglas y capacidad guardadas.'})).toBeVisible();
-    await owner.locator('.waitlist-sheet summary').click();
     await owner.getByRole('button',{name:'Aprobar siguiente: Prueba 4',exact:true}).click();
     await owner.getByRole('button',{name:'Confirmar aprobación de Prueba 4',exact:true}).click();
     await expect(owner.getByRole('status').filter({hasText:'Participación aprobada desde la lista de espera.'})).toBeVisible();
+    // Las reglas se consultan y se marcan como leídas desde el intercambio.
+    await owner.getByRole('button',{name:'Volver al menú',exact:true}).click();
+    await owner.getByRole('button',{name:'Volver al intercambio',exact:true}).click();
+    await expect(owner.getByRole("heading", { name: "Ya pueden sortear." })).toBeVisible();
+    await owner.getByText('Reglas y cupos del intercambio',{exact:true}).click();
+    await owner.getByRole('button',{name:'Marcar reglas leídas para Prueba 1',exact:true}).click();
+    await expect(owner.getByRole('status').filter({hasText:'Lectura de reglas registrada.'})).toBeVisible();
     for (const [i, page] of pages.entries()) {
       if (i)
         await page.getByRole("button", { name: "Revisar mi ingreso" }).click();
@@ -197,11 +203,12 @@ test("cuatro cuentas: crear, invitar, aprobar, deseos, sorteo, secreto y reconex
         .filter({
           has: page.getByRole("heading", { name: idea, exact: true }),
         });
-      await card.locator("summary").click();
-      await card.getByLabel(group, { exact: true }).check();
-      await expect(
-        page.getByText("Idea compartida en ese intercambio.", { exact: true }),
-      ).toBeVisible();
+      // Guardar es privado; compartir es un paso aparte y explícito.
+      await expect(card.getByText("Solo en tu lista. Nadie más la ve.", { exact: true })).toBeVisible();
+      await card.getByRole("button", { name: "Compartir en un intercambio", exact: true }).click();
+      await card.getByRole("button", { name: `Compartir en ${group}`, exact: true }).click();
+      await expect(card.getByRole("status")).toHaveText(`Compartida en ${group}.`);
+      await expect(card.locator(".wish-share-chip")).toContainText(group);
       if (i === 0) {
         const photo = await sharp({create:{width:40,height:30,channels:3,background:'#7043a2'}}).png().toBuffer();
         await card.locator('input[type=file]').setInputFiles({name:'foto-ficticia.png',mimeType:'image/png',buffer:photo});
@@ -215,12 +222,15 @@ test("cuatro cuentas: crear, invitar, aprobar, deseos, sorteo, secreto y reconex
       .getByRole("button", { name: "Intercambios", exact: true })
       .click();
     await owner.getByRole("button", { name: new RegExp(group) }).click();
+    // «Preparar sorteo» de la etapa abre «Administrar › Sorteo» con la confirmación lista.
     await owner
       .getByRole("button", { name: "Preparar sorteo", exact: true })
       .click();
     await owner
       .getByRole("button", { name: "Confirmar sorteo", exact: true })
       .click();
+    await expect(owner.getByRole("heading", { name: "¡Sorteo listo!" })).toBeVisible();
+    await owner.getByRole("button", { name: "Volver al intercambio", exact: true }).click();
     await expect(
       owner.getByRole("heading", { name: "Tu papelito sigue aquí." }),
     ).toBeVisible();
@@ -277,7 +287,8 @@ test("cuatro cuentas: crear, invitar, aprobar, deseos, sorteo, secreto y reconex
       await expect(chat.getByText(`Pregunta anónima ${giverIndex + 1}`, { exact: true })).toBeVisible();
       await expect(chat.locator('.message-bubble strong')).toHaveText('Tu amigo secreto');
     }
-    await owner.getByText('Repetir este intercambio', { exact: true }).click();
+    await owner.getByRole('button', { name: 'Administrar intercambio', exact: true }).click();
+    await owner.getByRole('button', { name: /^Nueva edición/ }).click();
     await owner.getByLabel('Nombre de la nueva edición').fill('Nueva edición técnica');
     await owner.getByLabel('Nueva fecha de entrega').fill('2099-12-25');
     await owner.getByRole('button', { name: 'Crear nueva edición' }).click();
@@ -327,10 +338,18 @@ test('una cuenta con dos niños: regalos separados y nombres editables sin cambi
     await page.getByRole('button',{name:'Crear intercambio',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Familia de prueba',exact:true})).toBeVisible();
     await expect(page).toHaveURL(/[?&]vista=intercambio(?:&|$)/);
-    await page.getByRole('button',{name:'Cambiar nombre del intercambio',exact:true}).click();
-    await page.getByLabel('Nuevo nombre del intercambio',{exact:true}).fill('Navidad familiar');
-    await page.getByRole('button',{name:'Guardar nombre',exact:true}).click();
-    await expect(page.getByRole('heading',{name:'Navidad familiar',exact:true})).toBeVisible();
+    const rename=async(name:string)=>{
+      await page.getByRole('button',{name:'Administrar intercambio',exact:true}).click();
+      await page.getByRole('button',{name:/^Datos del intercambio/}).click();
+      await page.getByRole('button',{name:'Cambiar nombre del intercambio',exact:true}).click();
+      await page.getByLabel('Nuevo nombre del intercambio',{exact:true}).fill(name);
+      await page.getByRole('button',{name:'Guardar nombre',exact:true}).click();
+      await expect(page.locator('.admin-current')).toHaveText(name);
+      await page.getByRole('button',{name:'Volver al menú',exact:true}).click();
+      await page.getByRole('button',{name:'Volver al intercambio',exact:true}).click();
+      await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+    };
+    await rename('Navidad familiar');
     await page.getByText('Personas a mi cargo',{exact:true}).click();
     const family=page.locator('.represented-tools');
     for(const alias of ['Sofía','Mateo']){
@@ -348,6 +367,7 @@ test('una cuenta con dos niños: regalos separados y nombres editables sin cambi
     await expect(family.getByRole('heading',{name:'Sofía C.',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Preparar sorteo',exact:true}).click();
     await page.getByRole('button',{name:'Confirmar sorteo',exact:true}).click();
+    await page.getByRole('button',{name:'Volver al intercambio',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Tu papelito sigue aquí.',exact:true})).toBeVisible();
     for(const alias of ['Sofía C.','Mateo']){
       await family.getByRole('button',{name:`Ver asignación de ${alias}`,exact:true}).click();
@@ -358,10 +378,7 @@ test('una cuenta con dos niños: regalos separados y nombres editables sin cambi
     await family.getByRole('button',{name:'Guardar nombre',exact:true}).click();
     await expect(family.getByRole('heading',{name:'Mateo C.',exact:true})).toBeVisible();
     await expect(family.locator('.represented-person').filter({has:page.getByRole('heading',{name:'Mateo C.',exact:true})}).getByRole('listitem').filter({hasText:'Libro para Mateo'})).toBeVisible();
-    await page.getByRole('button',{name:'Cambiar nombre del intercambio',exact:true}).click();
-    await page.getByLabel('Nuevo nombre del intercambio',{exact:true}).fill('Navidad con los peques');
-    await page.getByRole('button',{name:'Guardar nombre',exact:true}).click();
-    await expect(page.getByRole('heading',{name:'Navidad con los peques',exact:true})).toBeVisible();
+    await rename('Navidad con los peques');
     await page.reload();
     await expect(page.getByRole('heading',{name:'Navidad con los peques',exact:true})).toBeVisible();
     await page.getByText('Personas a mi cargo',{exact:true}).click();

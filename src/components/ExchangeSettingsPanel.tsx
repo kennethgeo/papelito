@@ -18,6 +18,11 @@ import type { Exchange } from "@/types";
 
 type Parts = Omit<ExchangeParts, "ideasPublic">;
 const PART_KEYS = Object.keys(PART_LABELS) as Array<keyof Parts>;
+/** «A medida» parts, grouped by what they are for. */
+const PART_GROUPS: Array<{ legend: string; keys: Array<keyof Parts> }> = [
+  { legend: "Para regalar mejor", keys: ["ideas", "tastes"] },
+  { legend: "Para organizarse en grupo", keys: ["messages", "gathering"] },
+];
 const PART_HELP: Record<keyof Parts, string> = {
   ideas: "Cada persona comparte ideas para este intercambio y quien le regala las ve en su papelito.",
   tastes: "Talla, colores y lo que no le gusta, en el papelito de quien regala.",
@@ -34,7 +39,7 @@ export const IDEAS_PUBLIC_CONTROL_ID = "ideas-para-todo-el-grupo";
  * summary; only the organizer edits it, inside «Administrar intercambio»
  * (`embedded`). Turning a part off hides it and deletes nothing.
  */
-export function ExchangeSettingsPanel({ exchange, embedded = false }: { exchange: Exchange; embedded?: boolean }) {
+export function ExchangeSettingsPanel({ exchange, embedded = false, readOnly = false }: { exchange: Exchange; embedded?: boolean; readOnly?: boolean }) {
   const real = useOptionalRealData();
   const demo = useOptionalDemoData();
   const saved = exchange.settings ?? DEFAULT_EXCHANGE_SETTINGS;
@@ -50,7 +55,7 @@ export function ExchangeSettingsPanel({ exchange, embedded = false }: { exchange
   const lock = useRef(false);
   const noteId = useId();
   const closed = ["finalizado", "cancelado"].includes(exchange.status);
-  const editable = exchange.isCurrentUserOrganizer && !closed;
+  const editable = !readOnly && exchange.isCurrentUserOrganizer && !closed;
   const drawn = exchange.status === "sorteado";
 
   // A newer saved version (another device, or this save) replaces the draft.
@@ -119,7 +124,7 @@ export function ExchangeSettingsPanel({ exchange, embedded = false }: { exchange
             }}
           >
             <fieldset className="level-picker" disabled={pending}>
-              <legend>Elegí qué incluye</legend>
+              <legend>¿Qué incluye el intercambio?</legend>
               {LEVELS.map((item) => (
                 <label className="level-choice" key={item.key}>
                   <input
@@ -136,10 +141,10 @@ export function ExchangeSettingsPanel({ exchange, embedded = false }: { exchange
                 </label>
               ))}
             </fieldset>
-            {level === "a_medida" && (
-              <fieldset className="level-parts" disabled={pending}>
-                <legend>Partes del intercambio</legend>
-                {PART_KEYS.map((key) => (
+            {level === "a_medida" && PART_GROUPS.map((group) => (
+              <fieldset className="level-parts" disabled={pending} key={group.legend}>
+                <legend>{group.legend}</legend>
+                {group.keys.map((key) => (
                   <label className="workshop-check" key={key}>
                     <input
                       type="checkbox"
@@ -153,26 +158,39 @@ export function ExchangeSettingsPanel({ exchange, embedded = false }: { exchange
                   </label>
                 ))}
               </fieldset>
-            )}
+            ))}
             {parts.ideas ? (
-              <label className="workshop-check">
-                <input
-                  id={IDEAS_PUBLIC_CONTROL_ID}
-                  type="checkbox"
-                  checked={ideasPublic}
-                  disabled={pending}
-                  onChange={(e) => setIdeasPublic(e.target.checked)}
-                />
-                <span>
-                  Todo el grupo ve las ideas de regalo
-                  <small>
-                    Cada persona aprobada ve las ideas que las demás compartieron en este intercambio, también las que ya están compartidas. Las marcas de «Ya elegí este regalo» siguen siendo privadas.
-                  </small>
-                </span>
-              </label>
+              <fieldset className="level-picker visibility-picker" disabled={pending}>
+                <legend>¿Quién ve los deseos?</legend>
+                <label className="level-choice">
+                  <input
+                    type="radio"
+                    name={`visibility-${exchange.id}`}
+                    checked={!ideasPublic}
+                    onChange={() => setIdeasPublic(false)}
+                  />
+                  <span>
+                    <strong>Solo quien regala</strong>
+                    <small>Cada persona ve únicamente los deseos de quien le tocó.</small>
+                  </span>
+                </label>
+                <label className="level-choice">
+                  <input
+                    id={IDEAS_PUBLIC_CONTROL_ID}
+                    type="radio"
+                    name={`visibility-${exchange.id}`}
+                    checked={ideasPublic}
+                    onChange={() => setIdeasPublic(true)}
+                  />
+                  <span>
+                    <strong>Todo el grupo</strong>
+                    <small>Cada persona aprobada ve los deseos que las demás compartieron en este intercambio, también los que ya están compartidos. Las marcas de «Ya elegí este regalo» siguen siendo privadas.</small>
+                  </span>
+                </label>
+              </fieldset>
             ) : (
               <div className="workshop-field">
-                <label htmlFor={noteId}>¿Dónde se comparten las ideas? (opcional)</label>
+                <label htmlFor={noteId}>¿Dónde se comparten los deseos? (opcional)</label>
                 <input
                   id={noteId}
                   type="text"
@@ -200,7 +218,7 @@ export function ExchangeSettingsPanel({ exchange, embedded = false }: { exchange
               </p>
             )}
             <button className="paper-button" disabled={pending || !changed}>
-              {pending ? "Guardando…" : "Guardar cómo funciona"}
+              {pending ? "Guardando…" : "Guardar funciones"}
             </button>
           </form>
         )}

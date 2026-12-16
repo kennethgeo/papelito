@@ -122,6 +122,8 @@ export type AppView =
   | 'intercambios_lista'
   | 'intercambio_crear'
   | 'intercambio_detalle'
+  | 'intercambio_administrar'
+  | 'intercambio_deseo'
   | 'asignacion_revelar'
   | 'deseos_lista'
   | 'cuenta_perfil';

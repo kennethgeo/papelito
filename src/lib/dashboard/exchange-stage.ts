@@ -97,7 +97,7 @@ export function exchangeStage(exchange: Exchange, today: string, context: StageC
     }
     if (paper === 'abierto') {
       if (next.kind === 'add_wishes') {
-        return stage('paper_open', 'Papelito abierto', 'Ya sabés a quién le regalás.', 'Te falta compartir tus ideas para que quien te regala tenga por dónde empezar.', { kind: 'add_wishes', label: 'Agregar mis deseos' });
+        return stage('paper_open', 'Papelito abierto', 'Ya sabés a quién le regalás.', 'Te falta compartir tus ideas para que quien te regala tenga por dónde empezar.', { kind: 'add_wishes', label: 'Agregar un deseo' });
       }
       return stage('paper_open', 'Papelito abierto', 'Ya sabés a quién le regalás.', ideasOn ? 'Sus ideas y gustos están a un toque, más abajo.' : 'Podés volver a ver tu papelito cuando quieras.', { kind: 'view_paper', label: 'Volver a ver mi papelito' });
     }
@@ -137,7 +137,7 @@ export function exchangeStage(exchange: Exchange, today: string, context: StageC
       return stage('ready_to_draw', 'Listo para sortear', 'Ya pueden sortear.', 'Revisá quiénes participan y repartí los papelitos cuando el grupo esté completo.', { kind: 'prepare_draw', label: 'Preparar sorteo' });
     }
     if (ideasOn && next.kind === 'add_wishes') {
-      return stage('enrolling', 'Inscribiéndose', 'Ya estás en el grupo.', 'Mientras llega el sorteo, compartí tus ideas de regalo para este intercambio.', { kind: 'add_wishes', label: 'Agregar mis deseos' });
+      return stage('enrolling', 'Inscribiéndose', 'Ya estás en el grupo.', 'Mientras llega el sorteo, compartí tus ideas de regalo para este intercambio.', { kind: 'add_wishes', label: 'Agregar un deseo' });
     }
     return stage('waiting_draw', expired ? 'Inscripción vencida' : 'Inscribiéndose', 'Esperando el sorteo.', 'Cuando quien organiza haga el sorteo, acá vas a poder abrir tu papelito.');
   }
