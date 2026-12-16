@@ -12,18 +12,41 @@ import { NameEditor } from './NameEditor';
 import { renameRepresentedAction } from '@/lib/data/name-actions';
 
 type Poll = Awaited<ReturnType<typeof getBudgetPoll>>;
-export function BudgetPoll({ exchange }: { exchange: Exchange }) {
+
+/** Id of the poll's budget field (organizer) and of its summary, so the page can lead to them. */
+export const POLL_CONTROL_ID = 'presupuesto-encuesta';
+export const POLL_SECTION_ID = 'encuesta-presupuesto';
+
+/**
+ * The group's budget poll, read once for the whole exchange page: the stage
+ * needs to know whether it is still open, because the server does not let
+ * anyone draw while it is. Read again after each refresh of the group,
+ * since another device may have closed it. Only approved members with
+ * «Encuesta de presupuesto y asistencia» on can read it (`enabled`).
+ */
+export function useBudgetPoll(exchange: Exchange | null | undefined, enabled: boolean) {
   const real = useOptionalRealData();
-  const [poll, setPoll] = useState<Poll>(null), [amounts, setAmounts] = useState(['5000', '10000', '15000']);
-  const [chosen, setChosen] = useState(''); const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loaded, setLoaded] = useState(false);
+  const [poll, setPoll] = useState<Poll>(null);
+  const [error, setError] = useState(''), [loaded, setLoaded] = useState(false);
   const isReal = !!real;
-  useEffect(() => { let active = true; queueMicrotask(async () => {
+  const exchangeId = exchange?.id ?? '';
+  const synced = real?.lastSyncedAt ?? null;
+  useEffect(() => { let active = true; if (!exchangeId || !enabled) return; queueMicrotask(async () => {
     if (!active) return;
-    if (isReal) { const r = await callServerRead(() => budgetPollAction(exchange.id), 'la encuesta'); if (!active) return; if (r.success) setPoll(r.data || null); else setError(r.error || 'No pudimos cargar la encuesta.'); }
-    else { try { setPoll(JSON.parse(localStorage.getItem(`papelito-poll:${exchange.id}`) || 'null')); } catch {} }
+    if (isReal) { const r = await callServerRead(() => budgetPollAction(exchangeId), 'la encuesta'); if (!active) return; if (r.success) { setPoll(r.data || null); setError(''); } else setError(r.error || 'No pudimos cargar la encuesta.'); }
+    else { try { setPoll(JSON.parse(localStorage.getItem(`papelito-poll:${exchangeId}`) || 'null')); } catch {} }
     setLoaded(true);
-  }); return () => { active = false; }; }, [exchange.id, isReal]);
+  }); return () => { active = false; }; }, [exchangeId, isReal, enabled, synced]);
+  return { poll, setPoll, error, setError, loaded };
+}
+export type BudgetPollState = ReturnType<typeof useBudgetPoll>;
+
+export function BudgetPoll({ exchange, state }: { exchange: Exchange; state: BudgetPollState }) {
+  const real = useOptionalRealData();
+  const { poll, setPoll, error, setError, loaded } = state;
+  const [amounts, setAmounts] = useState(['5000', '10000', '15000']);
+  const [chosen, setChosen] = useState(''); const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
   async function change(operation: 'create' | 'vote' | 'close', value: unknown) {
     if (busy) return; setBusy(true); setError('');
     try {
@@ -40,7 +63,7 @@ export function BudgetPoll({ exchange }: { exchange: Exchange }) {
     } finally { setBusy(false); }
   }
   if (!loaded || (!poll && (!exchange.isCurrentUserOrganizer || exchange.status !== 'inscripcion_abierta'))) return error ? <p role="alert">{error}</p> : null;
-  return <section className="workshop-sheet budget-sheet"><details><summary>Acordar el presupuesto</summary>
+  return <section className="workshop-sheet budget-sheet"><details><summary id={POLL_SECTION_ID}>Acordar el presupuesto</summary>
     <h2>Un monto cómodo para todos.</h2><p>Un voto por persona aprobada. Podés cambiarlo mientras la encuesta esté abierta; los demás ven solo el total.</p>
     {!real && <p className="field-help">Encuesta de demostración, guardada en este navegador.</p>}
     {!poll ? <form onSubmit={e => { e.preventDefault(); const values = amounts.filter(Boolean).map(Number); if (values.length < 2 || values.some(v => !Number.isFinite(v) || v <= 0) || new Set(values).size !== values.length) { setError('Elegí de dos a cinco montos distintos y positivos.'); return; } void change('create', values); }}>
@@ -50,7 +73,7 @@ export function BudgetPoll({ exchange }: { exchange: Exchange }) {
     </form> : <>
       <div className="poll-options">{poll.options.map(amount => <button key={amount} className="paper-outline-button" disabled={busy || poll.closed || exchange.status !== 'inscripcion_abierta'} aria-pressed={poll.myVote === amount} onClick={() => void change('vote', amount)}>{formatMoney(amount, exchange.currency)} · {poll.counts.find(c => c.amount === amount)?.count || 0} votos{poll.myVote === amount ? ' · Tu voto' : ''}</button>)}</div>
       {poll.closed ? <p role="status">{poll.chosen !== null ? `Presupuesto acordado: ${formatMoney(poll.chosen, exchange.currency)}.` : 'La encuesta se cerró con el sorteo, sin cambiar el presupuesto.'}</p> : exchange.isCurrentUserOrganizer && exchange.status === 'inscripcion_abierta' && <>
-        <label className="workshop-field">Presupuesto que se aplicará<select value={chosen} onChange={e => { setChosen(e.target.value); setConfirm(false); }}><option value="">Elegí el monto</option>{poll.options.map(a => <option key={a} value={a}>{formatMoney(a, exchange.currency)}</option>)}</select></label>
+        <label className="workshop-field">Presupuesto que se aplicará<select id={POLL_CONTROL_ID} value={chosen} onChange={e => { setChosen(e.target.value); setConfirm(false); }}><option value="">Elegí el monto</option>{poll.options.map(a => <option key={a} value={a}>{formatMoney(a, exchange.currency)}</option>)}</select></label>
         {!confirm ? <button className="paper-button" disabled={!chosen || busy} onClick={() => setConfirm(true)}>Cerrar encuesta</button> : <div className="confirmation-note"><p>Se cerrará la votación y este será el presupuesto del intercambio. Revisá los resultados; si hay empate, la decisión queda en tus manos.</p><button className="paper-button" disabled={busy} onClick={() => void change('close', Number(chosen))}>Confirmar presupuesto</button><button className="paper-text-button" onClick={() => setConfirm(false)}>Seguir votando</button></div>}
       </>}
     </>}{error && <p role="alert" className="workshop-error">{error}</p>}

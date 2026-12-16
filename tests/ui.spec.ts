@@ -958,3 +958,137 @@ test("metadatos: vista previa de la portada, canónica, sitemap y robots sin dat
     await noOverflow(page);
   }
 });
+
+test("encuesta abierta: la etapa lleva a cerrarla y el sorteo vuelve al cerrarla o apagar la reunión", async ({ page }) => {
+  const stage = page.locator(".stage-card");
+  const poll = page.locator(".budget-sheet");
+  const openPoll = async () => {
+    await poll.locator("summary").click();
+    await poll.getByRole("button", { name: "Abrir encuesta", exact: true }).click();
+    await expect(poll.getByRole("combobox", { name: "Presupuesto que se aplicará" })).toBeVisible();
+  };
+
+  // Con solicitudes pendientes: la encuesta primero y la revisión sigue a mano.
+  await openDemoExchange(page, "Generación 2015 del colegio");
+  await openPoll();
+  await expect(stage).toContainText("Encuesta abierta");
+  await expect(stage.getByRole("button", { name: "Ir a la encuesta", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Preparar sorteo", exact: true })).toHaveCount(0);
+  await stage.getByRole("button", { name: "Revisar 3 solicitudes", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Aprobar a Sofía C.", exact: true })).toBeFocused();
+
+  // Grupo completo sin solicitudes: «Ya pueden sortear» hasta que se abre la encuesta.
+  await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+  await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+  await openPoll();
+  await expect(page.getByRole("heading", { name: "Falta cerrar la encuesta de presupuesto." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ya pueden sortear." })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Preparar sorteo", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Confirmar sorteo", exact: true })).toHaveCount(0);
+  // La acción lleva directo al monto de la encuesta, aunque la sección esté cerrada.
+  await poll.locator("summary").click();
+  await stage.getByRole("button", { name: "Ir a la encuesta", exact: true }).click();
+  await expect(poll.getByRole("combobox", { name: "Presupuesto que se aplicará" })).toBeFocused();
+  // Al volver al intercambio sigue bloqueado.
+  await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+  await expect(stage).toContainText("Encuesta abierta");
+
+  // Apagar «Encuesta de presupuesto y asistencia» vuelve a ofrecer el sorteo.
+  const admin = page.locator("#administrar");
+  const gathering = admin.getByRole("checkbox", { name: /Encuesta de presupuesto y asistencia/ });
+  await admin.locator("summary", { hasText: "Cómo funciona el intercambio" }).click();
+  await admin.getByLabel("A medida").check();
+  await gathering.uncheck();
+  await admin.getByRole("button", { name: "Guardar cómo funciona", exact: true }).click();
+  await expect(stage).toContainText("Listo para sortear");
+  await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+  await expect(poll).toHaveCount(0);
+
+  // Encenderla de nuevo: la encuesta abierta vuelve a bloquear; cerrarla devuelve el sorteo.
+  await gathering.check();
+  await admin.getByRole("button", { name: "Guardar cómo funciona", exact: true }).click();
+  await expect(stage).toContainText("Encuesta abierta");
+  await stage.getByRole("button", { name: "Ir a la encuesta", exact: true }).click();
+  await poll.getByRole("combobox", { name: "Presupuesto que se aplicará" }).selectOption("10000");
+  await poll.getByRole("button", { name: "Cerrar encuesta", exact: true }).click();
+  await poll.getByRole("button", { name: "Confirmar presupuesto", exact: true }).click();
+  await expect(poll.getByRole("status")).toContainText("Presupuesto acordado:");
+  await expect(stage).toContainText("Listo para sortear");
+  await stage.getByRole("button", { name: "Preparar sorteo", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "¿Repartimos los papelitos?" })).toBeFocused();
+  await noOverflow(page);
+});
+
+test.describe("ideas del grupo con lectura controlada", () => {
+  // Sin service worker, cada lectura de la demo pasa por la red que controla la prueba.
+  test.use({ serviceWorkers: "block" });
+
+  test("ideas del grupo: consulta nueva al reabrir, sin lista anterior ni respuestas tardías", async ({ page }) => {
+    const source = JSON.parse(fs.readFileSync("public/demo-data/ideas-del-grupo.json", "utf8"));
+    type Person = { alias: string; ideas: Array<{ id: string }> };
+    // Mónica retiró la planta suculenta de este intercambio.
+    const withdrawn = { "exc-soporte-2026": (source["exc-soporte-2026"] as Person[]).map((p) => ({ ...p, ideas: p.ideas.filter((i) => i.id !== "gi-1") })) };
+    type Reply = { status?: number; body?: unknown; abort?: boolean; hold?: Promise<void> };
+    const replies: Reply[] = [];
+    let reads = 0;
+    await page.route("**/demo-data/ideas-del-grupo.json", async (route) => {
+      reads++;
+      const reply: Reply = replies.shift() ?? { body: source };
+      if (reply.hold) await reply.hold;
+      if (reply.abort) return route.abort("failed");
+      await route.fulfill({ status: reply.status ?? 200, contentType: "application/json", body: JSON.stringify(reply.body ?? {}) });
+    });
+    const held = () => { let release!: () => void; const hold = new Promise<void>((resolve) => { release = resolve; }); return { hold, release }; };
+
+    await openDemoExchange(page, "Equipo de Soporte");
+    const ideas = page.getByRole("region", { name: "Ideas de todo el grupo" });
+    const summary = ideas.locator("summary");
+    const plant = ideas.getByText("Planta suculenta en maceta de barro");
+    const chocolate = ideas.getByText("Chocolate oscuro de cacao costarricense");
+    const reopen = async () => { await summary.click(); await summary.click(); };
+
+    await summary.click();
+    await expect(plant).toBeVisible();
+    expect(reads).toBe(1);
+
+    // Reabrir consulta de nuevo y oculta la lista anterior mientras espera; lo retirado ya no aparece.
+    const slow = held();
+    replies.push({ body: withdrawn, hold: slow.hold });
+    await reopen();
+    await expect(ideas.locator(".paper-skeleton")).toBeVisible();
+    await expect(ideas.locator(".group-ideas-person")).toHaveCount(0);
+    slow.release();
+    await expect(chocolate).toBeVisible();
+    await expect(plant).toHaveCount(0);
+    expect(reads).toBe(2);
+
+    // Una respuesta tardía de una consulta anterior se descarta.
+    const late = held();
+    replies.push({ body: source, hold: late.hold }, { body: withdrawn });
+    await reopen();
+    await reopen();
+    await expect(chocolate).toBeVisible();
+    await expect.poll(() => reads).toBe(4);
+    late.release();
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    await expect(plant).toHaveCount(0);
+    await expect(chocolate).toBeVisible();
+
+    // Si la consulta falla, no vuelve la lista anterior; «Volver a intentar» consulta otra vez.
+    replies.push({ abort: true });
+    await reopen();
+    await expect(ideas.getByRole("alert")).toContainText("No pudimos cargar las ideas del grupo");
+    await expect(ideas.locator(".group-ideas-person")).toHaveCount(0);
+    await ideas.getByRole("button", { name: "Volver a intentar", exact: true }).click();
+    await expect(plant).toBeVisible();
+
+    // Si el acceso cambió, tampoco.
+    replies.push({ status: 403 });
+    await reopen();
+    await expect(ideas.getByRole("alert")).toContainText("no está disponible para tu cuenta");
+    await expect(ideas.locator(".group-ideas-person")).toHaveCount(0);
+    // Los accesos a la configuración y la nota de la demo siguen ahí.
+    await expect(ideas.getByRole("button", { name: "Cambiar quién ve las ideas", exact: true })).toBeVisible();
+    expect(reads).toBe(7);
+  });
+});

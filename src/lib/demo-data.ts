@@ -1,5 +1,4 @@
 import { Exchange, UserProfile, Wish } from '@/types';
-import type { GroupIdeas } from '@/lib/repositories/exchange-settings';
 
 export const INITIAL_USER_PROFILE: UserProfile = {
   id: 'usr-demo-001',
@@ -63,38 +62,6 @@ export const INITIAL_USER_WISHES: Wish[] = [
     createdAt: '2026-10-20T15:00:00Z',
   },
 ];
-
-/**
- * Ideas other (fictitious) people shared, for demo groups whose organizer made
- * them visible to everyone. The demo person's own shared wishes are added on top.
- */
-export const DEMO_GROUP_IDEAS: Record<string, GroupIdeas> = {
-  'exc-soporte-2026': [
-    {
-      userId: 'usr-041',
-      alias: 'Mónica A.',
-      ideas: [
-        { id: 'gi-1', title: 'Planta suculenta en maceta de barro', description: 'Pequeña, para el escritorio.', url: '', approximatePrice: 6000, currency: 'CRC', priority: 'alta', hasPhoto: false },
-        { id: 'gi-2', title: 'Chocolate oscuro de cacao costarricense', description: '', url: '', approximatePrice: 4000, currency: 'CRC', priority: 'media', hasPhoto: false },
-      ],
-    },
-    {
-      userId: 'usr-042',
-      alias: 'Josué B.',
-      ideas: [
-        { id: 'gi-3', title: 'Taza térmica para el carro', description: 'Que no derrame, de 350 ml o más.', url: '', approximatePrice: 9000, currency: 'CRC', priority: 'media', hasPhoto: false },
-      ],
-    },
-    {
-      userId: 'usr-043',
-      alias: 'Raquel S.',
-      ideas: [
-        { id: 'w-sop-1', title: 'Libro de recetas de cocina tica', description: 'Con recetas de la abuela, en español.', url: '', approximatePrice: 12000, currency: 'CRC', priority: 'alta', hasPhoto: false },
-        { id: 'w-sop-2', title: 'Set de marcadores de colores pastel', description: '', url: '', approximatePrice: 7000, currency: 'CRC', priority: 'baja', hasPhoto: false },
-      ],
-    },
-  ],
-};
 
 export const INITIAL_EXCHANGES: Exchange[] = [
   {

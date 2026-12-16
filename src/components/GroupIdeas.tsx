@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOptionalRealData } from "@/context/RealDataContext";
 import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { callServerRead } from "@/lib/client-actions";
@@ -15,9 +15,20 @@ const PRIORITY = { alta: "Le hace mucha ilusión", media: "Una buena idea", baja
 /** Id of the summary that opens the list, so the page can lead to it. */
 export const GROUP_IDEAS_CONTROL_ID = "ideas-de-todo-el-grupo";
 
+type ReadResult = { success: boolean; data?: unknown; error?: string };
+type ListState =
+  | { status: "closed" | "loading" }
+  | { status: "ready"; people: GroupIdeasData }
+  | { status: "error"; message: string };
+
+const LOAD_ERROR = "No pudimos cargar las ideas del grupo.";
+
 /**
  * Everyone's ideas, when the organizer made them visible to the whole group.
- * Loaded only when opened: purchase marks are never included.
+ * Read every time the section opens, because access, visibility or someone's
+ * selection may have changed since the last look: while it is read the
+ * previous list is not shown, an answer to an older read is discarded, and a
+ * failure never falls back to the old list. Purchase marks are never included.
  */
 export function GroupIdeas({
   exchange,
@@ -32,31 +43,39 @@ export function GroupIdeas({
 }) {
   const real = useOptionalRealData();
   const demo = useOptionalDemoData();
-  const [loadedPeople, setPeople] = useState<GroupIdeasData | null>(null);
-  const [error, setError] = useState("");
-  const [pending, startTransition] = useTransition();
-  const loaded = useRef("");
-  const key = `${exchange.id}:${exchange.settings?.revision ?? 0}`;
-  // The demo has its own fictitious ideas and nothing to wait for.
-  const people = real ? loadedPeople : (demo?.groupIdeas(exchange.id) ?? []);
+  const [list, setList] = useState<ListState>({ status: "closed" });
+  // Each read gets a number; only the answer to the latest one may be shown.
+  const latest = useRef(0);
+  useEffect(() => () => { latest.current += 1; }, []);
+  // The demo reads its fictitious ideas over the network too, the same way.
+  const read: (() => Promise<ReadResult>) | null = real
+    ? () => callServerRead(() => groupIdeasAction(exchange.id), "las ideas del grupo")
+    : demo
+      ? () => demo.readGroupIdeas(exchange.id)
+      : null;
 
-  function load(force = false) {
-    if (!real || (!force && loaded.current === key)) return;
-    loaded.current = key;
-    setError("");
-    startTransition(async () => {
-      const result = await callServerRead(() => groupIdeasAction(exchange.id), "las ideas del grupo");
-      if (result.success && result.data) setPeople(result.data);
-      else {
-        loaded.current = "";
-        setError(result.error || "No pudimos cargar las ideas del grupo.");
-      }
-    });
+  function load() {
+    if (!read) return;
+    const request = ++latest.current;
+    setList({ status: "loading" });
+    const settle = (result: ReadResult) => {
+      if (request !== latest.current) return;
+      // The contract is a list; anything else is treated as a failed read.
+      setList(result.success && Array.isArray(result.data)
+        ? { status: "ready", people: result.data as GroupIdeasData }
+        : { status: "error", message: result.error || LOAD_ERROR });
+    };
+    read().then(settle, () => settle({ success: false }));
   }
+  function close() {
+    latest.current += 1;
+    setList({ status: "closed" });
+  }
+  const people = list.status === "ready" ? list.people : null;
 
   return (
-    <section className="workshop-sheet group-ideas" aria-label="Ideas de todo el grupo">
-      <details onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) load(); }}>
+    <section className="workshop-sheet group-ideas" aria-label="Ideas de todo el grupo" aria-busy={list.status === "loading"}>
+      <details onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) load(); else close(); }}>
         <summary id={GROUP_IDEAS_CONTROL_ID}>
           Ideas de todo el grupo
           <small>Lo que cada persona compartió para este intercambio</small>
@@ -69,11 +88,11 @@ export function GroupIdeas({
             Cambiar quién ve las ideas
           </button>
         )}
-        {pending && !people && <LoadingSkeleton kind="rows" label="Cargando las ideas del grupo…" />}
-        {error && (
+        {list.status === "loading" && <LoadingSkeleton kind="rows" label="Cargando las ideas del grupo…" />}
+        {list.status === "error" && (
           <div className="inline-problem">
-            <p className="workshop-error" role="alert">{error}</p>
-            <button className="paper-outline-button" disabled={pending} onClick={() => load(true)}>Volver a intentar</button>
+            <p className="workshop-error" role="alert">{list.message}</p>
+            <button className="paper-outline-button" onClick={load}>Volver a intentar</button>
           </div>
         )}
         {people && people.length === 0 && (

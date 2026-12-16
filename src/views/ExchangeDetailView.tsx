@@ -14,7 +14,7 @@ import { AnonymousMessages } from '@/components/AnonymousMessages';
 import { InvitationQR } from '@/components/InvitationQR';
 import { RepeatExchange } from '@/components/RepeatExchange';
 import { ExchangeCalendar } from '@/components/ExchangeCalendar';
-import { BudgetPoll, RepresentedParticipants } from '@/components/SelectedExchangeTools';
+import { BudgetPoll, POLL_CONTROL_ID, POLL_SECTION_ID, RepresentedParticipants, useBudgetPoll } from '@/components/SelectedExchangeTools';
 import { OrganizationTools } from '@/components/OrganizationTools';
 import { ExchangeSettingsPanel, IDEAS_PUBLIC_CONTROL_ID } from '@/components/ExchangeSettingsPanel';
 import { ExchangeDetailsEditor, DEADLINE_CONTROL_ID } from '@/components/ExchangeDetailsEditor';
@@ -39,6 +39,11 @@ export function ExchangeDetailView() {
   const demo = useOptionalDemoData();
   const online = useOnline();
   const exchange = real ? real.currentExchange : demo?.currentExchange;
+  // Shared with the poll's own section: the stage must know whether it is still open.
+  const budgetPoll = useBudgetPoll(
+    exchange,
+    !!exchange && (exchange.currentUserMemberStatus ?? "approved") === "approved" && (exchange.settings?.gathering ?? true),
+  );
   const navigate = real?.navigateTo ?? demo?.navigateTo;
   const goBack = real?.goBack ?? demo?.goBack;
   const [busy, setBusy] = useState("");
@@ -157,7 +162,9 @@ export function ExchangeDetailView() {
   const ex = exchange;
   const settings = ex.settings ?? DEFAULT_EXCHANGE_SETTINGS;
   const today = getCostaRicaTodayDate();
-  const stage = exchangeStage(ex, today);
+  // The server rejects a draw while the poll is open and «Encuesta de presupuesto y asistencia» is on.
+  const pollBlocksDraw = settings.gathering && ex.status === "inscripcion_abierta" && !!budgetPoll.poll && !budgetPoll.poll.closed;
+  const stage = exchangeStage(ex, today, { budgetPollOpen: pollBlocksDraw });
   const togglePurchased = (wishId: string) =>
     real ? real.toggleWishPurchased(ex.id, wishId) : demo?.toggleWishPurchased(ex.id, wishId);
   const approved = ex.participants.filter(
@@ -218,6 +225,7 @@ export function ExchangeDetailView() {
     }
   }
   function openDraw() {
+    if (pollBlocksDraw && !drawn) return;
     drawTrigger.current = document.activeElement as HTMLElement | null;
     if (drawn) setRedrawDraft({ exchangeId: ex.id, version: ex.currentDrawVersion ?? 0, rules: [...rules] });
     setFeedback(null);
@@ -318,13 +326,17 @@ export function ExchangeDetailView() {
       case "close_group":
         if (!revealControl("finalizar-intercambio")) toAdmin();
         return;
+      case "close_budget_poll":
+        if (!revealControl(POLL_CONTROL_ID)) revealControl(POLL_SECTION_ID);
+        return;
       case "check_access":
         void real?.refreshNow();
         return;
     }
   }
 
-  const drawConfirmation = confirmDraw && owner && (
+  // Hidden while the poll blocks the first draw; the server checks it again on confirming.
+  const drawConfirmation = confirmDraw && owner && !(pollBlocksDraw && !drawn) && (
     <div className="confirmation-note" role="group" aria-labelledby="draw-confirm-title">
       <h3 id="draw-confirm-title" tabIndex={-1} ref={drawConfirmTitle}>
         {redrawing ? "Un nuevo sorteo para todos" : "¿Repartimos los papelitos?"}
@@ -926,7 +938,7 @@ export function ExchangeDetailView() {
               {canEnter && (
                 <>
                   <ExchangeCalendar exchange={ex} />
-                  {settings.gathering && <BudgetPoll key={`poll:${ex.id}`} exchange={ex} />}
+                  {settings.gathering && <BudgetPoll key={`poll:${ex.id}`} exchange={ex} state={budgetPoll} />}
                   <RepresentedParticipants key={`represented:${ex.id}`} exchange={ex} />
                   {!editable && <ExchangeSettingsPanel key={`settings:${ex.id}`} exchange={ex} />}
                 </>
