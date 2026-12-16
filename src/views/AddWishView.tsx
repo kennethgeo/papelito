@@ -10,6 +10,8 @@ import { newRequestId } from "@/lib/request-id";
 import { callServerAction } from "@/lib/client-actions";
 import { uploadWishPhotoAction } from "@/lib/data/photo-actions";
 import { prepareWishPhoto } from "@/lib/images/prepare-photo";
+import { ShareDestinations, useWishDestinations } from "@/components/ShareDestinations";
+import { namesList, saveLabel, type ShareOutcome } from "@/lib/wish-destinations";
 import type { Currency } from "@/types";
 
 type Extra = "link" | "price" | "photo" | "description";
@@ -21,22 +23,31 @@ const EXTRAS: Array<{ key: Extra; label: string }> = [
 ];
 
 /**
- * Where the three steps stand. Each one that already worked is never
- * repeated: a failed share retries only the share, a failed photo only the
- * photo, and saving again after a lost answer reuses the same attempt id.
+ * Where a saved wish stands. It is created once (the same attempt id finds it
+ * again after a lost answer); then it is shared in each chosen group, and the
+ * photo goes up once. A retry repeats only what is still pending: the groups
+ * that failed and the photo if it failed, never the wish itself.
  */
+type Progress = {
+  wishId: string;
+  title: string;
+  /** The groups chosen when saving; later changes in the lists never add one. */
+  targets: string[];
+  shared: string[];
+  failed: ShareOutcome["failed"];
+  photo: "none" | "pending" | "done" | "failed";
+  photoError?: string;
+};
 type Flow =
   | { step: "form"; error?: string }
   | { step: "saving" }
-  | { step: "sharing"; wishId: string }
-  | { step: "photo"; wishId: string }
-  | { step: "share_failed"; wishId: string; error: string }
-  | { step: "photo_failed"; wishId: string; error: string }
-  | { step: "done"; wishId: string; withPhoto: boolean };
+  | { step: "working"; progress: Progress; doing: "sharing" | "photo" }
+  | { step: "result"; progress: Progress };
 
 /**
- * «Agregar un deseo» from inside an exchange: one required field, «Guardar y
- * compartir», and the wish lands in this exchange without choosing it again.
+ * «Agregar un deseo» from inside an exchange: one required field and one tap.
+ * Every group that takes ideas starts chosen (this one included); the person
+ * sees them before saving and can untick any in the same form.
  */
 export function AddWishView() {
   const real = useOptionalRealData();
@@ -59,12 +70,13 @@ export function AddWishView() {
   const attemptFor = useRef("");
   const titleRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
-  const savedTitle = useRef("");
+  const destinations = useWishDestinations();
 
-  // A result (done or a step that failed) takes the focus, so it is announced and acted on next.
+  // A result (all done or something pending) takes the focus, so it is announced and acted on next.
+  const resultKey = flow.step === "result" ? `${flow.progress.shared.length}:${flow.progress.failed.length}:${flow.progress.photo}` : "";
   useEffect(() => {
-    if (flow.step === "done" || flow.step === "share_failed" || flow.step === "photo_failed") resultRef.current?.focus();
-  }, [flow.step]);
+    if (resultKey) resultRef.current?.focus();
+  }, [resultKey]);
 
   if (!exchange) return <ExchangeNotLoaded />;
   const ex = exchange;
@@ -73,8 +85,8 @@ export function AddWishView() {
   const approved = (ex.currentUserMemberStatus ?? "approved") === "approved";
   const eligible = approved && settings.ideas && !closed;
   const backToGroup = () => goBack?.("intercambio_detalle", ex.id);
-  const who = settings.ideasPublic ? "Lo ve todo el grupo." : "Lo ve la persona que te regala.";
-  const working = flow.step === "saving" || flow.step === "sharing" || flow.step === "photo";
+  const working = flow.step === "saving" || flow.step === "working";
+  const nameOf = (id: string) => (real?.exchanges ?? demo?.exchanges ?? []).find((item) => item.id === id)?.name ?? "un intercambio";
 
   if (!eligible) {
     return (
@@ -139,19 +151,29 @@ export function AddWishView() {
     return true;
   }
 
-  async function share(wishId: string) {
-    setFlow({ step: "sharing", wishId });
-    const shared = real ? await real.shareWish(ex.id, wishId, true) : demo ? await demo.shareWish(ex.id, wishId, true) : { success: false };
-    if (!shared.success) {
-      setFlow({ step: "share_failed", wishId, error: shared.error || "No pudimos confirmar el cambio." });
-      return;
+  /** Runs what is still pending for a saved wish: sharing in the groups that lack it, then the photo. */
+  async function advance(start: Progress) {
+    let progress = start;
+    const pending = progress.targets.filter((id) => !progress.shared.includes(id));
+    if (pending.length) {
+      setFlow({ step: "working", progress, doing: "sharing" });
+      const outcome = real
+        ? await real.shareWishIn(progress.wishId, pending)
+        : demo
+          ? await demo.shareWishIn(progress.wishId, pending)
+          : { shared: [], failed: pending.map((exchangeId) => ({ exchangeId, error: "No pudimos confirmar el cambio." })) };
+      progress = { ...progress, shared: [...progress.shared, ...outcome.shared], failed: outcome.failed };
     }
-    if (photo) await uploadPhoto(wishId);
-    else setFlow({ step: "done", wishId, withPhoto: false });
+    if (progress.photo === "pending" || progress.photo === "failed") {
+      setFlow({ step: "working", progress, doing: "photo" });
+      const problem = await uploadPhoto(progress.wishId);
+      progress = { ...progress, photo: problem ? "failed" : "done", photoError: problem ?? undefined };
+    }
+    setFlow({ step: "result", progress });
   }
-  async function uploadPhoto(wishId: string) {
-    if (!photo) return;
-    setFlow({ step: "photo", wishId });
+  /** Uploads the photo once; returns why it failed, or null. */
+  async function uploadPhoto(wishId: string): Promise<string | null> {
+    if (!photo) return null;
     try {
       const prepared = await prepareWishPhoto(photo);
       if (real) {
@@ -160,14 +182,16 @@ export function AddWishView() {
         form.set("photo", prepared.blob, "foto.jpg");
         const result = await callServerAction(() => uploadWishPhotoAction(form));
         if (!result.success) throw new Error(result.error);
+        // Stored: Mis deseos shows it right away, without reading the account again.
+        real.markWishPhoto(wishId, true);
       } else {
         const problem = await demoRoundTrip();
         if (problem) throw new Error(problem);
         demo?.setWishPhoto(wishId, prepared.dataUrl());
       }
-      setFlow({ step: "done", wishId, withPhoto: true });
+      return null;
     } catch (error) {
-      setFlow({ step: "photo_failed", wishId, error: error instanceof Error && error.message ? error.message : "No pudimos subir la foto." });
+      return error instanceof Error && error.message ? error.message : "No pudimos subir la foto.";
     }
   }
   /** Guards every step against a second tap while one is on its way. */
@@ -183,6 +207,8 @@ export function AddWishView() {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (lock.current || !validate()) return;
+    // The groups on screen right now are the ones it goes to.
+    const targets = destinations.chosen.map((item) => item.id);
     void once(async () => {
       const data = fields();
       // The same content keeps its attempt id, so a retry after a lost answer finds the same wish.
@@ -191,18 +217,16 @@ export function AddWishView() {
         attempt.current = newRequestId() ?? null;
         attemptFor.current = fingerprint;
       }
-      savedTitle.current = data.title;
       setFlow({ step: "saving" });
-      const saved = real
-        ? await real.createWish({ ...data, clientRequestId: attempt.current ?? undefined })
-        : demo
-          ? await demo.createWish({ ...data, clientRequestId: attempt.current ?? undefined })
-          : { success: false as const };
+      const input = { ...data, clientRequestId: attempt.current ?? undefined };
+      // When it is shared next, that step reads the account once for both.
+      const options = { refresh: targets.length === 0 };
+      const saved = real ? await real.createWish(input, options) : demo ? await demo.createWish(input, options) : { success: false as const };
       if (!saved.success || !saved.data) {
         setFlow({ step: "form", error: `${saved.error || "No pudimos guardar tu deseo."} Conservamos lo que escribiste.` });
         return;
       }
-      await share(saved.data.wishId);
+      await advance({ wishId: saved.data.wishId, title: data.title, targets, shared: [], failed: [], photo: photo ? "pending" : "none" });
     });
   }
   function startAnother() {
@@ -216,6 +240,7 @@ export function AddWishView() {
     setFieldError(null);
     attempt.current = null;
     attemptFor.current = "";
+    destinations.reset();
     setFlow({ step: "form" });
     requestAnimationFrame(() => titleRef.current?.focus());
   }
@@ -224,65 +249,88 @@ export function AddWishView() {
     requestAnimationFrame(() => document.getElementById(`${ids}-${key === "link" ? "url" : key}`)?.focus());
   }
 
-  const shownTitle = savedTitle.current || title.trim();
-  const result =
-    flow.step === "done" ? (
-      <section className="workshop-success wish-result" aria-labelledby={`${ids}-result`}>
-        <h2 id={`${ids}-result`} ref={resultRef} tabIndex={-1}>
-          Listo: tu deseo quedó en {ex.name}.
-        </h2>
-        <p>
-          «{shownTitle}» se compartió en {ex.name}{flow.withPhoto ? ", con su foto" : ""}. {who} También quedó en Mis deseos.
-        </p>
-        <div className="workshop-actions">
-          <button className="paper-button" onClick={backToGroup}>
-            Volver a {ex.name}
-          </button>
-          <button className="paper-outline-button" onClick={startAnother}>
-            Agregar otro deseo
-          </button>
-          <button className="paper-text-button" onClick={() => navigate?.("deseos_lista")}>
-            Ver Mis deseos
-          </button>
-        </div>
-      </section>
-    ) : flow.step === "share_failed" ? (
+  const result = renderResult();
+  function renderResult() {
+    if (flow.step !== "result") return null;
+    const progress = flow.progress;
+    const shownTitle = progress.title;
+    const sharedNames = progress.shared.map(nameOf);
+    const where = sharedNames.length === 1 ? sharedNames[0] : `${sharedNames.length} intercambios`;
+    const sharesPending = progress.failed.length > 0;
+    const photoPending = progress.photo === "failed";
+    const withPhoto = progress.photo === "done";
+    if (!sharesPending && !photoPending) {
+      return (
+        <section className="workshop-success wish-result" aria-labelledby={`${ids}-result`}>
+          <h2 id={`${ids}-result`} ref={resultRef} tabIndex={-1}>
+            {sharedNames.length ? `Listo: tu deseo quedó en ${where}.` : "Listo: tu deseo quedó en Mis deseos."}
+          </h2>
+          <p>
+            {sharedNames.length
+              ? `«${shownTitle}» se compartió en ${namesList(sharedNames)}${withPhoto ? ", con su foto" : ""}. También quedó en Mis deseos.`
+              : `«${shownTitle}» quedó solo en tu lista${withPhoto ? ", con su foto" : ""}. Nadie más lo ve hasta que lo compartás.`}
+          </p>
+          <div className="workshop-actions">
+            <button className="paper-button" onClick={backToGroup}>
+              Volver a {ex.name}
+            </button>
+            <button className="paper-outline-button" onClick={startAnother}>
+              Agregar otro deseo
+            </button>
+            <button className="paper-text-button" onClick={() => navigate?.("deseos_lista")}>
+              Ver Mis deseos
+            </button>
+          </div>
+        </section>
+      );
+    }
+    const retryLabel = sharesPending && photoPending
+      ? "Reintentar lo pendiente"
+      : photoPending
+        ? "Reintentar la foto"
+        : progress.failed.length === 1
+          ? `Reintentar en ${nameOf(progress.failed[0].exchangeId)}`
+          : `Reintentar en los ${progress.failed.length} pendientes`;
+    const heading = sharesPending
+      ? sharedNames.length
+        ? `Tu deseo quedó en ${where}; ${progress.failed.length === 1 ? "falta 1 intercambio" : `faltan ${progress.failed.length}`}.`
+        : "Guardamos tu deseo, pero falta compartirlo."
+      : sharedNames.length
+        ? "Tu deseo quedó compartido, pero sin la foto."
+        : "Tu deseo quedó en Mis deseos, pero sin la foto.";
+    return (
       <section className="workshop-error wish-result" role="alert" aria-labelledby={`${ids}-result`}>
         <h2 id={`${ids}-result`} ref={resultRef} tabIndex={-1}>
-          Guardamos tu deseo, pero falta compartirlo.
+          {heading}
         </h2>
-        <p>
-          «{shownTitle}» ya está en Mis deseos. No pudimos compartirlo en {ex.name}: {flow.error}
-        </p>
+        <p>«{shownTitle}» ya está en Mis deseos{sharedNames.length ? ` y compartido en ${namesList(sharedNames)}` : ""}.</p>
+        {sharesPending && (
+          <ul className="wish-pending">
+            {progress.failed.map((item) => (
+              <li key={item.exchangeId}>
+                <strong>{nameOf(item.exchangeId)}</strong>: {item.error}
+              </li>
+            ))}
+          </ul>
+        )}
+        {photoPending && <p>La foto no se pudo subir: {progress.photoError}</p>}
         <div className="workshop-actions">
-          <button className="paper-button" onClick={() => void once(() => share(flow.wishId))}>
-            Reintentar compartir
+          <button className="paper-button" onClick={() => void once(() => advance(progress))}>
+            {retryLabel}
           </button>
-          <button className="paper-text-button" onClick={backToGroup}>
-            Dejarlo solo en Mis deseos
+          <button
+            className="paper-text-button"
+            onClick={() => (sharesPending ? backToGroup() : setFlow({ step: "result", progress: { ...progress, photo: "none" } }))}
+          >
+            {sharesPending ? "Dejarlo así" : "Seguir sin foto"}
           </button>
         </div>
       </section>
-    ) : flow.step === "photo_failed" ? (
-      <section className="workshop-error wish-result" role="alert" aria-labelledby={`${ids}-result`}>
-        <h2 id={`${ids}-result`} ref={resultRef} tabIndex={-1}>
-          Tu deseo quedó compartido, pero sin la foto.
-        </h2>
-        <p>
-          «{shownTitle}» ya está en {ex.name}. La foto no se pudo subir: {flow.error}
-        </p>
-        <div className="workshop-actions">
-          <button className="paper-button" onClick={() => void once(() => uploadPhoto(flow.wishId))}>
-            Reintentar la foto
-          </button>
-          <button className="paper-text-button" onClick={() => setFlow({ step: "done", wishId: flow.wishId, withPhoto: false })}>
-            Seguir sin foto
-          </button>
-        </div>
-      </section>
-    ) : null;
+    );
+  }
 
-  const formHidden = flow.step === "done" || flow.step === "share_failed" || flow.step === "photo_failed";
+  const formHidden = flow.step === "result";
+  const doing = flow.step === "working" ? flow.doing : null;
   return (
     <div className={`workshop-page add-wish-page occasion-${ex.selectedTheme}`}>
       <button className="paper-text-button back-link" onClick={backToGroup}>
@@ -313,7 +361,7 @@ export function AddWishView() {
               {fieldError?.field === "title" ? (
                 <small id={`${ids}-name-error`} className="field-error" role="alert">{fieldError.text}</small>
               ) : (
-                <small id={`${ids}-name-help`}>Es lo único obligatorio. {who}</small>
+                <small id={`${ids}-name-help`}>Es lo único obligatorio.</small>
               )}
             </div>
             {extras.includes("link") && (
@@ -382,8 +430,32 @@ export function AddWishView() {
                 />
               </div>
             )}
+            {flow.step === "form" && flow.error && (
+              <p className="workshop-error" role="alert">
+                {flow.error}
+              </p>
+            )}
+            <ShareDestinations
+              eligible={destinations.eligible}
+              chosen={destinations.chosen}
+              onToggle={destinations.toggle}
+              currentId={ex.id}
+              disabled={working}
+            />
+            <div className="workshop-actions">
+              <button className="paper-button" disabled={working} aria-busy={working}>
+                {flow.step === "saving" ? "Guardando…" : doing === "sharing" ? "Compartiendo…" : doing === "photo" ? "Subiendo la foto…" : saveLabel(destinations.chosen.length)}
+              </button>
+              <button type="button" className="paper-text-button" disabled={working} onClick={backToGroup}>
+                Cancelar
+              </button>
+            </div>
+            {/* Optional details, one tap each, after the button so the short path stays on the first screen. */}
             {extras.length < EXTRAS.length && (
-              <div className="wish-extras" role="group" aria-label="Agregar detalles opcionales">
+              <div className="wish-extras" role="group" aria-labelledby={`${ids}-extras`}>
+                <span id={`${ids}-extras`} className="wish-extras-label">
+                  Sumar detalles (opcional)
+                </span>
                 {EXTRAS.filter((item) => !extras.includes(item.key)).map((item) => (
                   <button key={item.key} type="button" className="wish-extra" disabled={working} aria-label={`Agregar ${item.label.toLowerCase()}`} onClick={() => openExtra(item.key)}>
                     <span aria-hidden="true">+</span> {item.label}
@@ -391,19 +463,6 @@ export function AddWishView() {
                 ))}
               </div>
             )}
-            {flow.step === "form" && flow.error && (
-              <p className="workshop-error" role="alert">
-                {flow.error}
-              </p>
-            )}
-            <div className="workshop-actions">
-              <button className="paper-button" disabled={working} aria-busy={working}>
-                {flow.step === "saving" ? "Guardando…" : flow.step === "sharing" ? "Compartiendo…" : flow.step === "photo" ? "Subiendo la foto…" : "Guardar y compartir"}
-              </button>
-              <button type="button" className="paper-text-button" disabled={working} onClick={backToGroup}>
-                Cancelar
-              </button>
-            </div>
           </form>
         )}
       </section>

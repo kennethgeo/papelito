@@ -48,11 +48,8 @@ export function ExchangeLifecycleControls({ exchange, embedded = false }: { exch
     }
   }
 
-  if (!exchange.isCurrentUserOrganizer && !closed) return null;
-  return <section className="exchange-management">
-    {closed && <p role="status"><strong>{exchange.status === 'finalizado' ? 'Intercambio finalizado' : 'Intercambio cancelado'}.</strong> Los enlaces de invitación están desactivados. Los datos del intercambio se eliminarán 12 meses después del cierre.</p>}
-    {exchange.isCurrentUserOrganizer && <details open={embedded || panelOpen} onToggle={(e) => setPanelOpen((e.target as HTMLDetailsElement).open)}>
-      {!embedded && <summary>Cerrar, transferir o eliminar</summary>}
+  // The same controls, either inside its own administration section (no fold) or behind a fold.
+  const controls = <>
       <p>Podés cerrar, transferir o eliminar definitivamente este intercambio.</p>
       <div className="management-actions">
         {!closed && <>
@@ -76,6 +73,15 @@ export function ExchangeLifecycleControls({ exchange, embedded = false }: { exch
         <div className="management-actions"><button className="management-button danger" disabled={busy || (operation === 'transfer' && !target) || (operation === 'delete' && (typedName !== exchange.name || !confirmIrreversible))} onClick={confirm} aria-busy={busy}>{busy ? 'Guardando…' : operation === 'delete' ? 'Eliminar definitivamente' : operation === 'transfer' ? 'Confirmar transferencia' : 'Confirmar cierre'}</button><button className="management-button" onClick={() => setOperation(null)} disabled={busy}>Volver</button></div>
       </div>}
       {error && <p role="alert" className="management-error">{error}</p>}
-    </details>}
+  </>;
+  if (!exchange.isCurrentUserOrganizer && !closed) return null;
+  return <section className="exchange-management">
+    {closed && <p role="status"><strong>{exchange.status === 'finalizado' ? 'Intercambio finalizado' : 'Intercambio cancelado'}.</strong> Los enlaces de invitación están desactivados. Los datos del intercambio se eliminarán 12 meses después del cierre.</p>}
+    {exchange.isCurrentUserOrganizer && (embedded
+      ? <div className="exchange-management-body">{controls}</div>
+      : <details open={panelOpen} onToggle={(e) => setPanelOpen((e.target as HTMLDetailsElement).open)}>
+        <summary>Cerrar, transferir o eliminar</summary>
+        {controls}
+      </details>)}
   </section>;
 }

@@ -36,7 +36,8 @@ export function RepeatExchange({ exchange, embedded = false }: { exchange: Excha
     } catch { setError('No pudimos confirmar la nueva edición. Revisá tus intercambios antes de volver a crearla.'); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <section className="workshop-sheet repeat-sheet"><details open={embedded || undefined}>{!embedded && <summary>Repetir este intercambio</summary>}
+  // Inside «Administrar intercambio › Nueva edición» it is the whole section: no fold.
+  const content = <>
     <h2>La misma gente, otra sorpresa.</h2>
     <p>Copiamos el presupuesto y las reglas de aprobación. Compartí la nueva invitación para que cada persona se inscriba.</p>
     <p className="field-help">El sorteo evitará destinatarios de las ediciones anteriores vinculadas mientras se conserve su historial. Si no hay combinación posible, te avisará. Las restricciones manuales y los deseos no se copian.</p>
@@ -47,5 +48,6 @@ export function RepeatExchange({ exchange, embedded = false }: { exchange: Excha
       <label className="workshop-field">Nuevo cierre de inscripción<input type="date" required min={getCostaRicaTodayDate()} max={date} value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
       <button className="paper-button" disabled={busy}>{busy ? 'Creando edición…' : 'Crear nueva edición'}</button>
     </form>{error && <p role="alert" className="workshop-error">{error}</p>}
-  </details></section>;
+  </>;
+  return <section className="workshop-sheet repeat-sheet">{embedded ? content : <details><summary>Repetir este intercambio</summary>{content}</details>}</section>;
 }

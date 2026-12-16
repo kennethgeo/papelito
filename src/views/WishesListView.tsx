@@ -6,10 +6,11 @@ import { useOptionalRealData } from "@/context/RealDataContext";
 import { newRequestId } from "@/lib/request-id";
 import { revealSoon } from "@/lib/pending-focus";
 import { formatMoney } from "@/lib/event-dates";
-import { ideasElsewhere } from "@/lib/exchange-settings";
+import { namesList, notAccepting, saveLabel } from "@/lib/wish-destinations";
 import type { Currency, Exchange, Wish } from "@/types";
 import { WishPhoto } from "@/components/WishPhoto";
 import { LinkPreview } from "@/components/LinkPreview";
+import { ShareDestinations, useWishDestinations } from "@/components/ShareDestinations";
 
 const emptyDraft = {
   title: "",
@@ -30,18 +31,13 @@ const EXTRAS: Array<{ key: Extra; label: string }> = [
 function selectedGroups(wish: Wish) {
   return wish.selectedInExchanges ?? (wish.exchangeId ? [wish.exchangeId] : []);
 }
-/** Why a group does not take new ideas right now, or null when it does. */
-function notAccepting(ex: Exchange): string | null {
-  if (ex.status === "finalizado" || ex.status === "cancelado") return "El intercambio cerró y ya no acepta ideas nuevas.";
-  if (ex.settings?.ideas === false) return ex.settings.ideasNote ? ideasElsewhere(ex.settings.ideasNote) : "Quien organiza eligió compartir las ideas fuera de Papelito.";
-  return null;
-}
-
 /**
- * «Mis deseos»: ideas are saved in the personal list first («Guardar idea»)
- * and shared later on purpose («Compartir en un intercambio»). Each idea says
- * where it is shared and can be withdrawn from one group at a time, also from
- * a group that closed or turned ideas off; those groups take no new ones.
+ * «Mis deseos»: a new idea starts chosen for every group that takes ideas;
+ * the person sees them before saving, unticks any, or keeps it only here
+ * («Guardar solo en Mis deseos»). Existing ideas keep their groups: each says
+ * where it is shared, can be shared in one more («Compartir en un
+ * intercambio») or withdrawn from one, also from a group that closed or
+ * turned ideas off; those groups take no new ones.
  */
 export function WishesListView() {
   const real = useOptionalRealData();
@@ -67,7 +63,10 @@ export function WishesListView() {
   const [inFlight, setInFlight] = useState<string | null>(null);
   const shareLock = useRef(false);
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<{ wishId: string; text: string; error: boolean; retry?: { exchangeId: string; selected: boolean } } | null>(null);
+  const [outcome, setOutcome] = useState<{ wishId: string; text: string; error: boolean; retry?: { exchangeIds: string[]; selected: boolean } } | null>(null);
+  // Only a new idea gets destinations here; editing one never changes where it is shared.
+  const destinations = useWishDestinations();
+  const nameOf = (id: string) => exchanges.find((ex) => ex.id === id)?.name ?? "un intercambio";
 
   function cancelEdit() {
     setEditing(null);
@@ -143,20 +142,40 @@ export function WishesListView() {
         attemptFor.current = fingerprint;
       }
       const input = { ...data, id: editing ?? undefined, clientRequestId: editing ? undefined : attempt.current ?? undefined };
-      const result = real ? await real.createWish(input) : demo ? await demo.createWish(input) : { success: false as const };
+      // The groups on screen when saving are the ones it goes to; an edit keeps its groups as they are.
+      const targets = editing ? [] : destinations.chosen.map((ex) => ex.id);
+      const options = { refresh: targets.length === 0 };
+      const result = real ? await real.createWish(input, options) : demo ? await demo.createWish(input, options) : { success: false as const };
       if (!result.success || !result.data) {
         setError(`${result.error || "No se guardó la idea."} Conservamos lo que escribiste.`);
         return;
       }
-      setMessage(editing ? "Cambios guardados." : "Idea guardada en tu lista. Solo vos la ves hasta que la compartás en un intercambio.");
       const savedId = result.data.wishId;
       attempt.current = null;
       cancelEdit();
-      if (!editing) {
-        // The next step, if wanted: sharing this idea.
-        setChoosing(null);
-        revealSoon(`compartir-${savedId}`);
-      } else titleRef.current?.focus();
+      setChoosing(null);
+      if (editing) {
+        setMessage("Cambios guardados.");
+        revealSoon("wish-title");
+        return;
+      }
+      destinations.reset();
+      if (!targets.length) {
+        setMessage("Idea guardada solo en Mis deseos. Nadie más la ve hasta que la compartás.");
+        revealSoon("wish-title");
+        return;
+      }
+      const shared = real ? await real.shareWishIn(savedId, targets) : demo ? await demo.shareWishIn(savedId, targets) : { shared: [], failed: targets.map((exchangeId) => ({ exchangeId, error: "No pudimos confirmar el cambio." })) };
+      const sharedNames = shared.shared.map(nameOf);
+      if (!shared.failed.length) {
+        setMessage(`Idea guardada y compartida en ${sharedNames.length === 1 ? sharedNames[0] : `${sharedNames.length} intercambios: ${namesList(sharedNames)}`}.`);
+        revealSoon("wish-title");
+        return;
+      }
+      // Saved once; what is pending is retried from the idea itself, without creating another.
+      setMessage(`Idea guardada${sharedNames.length ? ` y compartida en ${namesList(sharedNames)}` : ""}. Falta compartirla en ${namesList(shared.failed.map((item) => nameOf(item.exchangeId)))}.`);
+      setOutcome({ wishId: savedId, error: true, text: pendingText(shared.failed), retry: { exchangeIds: shared.failed.map((item) => item.exchangeId), selected: true } });
+      revealSoon(`reintentar-${savedId}`);
     } catch {
       setError("Se perdió la conexión. Revisá tu lista antes de volver a guardar. Conservamos tu idea.");
     } finally {
@@ -187,6 +206,30 @@ export function WishesListView() {
       setBusy(false);
     }
   }
+  function pendingText(failed: Array<{ exchangeId: string; error: string }>) {
+    return `No pudimos compartirla en ${failed.map((item) => `${nameOf(item.exchangeId)} (${item.error})`).join("; ")}.`;
+  }
+  /** Shares one idea in the groups still pending, without creating it again. */
+  async function shareMany(wish: Wish, exchangeIds: string[]) {
+    if (shareLock.current || lock.current) return;
+    shareLock.current = true;
+    setInFlight(`${wish.id}:pending`);
+    setOutcome(null);
+    try {
+      const result = real ? await real.shareWishIn(wish.id, exchangeIds) : demo ? await demo.shareWishIn(wish.id, exchangeIds) : { shared: [], failed: exchangeIds.map((exchangeId) => ({ exchangeId, error: "No pudimos confirmar el cambio." })) };
+      if (!result.failed.length) setOutcome({ wishId: wish.id, error: false, text: `Compartida en ${namesList(result.shared.map(nameOf))}.` });
+      else
+        setOutcome({
+          wishId: wish.id,
+          error: true,
+          text: `${result.shared.length ? `Compartida en ${namesList(result.shared.map(nameOf))}. ` : ""}${pendingText(result.failed)}`,
+          retry: { exchangeIds: result.failed.map((item) => item.exchangeId), selected: true },
+        });
+    } finally {
+      shareLock.current = false;
+      setInFlight(null);
+    }
+  }
   /** Shares or withdraws one idea in one group; a second tap waits, a failure can be retried as is. */
   async function share(wish: Wish, ex: Exchange, selected: boolean) {
     if (shareLock.current || lock.current) return;
@@ -208,7 +251,7 @@ export function WishesListView() {
           wishId: wish.id,
           error: true,
           text: `${selected ? `No pudimos compartirla en ${ex.name}` : `No pudimos retirarla de ${ex.name}`}: ${result.error || "revisá la conexión."}`,
-          retry: { exchangeId: ex.id, selected },
+          retry: { exchangeIds: [ex.id], selected },
         });
       }
     } finally {
@@ -223,7 +266,7 @@ export function WishesListView() {
         <div>
           <p className="workshop-step">Una ayudita para quien te regala</p>
           <h1>Regalos que te harían ilusión.</h1>
-          <p>Guardá tus ideas acá. Después elegí en qué intercambios compartir cada una.</p>
+          <p>Cada idea nueva se comparte en tus intercambios disponibles. Antes de guardar ves cuáles y podés quitar los que no querés.</p>
         </div>
         <span className="wish-doodle" aria-hidden="true">
           ✳
@@ -323,23 +366,17 @@ export function WishesListView() {
                 </select>
               </label>
             )}
-            {extras.length < EXTRAS.length && (
-              <div className="wish-extras" role="group" aria-label="Agregar detalles opcionales">
-                {EXTRAS.filter((item) => !extras.includes(item.key)).map((item) => (
-                  <button key={item.key} type="button" className="wish-extra" disabled={busy} aria-label={`Agregar ${item.label.toLowerCase()}`} onClick={() => openExtra(item.key)}>
-                    <span aria-hidden="true">+</span> {item.label}
-                  </button>
-                ))}
-              </div>
-            )}
             {error && (
               <p role="alert" className="workshop-error">
                 {error}
               </p>
             )}
+            {!editing && (
+              <ShareDestinations eligible={destinations.eligible} chosen={destinations.chosen} onToggle={destinations.toggle} disabled={busy} />
+            )}
             <div className="workshop-actions">
               <button className="paper-button" disabled={busy}>
-                {busy ? "Guardando…" : editing ? "Guardar cambios" : "Guardar idea"}
+                {busy ? "Guardando…" : editing ? "Guardar cambios" : saveLabel(destinations.chosen.length)}
               </button>
               {editing && (
                 <button className="paper-text-button" type="button" disabled={busy} onClick={cancelEdit}>
@@ -347,8 +384,21 @@ export function WishesListView() {
                 </button>
               )}
             </div>
+            {/* Optional details, one tap each, after the button so the short path stays on the first screen. */}
+            {extras.length < EXTRAS.length && (
+              <div className="wish-extras" role="group" aria-labelledby={`${ids}-extras`}>
+                <span id={`${ids}-extras`} className="wish-extras-label">
+                  Sumar detalles (opcional)
+                </span>
+                {EXTRAS.filter((item) => !extras.includes(item.key)).map((item) => (
+                  <button key={item.key} type="button" className="wish-extra" disabled={busy} aria-label={`Agregar ${item.label.toLowerCase()}`} onClick={() => openExtra(item.key)}>
+                    <span aria-hidden="true">+</span> {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </form>
-          <p className="field-help">El nombre del regalo es suficiente. Se guarda solo en tu lista hasta que lo compartás.</p>
+          <p className="field-help">El nombre del regalo es suficiente. Editar una idea no cambia dónde está compartida.</p>
         </section>
         <section className="wish-pool" aria-label="Mis ideas de regalo">
           <div className="section-heading">
@@ -483,14 +533,21 @@ export function WishesListView() {
                           {result.text}
                           {result.retry && (
                             <button
+                              id={`reintentar-${wish.id}`}
                               className="paper-text-button"
                               disabled={!!inFlight}
                               onClick={() => {
-                                const target = exchanges.find((ex) => ex.id === result.retry!.exchangeId);
-                                if (target) void share(wish, target, result.retry!.selected);
+                                const retry = result.retry!;
+                                if (retry.selected) return void shareMany(wish, retry.exchangeIds);
+                                const target = exchanges.find((ex) => ex.id === retry.exchangeIds[0]);
+                                if (target) void share(wish, target, false);
                               }}
                             >
-                              Reintentar
+                              {result.retry.selected && result.retry.exchangeIds.length > 1
+                                ? `Reintentar en los ${result.retry.exchangeIds.length} pendientes`
+                                : result.retry.selected
+                                  ? `Reintentar en ${nameOf(result.retry.exchangeIds[0])}`
+                                  : "Reintentar"}
                             </button>
                           )}
                         </div>

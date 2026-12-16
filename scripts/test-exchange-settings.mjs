@@ -4,7 +4,7 @@
 // database (PGlite) with fictitious people; nothing leaves this process.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { register } from 'node:module';
 import { mock } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
@@ -37,6 +37,7 @@ const selected = await import('../src/lib/repositories/selected-features.ts');
 const org = await import('../src/lib/repositories/organization.ts');
 const links = await import('../src/lib/repositories/personal-links.ts');
 const { nextAction } = await import('../src/lib/dashboard/next-action.ts');
+const { shareInEach } = await import('../src/lib/wish-destinations.ts');
 
 const pg = new PGlite();
 for (const f of fs.readdirSync('neon/migrations').sort()) await pg.exec(fs.readFileSync(`neon/migrations/${f}`, 'utf8'));
@@ -309,6 +310,37 @@ try {
     setTestDbAdapter({ query });
   }
   console.log('PASS toggleWishInExchange: bloqueo transaccional ante cierre/desactivación simultánea y retiro conservado.');
+
+  // 6b. A new wish shared in several groups at once: one row, each group checked by the server on its own,
+  // and retrying changes nothing where it already is.
+  const multi = 'multi-persona';
+  await getOrCreateProfile(multi, `${multi}@example.com`, 'Persona ficticia con varios grupos');
+  const groupsOfMulti = [];
+  for (const [n, extra] of [{}, {}, {}, {}, { requiresApproval: true }].entries()) {
+    const owner = `multi-org-${n}`;
+    await getOrCreateProfile(owner, `${owner}@example.com`, `Organiza ficticia ${n}`);
+    const created = await ex.createExchangeWithInvitation(owner, { ...input, name: `Grupo ficticio ${n}`, ...extra });
+    await ex.acceptInvitationAtomic(created.inviteToken, multi);
+    groupsOfMulti.push({ id: created.exchangeId, org: owner });
+  }
+  const [open1, open2, ideasOff, closedGroup, waiting] = groupsOfMulti;
+  await save(ideasOff.id, ideasOff.org, { level: 'a_medida', ideas: false });
+  await ex.updateExchangeLifecycleStatus(closedGroup.id, closedGroup.org, 'cancelado');
+  const attemptId = randomUUID();
+  const created = await saveWish(multi, { title: 'Taza ficticia para varios grupos', clientRequestId: attemptId });
+  assert.equal((await saveWish(multi, { title: 'Taza ficticia para varios grupos', clientRequestId: attemptId })).wishId, created.wishId);
+  const shareOne = (exchangeId) => toggleWishInExchange(multi, exchangeId, created.wishId, true).then(() => ({ success: true }), (e) => ({ success: false, error: e.message }));
+  const outcome = await shareInEach([open1.id, open2.id, ideasOff.id, closedGroup.id, waiting.id, open1.id], shareOne);
+  assert.deepEqual(outcome.shared, [open1.id, open2.id]);
+  assert.deepEqual(outcome.failed.map((f) => f.exchangeId), [ideasOff.id, closedGroup.id, waiting.id]);
+  assert.match(outcome.failed[0].error, /otro lado/);
+  assert.match(outcome.failed[1].error, /ya cerró/);
+  assert.match(outcome.failed[2].error, /aprobado/);
+  // Retrying, as the form does for what is pending, never duplicates the wish or its place in a group.
+  assert.deepEqual((await shareInEach([open1.id, open2.id], shareOne)).shared, [open1.id, open2.id]);
+  assert.equal((await query('SELECT count(*)::int AS n FROM wishes WHERE user_id = $1', [multi])).rows[0].n, 1);
+  assert.equal((await query('SELECT count(*)::int AS n FROM wish_selections WHERE wish_id = $1', [created.wishId])).rows[0].n, 2);
+  console.log('PASS varios destinos: un solo deseo, verificación del servidor por grupo (ideas apagadas, cerrado, sin aprobar) y reintentos sin duplicar.');
 
   // 7. Personal link (someone who opens their papelito without an account).
   const pl = await group('link');

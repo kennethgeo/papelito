@@ -56,6 +56,8 @@ export type NavigationTab = "intercambios" | "deseos" | "cuenta";
 export type { AppView } from "@/lib/view-history";
 import type { AppView } from "@/lib/view-history";
 import type { ActionResult } from "@/lib/data/server-actions";
+import { confirmPhoto, withConfirmedPhotos, type PhotoOverrides } from "@/lib/wish-photo-state";
+import { shareInEach, type ShareOutcome } from "@/lib/wish-destinations";
 
 /** What a wish form sends; `id` edits an existing one. */
 export type WishInput = {
@@ -162,9 +164,19 @@ interface RealDataContextType {
    * notice at the top: the form says what happened next to it. With the
    * same `clientRequestId`, retrying never creates a second wish.
    */
-  createWish: (wish: WishInput) => Promise<ActionResult<{ wishId: string }>>;
+  createWish: (wish: WishInput, options?: { refresh?: boolean }) => Promise<ActionResult<{ wishId: string }>>;
   /** Shares or withdraws a wish in one exchange; repeating it changes nothing. No notice at the top either. */
   shareWish: (exchangeId: string, wishId: string, selected: boolean) => Promise<ActionResult>;
+  /**
+   * Shares one wish in several groups (each checked by the server on its
+   * own) and reads the account once at the end, not once per group.
+   */
+  shareWishIn: (wishId: string, exchangeIds: string[]) => Promise<ShareOutcome>;
+  /**
+   * Records a photo the server already stored (or removed) for one of my
+   * wishes, so every view shows it at once without reading the account again.
+   */
+  markWishPhoto: (wishId: string, hasPhoto: boolean) => void;
   toggleWishInExchange: (
     exchangeId: string,
     wishId: string,
@@ -221,6 +233,8 @@ export function RealDataProvider({
     null,
   );
   const [myWishes, setMyWishes] = useState<Wish[]>([]);
+  // Photos confirmed by the server, kept over snapshots read before them.
+  const photoOverrides = useRef<PhotoOverrides>(new Map());
   const [activeTab, setActiveTab] = useState<NavigationTab>("intercambios");
   const [activeView, setActiveView] = useState<AppView>("intercambios_lista");
   const [isLoading, setIsLoading] = useState(true);
@@ -243,7 +257,7 @@ export function RealDataProvider({
     }
   };
 
-  const applySnapshot = useCallback((data: AppSnapshot) => {
+  const applySnapshot = useCallback((data: AppSnapshot, readStartedAt = Date.now()) => {
     setHasConsented(data.consent.hasCurrentConsent);
     setConsentVersion(data.consent.latestVersion);
     clearClientPendingConsentCookie();
@@ -276,7 +290,7 @@ export function RealDataProvider({
         participants: [],
       })),
     );
-    setMyWishes(data.wishes);
+    setMyWishes(withConfirmedPhotos(data.wishes, photoOverrides.current, readStartedAt));
     if (data.selected) {
       const { details, assignment } = data.selected;
       const ex = details.exchange;
@@ -342,6 +356,7 @@ export function RealDataProvider({
       setIsRefreshing(true);
       const promise = (async () => {
         try {
+          const readStartedAt = Date.now();
           const result = await callServerRead(() =>
             getAppSnapshotAction(key ?? undefined),
           );
@@ -352,7 +367,7 @@ export function RealDataProvider({
             );
             return false;
           }
-          applySnapshot(result.data);
+          applySnapshot(result.data, readStartedAt);
           lastRefresh.current = Date.now();
           setLastSyncedAt(new Date().toISOString());
           return true;
@@ -731,10 +746,33 @@ export function RealDataProvider({
     return false;
   };
 
-  const createWish = async (wish: WishInput) => {
+  const createWish = async (wish: WishInput, options: { refresh?: boolean } = {}) => {
     const res = await callServerAction(() => saveWishAction(wish));
-    if (res.success) await reloadWishes();
+    // When it is shared right after, that step reads the account once for both.
+    if (res.success && options.refresh !== false) await reloadWishes();
     return res;
+  };
+
+  const shareWishIn = async (wishId: string, exchangeIds: string[]) => {
+    const outcome = await shareInEach(exchangeIds, (exchangeId) =>
+      callServerAction(() => toggleWishInExchangeAction(exchangeId, wishId, true)),
+    );
+    // What the server confirmed shows at once; one read of the account follows, whatever happened.
+    if (outcome.shared.length)
+      setMyWishes((prev) =>
+        prev.map((w) =>
+          w.id === wishId
+            ? { ...w, selectedInExchanges: [...new Set([...(w.selectedInExchanges ?? (w.exchangeId ? [w.exchangeId] : [])), ...outcome.shared])] }
+            : w,
+        ),
+      );
+    await refreshApp(true);
+    return outcome;
+  };
+
+  const markWishPhoto = (wishId: string, hasPhoto: boolean) => {
+    confirmPhoto(photoOverrides.current, wishId, hasPhoto, Date.now());
+    setMyWishes((prev) => prev.map((w) => (w.id === wishId && w.hasPhoto !== hasPhoto ? { ...w, hasPhoto } : w)));
   };
 
   const shareWish = async (exchangeId: string, wishId: string, selected: boolean) => {
@@ -920,6 +958,8 @@ export function RealDataProvider({
         deleteWish: deleteWishHandler,
         createWish,
         shareWish,
+        shareWishIn,
+        markWishPhoto,
         toggleWishInExchange,
         updateUserAlias,
         confirmConsent: confirmConsentHandler,

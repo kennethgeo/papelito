@@ -108,3 +108,49 @@ try {
 console.log(
   "PASS conexión: offline no envía, excepción no reintenta una mutación y éxito conserva la respuesta",
 );
+
+// Where a new wish goes: every eligible group starts chosen; later changes never add one unseen.
+const dest = await import("../src/lib/wish-destinations.ts");
+const destGroup = (id, name, extra = {}) => ({ id, name, status: "inscripcion_abierta", currentUserMemberStatus: "approved", settings: { ideas: true, ideasPublic: false, ideasNote: "" }, ...extra });
+const futbol = destGroup("g-futbol", "Fútbol ficticio");
+const oficina = destGroup("g-oficina", "Oficina ficticia");
+const soporte = destGroup("g-soporte", "Soporte ficticio", { status: "sorteado", settings: { ideas: true, ideasPublic: true, ideasNote: "" } });
+const cerrado = destGroup("g-cerrado", "Cerrado ficticio", { status: "finalizado" });
+const sinIdeas = destGroup("g-sin-ideas", "Sin ideas ficticio", { settings: { ideas: false, ideasPublic: false, ideasNote: "el chat" } });
+const enEspera = destGroup("g-espera", "En espera ficticio", { currentUserMemberStatus: "pending" });
+const all = [futbol, oficina, soporte, cerrado, sinIdeas, enEspera];
+assert.deepEqual(dest.eligibleDestinations(all).map((g) => g.id), ["g-futbol", "g-oficina", "g-soporte"]);
+assert.match(dest.notAccepting(cerrado), /cerró/);
+assert.match(dest.notAccepting(sinIdeas), /el chat/);
+assert.match(dest.notAccepting(enEspera), /aprobaron/);
+const choice = dest.initialChoice(dest.eligibleDestinations(all));
+assert.deepEqual(dest.chosenDestinations(dest.eligibleDestinations(all), choice).map((g) => g.id), ["g-futbol", "g-oficina", "g-soporte"]);
+// A group approved later shows up unticked; one that turns ideas off drops out of what is saved.
+const nuevo = destGroup("g-nuevo", "Nuevo ficticio");
+const later = [futbol, { ...oficina, settings: { ideas: false, ideasPublic: false, ideasNote: "" } }, soporte, nuevo];
+assert.deepEqual(dest.eligibleDestinations(later).map((g) => g.id), ["g-futbol", "g-soporte", "g-nuevo"]);
+assert.deepEqual(dest.chosenDestinations(dest.eligibleDestinations(later), choice).map((g) => g.id), ["g-futbol", "g-soporte"]);
+// Texts before saving.
+const three = [futbol, oficina, soporte];
+assert.equal(dest.destinationSummary(three, three), "Se compartirá en tus 3 intercambios disponibles. Podés quitar los que querás aquí.");
+assert.equal(dest.destinationSummary([futbol, soporte], three), "Se compartirá en 2 de tus 3 intercambios disponibles. Podés cambiarlos aquí.");
+assert.equal(dest.destinationSummary([futbol], [futbol]), "Se compartirá en Fútbol ficticio.");
+assert.equal(dest.destinationSummary([], three), "No se compartirá en ningún intercambio: quedará solo en Mis deseos.");
+assert.equal(dest.destinationSummary([], []), "Por ahora no tenés intercambios que acepten ideas: se guardará solo en Mis deseos.");
+assert.equal(dest.publicNotice(three), "En Soporte ficticio la ve todo el grupo.");
+assert.equal(dest.publicNotice([futbol, oficina]), null);
+assert.equal(dest.saveLabel(0), "Guardar solo en Mis deseos");
+assert.equal(dest.saveLabel(1), "Guardar y compartir");
+assert.equal(dest.saveLabel(3), "Guardar y compartir en 3 intercambios");
+assert.equal(dest.namesList(["A", "B", "C"]), "A, B y C");
+// One group at a time; a failure or a lost answer leaves only that group pending; repeated ids go once.
+const shareCalls = [];
+const outcome = await dest.shareInEach(["g-futbol", "g-oficina", "g-soporte", "g-futbol"], async (id) => {
+  shareCalls.push(id);
+  if (id === "g-oficina") return { success: false, error: "Sin conexión ficticia." };
+  if (id === "g-soporte") throw new Error("respuesta perdida");
+  return { success: true };
+});
+assert.deepEqual(shareCalls, ["g-futbol", "g-oficina", "g-soporte"]);
+assert.deepEqual(outcome, { shared: ["g-futbol"], failed: [{ exchangeId: "g-oficina", error: "Sin conexión ficticia." }, { exchangeId: "g-soporte", error: "Se perdió la conexión." }] });
+console.log("PASS destinos de un deseo nuevo: elegibles marcados, ninguno agregado sin verse, avisos, botón y reparto por grupo con pendientes");

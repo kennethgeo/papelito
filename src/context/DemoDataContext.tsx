@@ -37,6 +37,7 @@ import { prefersReducedMotion } from "@/lib/reveal-control";
 import type { ActionResult } from "@/lib/data/server-actions";
 import type { WishInput } from "@/context/RealDataContext";
 import type { GroupIdeas, GroupIdeasReadResult } from "@/lib/repositories/exchange-settings";
+import { shareInEach, type ShareOutcome } from "@/lib/wish-destinations";
 
 interface DemoDataContextType {
   exchanges: Exchange[];
@@ -88,9 +89,11 @@ interface DemoDataContextType {
    */
   readGroupIdeas: (exchangeId: string) => Promise<ActionResult<GroupIdeasReadResult>>;
   /** Same contract as the real app: see RealDataContext.createWish. */
-  createWish: (wish: WishInput) => Promise<ActionResult<{ wishId: string }>>;
+  createWish: (wish: WishInput, options?: { refresh?: boolean }) => Promise<ActionResult<{ wishId: string }>>;
   /** Same contract and rules as the real app: see RealDataContext.shareWish. */
   shareWish: (exchangeId: string, wishId: string, selected: boolean) => Promise<ActionResult>;
+  /** Same contract as the real app: see RealDataContext.shareWishIn. */
+  shareWishIn: (wishId: string, exchangeIds: string[]) => Promise<ShareOutcome>;
   /** Draw restrictions of a demo exchange, kept with it. */
   saveExclusions: (exchangeId: string, rules: Array<{ giverUserId: string; excludedReceiverUserId: string }>) => Promise<boolean>;
   /** Photos added in the demo, for this visit only. */
@@ -503,17 +506,22 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
     toggleWishInExchange(exchangeId, wishId, selected);
     return { success: true };
   };
+  // Each group goes through its own round trip and rules, like the server.
+  const shareWishIn = (wishId: string, exchangeIds: string[]) => shareInEach(exchangeIds, (exchangeId) => shareWish(exchangeId, wishId, true));
   const saveExclusions = async (exchangeId: string, rules: Array<{ giverUserId: string; excludedReceiverUserId: string }>) => {
     setExchanges((prev) => prev.map((e) => e.id === exchangeId ? { ...e, exclusions: rules.map((r) => ({ giverId: r.giverUserId, receiverId: r.excludedReceiverUserId })) } : e));
     return true;
   };
-  const setWishPhoto = (wishId: string, dataUrl: string | null) =>
+  // Like an account: the wish itself says it has a photo, so every view shows it at once.
+  const setWishPhoto = (wishId: string, dataUrl: string | null) => {
     setWishPhotos((prev) => {
       const next = { ...prev };
       if (dataUrl) next[wishId] = dataUrl;
       else delete next[wishId];
       return next;
     });
+    setUserWishes((prev) => prev.map((w) => (w.id === wishId ? { ...w, hasPhoto: !!dataUrl } : w)));
+  };
 
   const readGroupIdeas = async (exchangeId: string): Promise<ActionResult<GroupIdeasReadResult>> => {
     let others: GroupIdeas;
@@ -595,6 +603,7 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
         readGroupIdeas,
         createWish,
         shareWish,
+        shareWishIn,
         saveExclusions,
         wishPhotos,
         setWishPhoto,

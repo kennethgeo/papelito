@@ -1235,6 +1235,8 @@ html[data-large-text=true] .not-found-card p { font-size:1.1rem; }
   .exchange-invitation .name-editor, .exchange-invitation .paper-text-button { margin-bottom:4px; }
   .stage-card { padding-top:18px;padding-bottom:20px; }
   .stage-card h2 { font-size:23px; }
+  .exchange-invitation.has-wish { margin-bottom:14px; }
+  .header-wish { margin-top:10px; }
   .stage-detail { margin-bottom:12px; }
 }
 .group-ideas-person li > p { margin:0; }
@@ -1321,3 +1323,41 @@ html[data-large-text=true] .not-found-card p { font-size:1.1rem; }
 .share-blocked { list-style:none;margin:10px 0 0;padding:0;font-size:14px;color:var(--text-secondary); }
 .share-blocked li + li { margin-top:4px; }
 html[data-high-contrast=true] .admin-menu-item, html[data-high-contrast=true] .share-destination { border-width:2px; }
+
+/* «Agregar un deseo» in the exchange's header: compact, secondary, on the first screen. */
+.header-wish { margin-top:14px;position:relative;z-index:1; }
+.header-wish-add { min-height:44px;padding:8px 16px;gap:8px;font-size:15px;background:var(--surface-card,#fff); }
+.header-wish-add > span { font-size:20px;line-height:.8; }
+.header-wish-add:hover { background:var(--paper-lilac); }
+html[data-high-contrast=true] .header-wish-add { border:2px solid #46245D;background:#fff; }
+
+/* Where a new wish is shared: a compact notice before saving, with the groups to untick right there. */
+.share-destinations { margin:2px 0 10px;padding:8px 12px 2px;border-left:3px solid var(--occasion,#7043a2);background:var(--surface-subtle,#ede5f5);border-radius:0 8px 8px 0; }
+.share-destinations p { margin:0 0 4px; }
+.share-summary { font:600 15px/1.35 var(--font-body);color:var(--paper-ink); }
+.share-public { font-size:14px;line-height:1.4;color:#574466; }
+.share-edit { min-height:44px;padding:4px 0;font-size:15px; }
+.share-choices { list-style:none;margin:2px 0 6px;padding:0;display:grid;gap:2px; }
+.share-choices li { display:flex;flex-wrap:wrap;align-items:center;gap:0 8px; }
+.share-choices label, .share-single { display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font:600 15px/1.3 var(--font-body);color:var(--paper-ink);overflow-wrap:anywhere; }
+.share-choices input, .share-single input { width:22px;height:22px;flex:none;accent-color:var(--paper-ink); }
+.share-choices small { flex-basis:100%;margin:-8px 0 4px 32px;font-size:13px;color:#574466; }
+.share-destinations.is-single { padding-top:4px; }
+.wish-pending { margin:6px 0;padding-left:20px; }
+.wish-pending li { margin:2px 0; }
+html[data-high-contrast=true] .share-destinations { border-left-width:4px;border-left-color:#46245D;background:#fff;outline:1px solid #46245D; }
+.add-wish-page .wish-extras, .wish-composer .wish-extras { margin:12px 0 4px; }
+/* Phones: the wishes page opens on the form, so a new idea and its groups fit the first screen. */
+@media (max-width:700px) {
+  .wishes-workshop .workshop-heading h1 { font-size:30px;margin-bottom:6px; }
+  .wishes-workshop .workshop-heading { margin:6px 0 14px; }
+  .wishes-workshop .workshop-heading p:not(.workshop-step) { font-size:15px;margin:0; }
+  .wishes-workshop .wish-composer { margin-top:4px; }
+  .wish-composer h2 { font-size:22px;margin-bottom:8px; }
+  .add-wish-sheet h1 { margin-bottom:10px; }
+}
+@media (max-width:360px) {
+  /* The notice in the form says the same thing, right where it applies. */
+  .wishes-workshop .workshop-heading p:not(.workshop-step) { display:none; }
+}
+.wish-extras-label { flex-basis:100%;font-size:14px;color:#574466;margin-bottom:-2px; }
