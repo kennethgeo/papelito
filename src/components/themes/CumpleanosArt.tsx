@@ -163,17 +163,80 @@ function SealEmblem({ ink = "#FFFEFC" }: { ink?: string }) {
   );
 }
 
+function HeaderBand({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 640 36" className="theme-header-band-svg" aria-hidden="true">
+      <path d="M14 6 Q170 16 320 7 Q470 16 626 6" fill="none" stroke="#46245D" strokeWidth="1.8" />
+      {/* Bold 28-32px pennants + candle + cake accents centered inside 320/390px view */}
+      <polygon points="188,9 212,11 200,33" fill={spec.ribbon} stroke="#46245D" strokeWidth="1.5" strokeLinejoin="round" />
+      <polygon points="228,11 252,12 240,34" fill="#F7D85B" stroke="#46245D" strokeWidth="1.5" strokeLinejoin="round" />
+      {variant === 1 ? (
+        <ellipse cx="276" cy="18" rx="9" ry="12" fill="#205B7A" stroke="#46245D" strokeWidth="1.5" />
+      ) : (
+        <polygon points="268,12 292,12 280,34" fill={spec.ribbonAlt} stroke="#46245D" strokeWidth="1.5" strokeLinejoin="round" />
+      )}
+      <g transform="translate(310, 1) scale(0.75)"><LitCandle x={0} y={0} bodyFill={spec.ribbon} /></g>
+      <polygon points="348,12 372,12 360,34" fill="#F7D85B" stroke="#46245D" strokeWidth="1.5" strokeLinejoin="round" />
+      <polygon points="388,12 412,11 400,34" fill={spec.ribbon} stroke="#46245D" strokeWidth="1.5" strokeLinejoin="round" />
+      <polygon points="428,11 452,9 440,33" fill={spec.ribbonAlt} stroke="#46245D" strokeWidth="1.5" strokeLinejoin="round" />
+      {/* Desktop wings */}
+      <polygon points="46,7 70,9 58,31" fill="#F7D85B" stroke="#46245D" strokeWidth="1.5" />
+      <polygon points="94,9 118,11 106,33" fill={spec.ribbon} stroke="#46245D" strokeWidth="1.5" />
+      <circle cx="154" cy="20" r="5" fill={spec.ribbonAlt} stroke="#46245D" strokeWidth="1.2" />
+      <circle cx="486" cy="20" r="5" fill="#205B7A" stroke="#46245D" strokeWidth="1.2" />
+      <polygon points="522,11 546,9 534,33" fill="#F7D85B" stroke="#46245D" strokeWidth="1.5" />
+      <polygon points="570,9 594,7 582,31" fill={spec.ribbon} stroke="#46245D" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function RevealObject({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 286 184" className="reveal-object-svg" aria-hidden="true">
+      {/* Mini bunting on top corners */}
+      <polygon points="14,12 34,15 22,33" fill={spec.ribbon} stroke="#46245D" strokeWidth="1.3" />
+      <polygon points="42,16 62,19 50,37" fill="#F7D85B" stroke="#46245D" strokeWidth="1.3" />
+      <polygon points="224,19 244,16 236,37" fill="#F7D85B" stroke="#46245D" strokeWidth="1.3" />
+      <polygon points="252,15 272,12 264,33" fill={spec.ribbonAlt} stroke="#46245D" strokeWidth="1.3" />
+      {/* Hero Birthday Cake integrated lower right */}
+      <g transform="translate(212, 114) scale(1.05)"><BirthdayCake x={0} y={0} /></g>
+      {variant === 1 ? (
+        <FestiveBalloon cx={46} cy={132} fill={spec.ribbon} tilt={-8} />
+      ) : (
+        <LitCandle x={34} y={120} bodyFill={spec.ribbonAlt} scale={1} />
+      )}
+      <circle cx="88" cy="146" r="4" fill="#F7D85B" stroke="#46245D" strokeWidth="1.1" />
+    </svg>
+  );
+}
+
+function SecretOrnament({ spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 240 34" className="paper-secret-ornament-svg" aria-hidden="true">
+      <line x1="16" y1="16" x2="72" y2="16" stroke={spec.ribbon} strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
+      <line x1="168" y1="16" x2="224" y2="16" stroke={spec.ribbon} strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
+      <polygon points="82,9 96,9 89,24" fill={spec.ribbon} stroke="#46245D" strokeWidth="1.2" />
+      <g transform="translate(110, 4) scale(0.56)"><BirthdayCake x={-6} y={0} /></g>
+      <polygon points="144,9 158,9 151,24" fill="#F7D85B" stroke="#46245D" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
 function MiniPreview({ spec }: ThemeArtProps) {
   return (
     <svg viewBox="0 0 64 40" className="theme-mini-svg" aria-hidden="true">
       <rect x="2" y="2" width="60" height="36" rx="5" fill={spec.paper} stroke="#46245D" strokeWidth="1.4" />
-      <polygon points="10,4 18,4 14,12" fill={spec.ribbon} />
-      <polygon points="22,4 30,4 26,12" fill={spec.detail} />
-      <polygon points="34,4 42,4 38,12" fill={spec.ribbonAlt} />
-      <polygon points="46,4 54,4 50,12" fill={spec.detail} />
-      <rect x="11" y="12" width="42" height="21" rx="3" fill="#FFFEFC" stroke={spec.ribbon} strokeWidth="1.2" />
-      <line x1="11" y1="22" x2="53" y2="22" stroke={spec.ribbon} strokeWidth="4" />
-      <circle cx="32" cy="22" r="4.8" fill={spec.seal} />
+      {/* Mini colorful bunting along top + birthday cake hero object */}
+      <polygon points="8,4 16,4 12,12" fill={spec.ribbon} stroke="#46245D" strokeWidth="0.9" />
+      <polygon points="20,4 28,4 24,12" fill="#F7D85B" stroke="#46245D" strokeWidth="0.9" />
+      <polygon points="36,4 44,4 40,12" fill={spec.ribbonAlt} stroke="#46245D" strokeWidth="0.9" />
+      <polygon points="48,4 56,4 52,12" fill="#F7D85B" stroke="#46245D" strokeWidth="0.9" />
+      <g transform="translate(18, 9) scale(0.58)">
+        <rect x="0" y="22" width="46" height="24" rx="4" fill="#F7D85B" stroke="#46245D" strokeWidth="2.4" />
+        <path d="M0 22 C7 31 11 31 16 22 C21 31 25 31 30 22 C36 31 40 31 46 22" fill="#FFFEFC" stroke="#46245D" strokeWidth="2.2" />
+        <line x1="23" y1="22" x2="23" y2="10" stroke="#46245D" strokeWidth="2.6" />
+        <path d="M23 0 C28 5 28 10 23 12 C18 10 18 5 23 0 Z" fill={spec.ribbon} stroke="#46245D" strokeWidth="1.8" />
+      </g>
     </svg>
   );
 }
@@ -181,6 +244,9 @@ function MiniPreview({ spec }: ThemeArtProps) {
 export const CumpleanosArt: ThemeArtModule = {
   EnvelopeOverlay,
   CornerMotifs,
+  HeaderBand,
+  RevealObject,
+  SecretOrnament,
   CardMotif,
   SealEmblem,
   MiniPreview,

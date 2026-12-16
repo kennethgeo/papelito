@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import type { ThemeKey } from "@/types";
 import { availableThemeKeys, THEME_CONFIG } from "@/lib/theme";
+import "@/app/themes-tokens.css";
+import "@/app/themes-app.css";
 import { ThemeMiniPreview } from "./themes";
 
 interface ThemePickerProps {

@@ -132,14 +132,59 @@ function SealEmblem({ ink = "#FFFEFC" }: { ink?: string }) {
   );
 }
 
+function HeaderBand({ spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 640 36" className="theme-header-band-svg" aria-hidden="true">
+      <line x1="20" y1="18" x2="620" y2="18" stroke="#B8A4C7" strokeWidth="2" strokeDasharray="6 6" />
+      <Sparkle x={198} y={6} size={22} color="#7043A2" />
+      <FoldedSlip x={242} y={4} rotate={-5} fill="#FFFEFC" accent="#7043A2" />
+      <circle cx="320" cy="18" r="14" fill="#F7D85B" stroke="#46245D" strokeWidth="1.8" />
+      <path d="M312 16 C315 11 318 11 320 16 C322 11 325 11 328 16" stroke="#46245D" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+      <FoldedSlip x={358} y={4} rotate={5} fill="#F7D85B" accent="#46245D" />
+      <Sparkle x={420} y={6} size={22} color={spec.ribbon} />
+      {/* Desktop wings */}
+      <FoldedSlip x={62} y={4} rotate={-4} fill="#FFFEFC" accent="#7043A2" />
+      <Sparkle x={136} y={7} size={20} color="#E6B830" />
+      <Sparkle x={486} y={7} size={20} color="#E6B830" />
+      <FoldedSlip x={538} y={4} rotate={4} fill="#FFFEFC" accent="#7043A2" />
+    </svg>
+  );
+}
+
+function RevealObject({ spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 286 184" className="reveal-object-svg" aria-hidden="true">
+      <FoldedSlip x={216} y={120} rotate={-8} fill="#FFFEFC" accent="#7043A2" />
+      <Sparkle x={34} y={132} size={20} color={spec.ribbon} />
+      <Sparkle x={26} y={24} size={18} color="#E6B830" />
+      <Sparkle x={238} y={24} size={18} color="#7043A2" />
+      <circle cx="56" cy="146" r="4" fill="#F7D85B" stroke="#46245D" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+function SecretOrnament({ spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 240 34" className="paper-secret-ornament-svg" aria-hidden="true">
+      <line x1="18" y1="17" x2="74" y2="17" stroke="#B8A4C7" strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
+      <line x1="166" y1="17" x2="222" y2="17" stroke="#B8A4C7" strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
+      <Sparkle x={84} y={9} size={16} color={spec.ribbon} />
+      <FoldedSlip x={102} y={3} rotate={-3} fill="#F7D85B" accent="#46245D" />
+      <Sparkle x={144} y={9} size={16} color={spec.ribbon} />
+    </svg>
+  );
+}
+
 function MiniPreview({ spec }: ThemeArtProps) {
   return (
     <svg viewBox="0 0 64 40" className="theme-mini-svg" aria-hidden="true">
       <rect x="2" y="2" width="60" height="36" rx="5" fill={spec.paper} stroke="#46245D" strokeWidth="1.4" />
-      <rect x="9" y="8" width="46" height="24" rx="3" fill="#F7D85B" stroke="#46245D" strokeWidth="1.2" />
-      <path d="M9 10 L32 23 L55 10" fill="#FFE78C" stroke="#46245D" strokeWidth="1.2" />
-      <line x1="9" y1="22" x2="55" y2="22" stroke={spec.ribbon} strokeWidth="4" />
-      <circle cx="32" cy="22" r="5" fill={spec.seal} />
+      {/* Classic Papelito lilac & warm butter envelope + little folded slip */}
+      <rect x="11" y="9" width="42" height="24" rx="3" fill="#F7D85B" stroke="#46245D" strokeWidth="1.4" />
+      <path d="M11 10 L32 23 L53 10" fill="#FFE78C" stroke="#46245D" strokeWidth="1.3" />
+      <circle cx="32" cy="23" r="5" fill="#46245D" />
+      <path d="M29.5 22.5 C31 20.5 31.8 20.5 32 22.5 C32.2 20.5 33 20.5 34.5 22.5" stroke="#FFFEFC" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+      <Sparkle x={49} y={5} size={8} color="#7043A2" />
     </svg>
   );
 }
@@ -147,6 +192,9 @@ function MiniPreview({ spec }: ThemeArtProps) {
 export const GeneralArt: ThemeArtModule = {
   EnvelopeOverlay,
   CornerMotifs,
+  HeaderBand,
+  RevealObject,
+  SecretOrnament,
   CardMotif,
   SealEmblem,
   MiniPreview,

@@ -158,16 +158,64 @@ function SealEmblem({ ink = "#FFFEFC" }: { ink?: string }) {
   );
 }
 
+function HeaderBand({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 640 36" className="theme-header-band-svg" aria-hidden="true">
+      <path d="M18 19 H622" stroke={spec.ribbon} strokeWidth="2" strokeDasharray="5 6" opacity="0.55" />
+      <PaperHeart x={196} y={4} scale={1.2} fill={spec.ribbon} rotate={-8} />
+      <PaperFlower cx={256} cy={18} petal={spec.detail} scale={1.1} />
+      {variant !== 2 ? (
+        <CrossedMiniEnvelope x={297} y={3} rotate={-3} flapColor={spec.ribbon} />
+      ) : (
+        <PaperHeart x={304} y={2} scale={1.3} fill={spec.ribbonAlt} />
+      )}
+      <PaperFlower cx={384} cy={18} petal={spec.detail} scale={1.1} />
+      <PaperHeart x={422} y={4} scale={1.2} fill={spec.ribbon} rotate={8} />
+      {/* Desktop wings */}
+      <CrossedMiniEnvelope x={56} y={4} rotate={-6} flapColor={spec.ribbonAlt} />
+      <PaperFlower cx={142} cy={18} petal={spec.detail} scale={0.95} />
+      <PaperFlower cx={498} cy={18} petal={spec.detail} scale={0.95} />
+      <CrossedMiniEnvelope x={538} y={3} rotate={6} flapColor={spec.ribbon} />
+    </svg>
+  );
+}
+
+function RevealObject({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 286 184" className="reveal-object-svg" aria-hidden="true">
+      <CrossedMiniEnvelope x={208} y={118} rotate={variant === 1 ? -10 : 8} flapColor={spec.ribbon} />
+      <PaperHeart x={228} y={108} scale={0.78} fill={spec.detail} rotate={10} />
+      <PaperFlower cx={56} cy={138} petal={spec.detail} scale={1.25} />
+      <PaperHeart x={28} y={26} scale={0.95} fill={spec.ribbon} rotate={-10} />
+      <PaperHeart x={232} y={24} scale={0.9} fill={spec.ribbonAlt} rotate={10} />
+    </svg>
+  );
+}
+
+function SecretOrnament({ spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 240 34" className="paper-secret-ornament-svg" aria-hidden="true">
+      <line x1="18" y1="17" x2="74" y2="17" stroke={spec.ribbon} strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" />
+      <line x1="166" y1="17" x2="222" y2="17" stroke={spec.ribbon} strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" />
+      <PaperFlower cx={90} cy={17} petal={spec.detail} scale={0.72} />
+      <PaperHeart x={109} y={5} scale={0.95} fill={spec.ribbon} />
+      <PaperFlower cx={150} cy={17} petal={spec.detail} scale={0.72} />
+    </svg>
+  );
+}
+
 function MiniPreview({ spec }: ThemeArtProps) {
   return (
     <svg viewBox="0 0 64 40" className="theme-mini-svg" aria-hidden="true">
       <rect x="2" y="2" width="60" height="36" rx="5" fill={spec.paper} stroke="#46245D" strokeWidth="1.4" />
-      <rect x="9" y="8" width="46" height="24" rx="3" fill="#FFFEFC" stroke={spec.ribbon} strokeWidth="1.2" />
-      <path d="M9 10 L32 22 L55 10" fill="none" stroke={spec.ribbon} strokeWidth="1.4" />
-      <line x1="9" y1="21" x2="55" y2="21" stroke={spec.ribbonAlt} strokeWidth="4" />
-      <circle cx="32" cy="21" r="5" fill={spec.seal} />
-      <path d="M13 13 C13 11 16 11 16 13 C16 11 19 11 19 13 C19 15.5 16 17.5 16 17.5 C16 17.5 13 15.5 13 13 Z" fill={spec.detail} />
-      <circle cx="50" cy="29" r="2.4" fill={spec.detail} />
+      {/* Mini sealed love letter + two paper hearts */}
+      <g transform="translate(8, 9) rotate(-6)">
+        <rect x="0" y="0" width="28" height="20" rx="3" fill="#FFFEFC" stroke={spec.ribbon} strokeWidth="1.4" />
+        <path d="M1 2 L14 12 L27 2" fill="none" stroke={spec.ribbon} strokeWidth="1.3" />
+        <circle cx="14" cy="12" r="3" fill={spec.seal} />
+      </g>
+      <PaperHeart x={34} y={6} scale={0.9} fill={spec.ribbon} rotate={8} />
+      <PaperFlower cx={48} cy={27} petal={spec.detail} scale={0.78} />
     </svg>
   );
 }
@@ -175,6 +223,9 @@ function MiniPreview({ spec }: ThemeArtProps) {
 export const AmistadArt: ThemeArtModule = {
   EnvelopeOverlay,
   CornerMotifs,
+  HeaderBand,
+  RevealObject,
+  SecretOrnament,
   CardMotif,
   SealEmblem,
   MiniPreview,

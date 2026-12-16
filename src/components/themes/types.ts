@@ -15,6 +15,9 @@ export interface ThemeCornerProps extends ThemeArtProps {
 export interface ThemeArtModule {
   EnvelopeOverlay: (props: ThemeArtProps) => ReactNode;
   CornerMotifs: (props: ThemeCornerProps) => ReactNode;
+  HeaderBand: (props: ThemeArtProps) => ReactNode;
+  RevealObject: (props: ThemeArtProps) => ReactNode;
+  SecretOrnament: (props: ThemeArtProps) => ReactNode;
   CardMotif: (props: ThemeArtProps) => ReactNode;
   SealEmblem: (props: { ink?: string }) => ReactNode;
   MiniPreview: (props: ThemeArtProps) => ReactNode;

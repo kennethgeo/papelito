@@ -8,7 +8,7 @@ import { formatEventDate, formatMoney } from "@/lib/event-dates";
 import { getCostaRicaTodayDate } from "@/lib/date/costa-rica";
 import { countdownText } from "@/lib/calendar";
 import { PaperIllustration } from "@/components/PaperIllustration";
-import { ThemeCornerMotifs } from "@/components/themes";
+import { ThemeHeaderBand } from "@/components/themes";
 import { AnonymousMessages } from "@/components/AnonymousMessages";
 import { ExchangeCalendar } from "@/components/ExchangeCalendar";
 import { BudgetPoll, POLL_CONTROL_ID, POLL_SECTION_ID, RepresentedParticipants, useBudgetPoll } from "@/components/SelectedExchangeTools";
@@ -147,7 +147,9 @@ export function ExchangeDetailView() {
         )}
       </div>
       <header className={`exchange-invitation${showWishShortcut ? " has-wish" : ""}`}>
-        <ThemeCornerMotifs theme={ex.selectedTheme} variant={variant} exchangeId={ex.id} surface="header" />
+        <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+          <ThemeHeaderBand theme={ex.selectedTheme} variant={variant} exchangeId={ex.id} />
+        </div>
         <div>
           <p className="workshop-step">
             {closed

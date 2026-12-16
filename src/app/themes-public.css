@@ -1,0 +1,160 @@
+/* ==========================================================================
+   Papelito — Public Links Theme Styles (/unirse & /papelito)
+   ========================================================================== */
+
+.join-invitation[class*="occasion-"] {
+  padding-top: 46px;
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border-color: var(--occasion-border, #CEBED9);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+  box-shadow: 5px 6px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.join-invitation[class*="occasion-"] > *:not(.theme-motifs) {
+  position: relative;
+  z-index: 1;
+}
+
+.join-invitation[class*="occasion-"] .paper-button {
+  background-color: var(--occasion, var(--paper-ink));
+  border-color: var(--occasion, var(--paper-ink));
+  color: #FFFEFC;
+}
+
+.join-invitation[class*="occasion-"] .event-facts,
+.join-invitation[class*="occasion-"] .handwritten-message {
+  background-color: #FFFEFC;
+  border-color: var(--occasion-border, #CEBED9);
+}
+
+.join-invitation .join-footer a,
+.personal-papelito .join-footer a {
+  color: var(--occasion, var(--paper-ink, #46245D));
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.join-invitation .join-footer a:hover,
+.personal-papelito .join-footer a:hover {
+  color: var(--paper-ink, #46245D);
+}
+
+.join-invitation .join-footer a:focus-visible,
+.personal-papelito .join-footer a:focus-visible {
+  outline: 3px solid var(--occasion, var(--paper-ink, #46245D));
+  outline-offset: 3px;
+}
+
+.personal-themed-card {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 1.5px solid var(--occasion-border, #CEBED9);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+  border-radius: 8px;
+  padding: 46px 16px 26px;
+  margin-top: 10px;
+}
+
+.personal-themed-card > *:not(.theme-motifs) {
+  position: relative;
+  z-index: 1;
+}
+
+.personal-themed-card .paper-button {
+  background-color: var(--occasion, var(--paper-ink));
+  border-color: var(--occasion, var(--paper-ink));
+  color: #FFFEFC;
+}
+
+.personal-envelope-wrap {
+  width: 150px;
+  margin: 12px auto 6px;
+}
+
+.personal-envelope-art {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.personal-themed-card .personal-result {
+  position: relative;
+  background-color: #FFFEFC;
+  border: 2px solid var(--occasion, #7043A2);
+  border-radius: 8px;
+  padding: 20px 16px;
+  margin-top: 14px;
+  box-shadow: 4px 5px 0 var(--occasion-shadow, #EDE5F5);
+  overflow: hidden;
+}
+
+.personal-result-ribbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background-color: var(--occasion-ribbon, #7043A2);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 254, 252, 0.45) 0 10px,
+    transparent 10px 18px
+  );
+  background-size: 18px 2px;
+  background-repeat: repeat-x;
+  background-position: left center;
+}
+
+.personal-result-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: var(--occasion-seal, #46245D);
+  border: 2px solid #46245D;
+  margin: 4px 0 6px;
+}
+
+.personal-theme-lead {
+  color: var(--paper-ink);
+  font-size: 15px;
+  margin: 4px 0 8px;
+}
+
+html[data-high-contrast="true"] .join-invitation,
+html[data-high-contrast="true"] .personal-themed-card,
+html[data-high-contrast="true"] .personal-result {
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+  color: #140B1A !important;
+  border-color: #140B1A !important;
+  box-shadow: none !important;
+}
+
+html[data-high-contrast="true"] .personal-theme-lead,
+html[data-high-contrast="true"] .join-invitation .join-footer a,
+html[data-high-contrast="true"] .personal-papelito .join-footer a {
+  color: #140B1A !important;
+  border-color: #140B1A !important;
+  outline-color: #140B1A !important;
+}
+
+html[data-high-contrast="true"] .join-invitation[class*="occasion-"] .paper-button,
+html[data-high-contrast="true"] .personal-themed-card .paper-button {
+  background-color: #140B1A !important;
+  border-color: #140B1A !important;
+  color: #FFFFFF !important;
+}

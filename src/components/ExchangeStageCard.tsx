@@ -46,12 +46,12 @@ export function ExchangeStageCard({
       {(stage.action || stage.secondary || onAdminister) && (
         <div className="stage-actions">
           {stage.action && (
-            <button className="paper-button stage-action" disabled={busy} onClick={() => onAction(stage.action!.kind)}>
+            <button key={`action-${stage.action.kind}`} className="paper-button stage-action" disabled={busy} onClick={() => onAction(stage.action!.kind)}>
               {stage.action.label}
             </button>
           )}
           {stage.secondary && (
-            <button className="paper-text-button" disabled={busy} onClick={() => onAction(stage.secondary!.kind)}>
+            <button key={`secondary-${stage.secondary.kind}`} className="paper-text-button" disabled={busy} onClick={() => onAction(stage.secondary!.kind)}>
               {stage.secondary.label}
             </button>
           )}

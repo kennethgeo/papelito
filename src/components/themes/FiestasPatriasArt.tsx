@@ -133,15 +133,76 @@ function SealEmblem({ ink = "#FFFEFC" }: { ink?: string }) {
   );
 }
 
+function HeaderBand({ variant }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 640 36" className="theme-header-band-svg" aria-hidden="true">
+      <path d="M14 8 Q170 18 320 9 Q470 18 626 8" fill="none" stroke="#143B7B" strokeWidth="2" />
+      <g transform="translate(194, 4) scale(0.78)"><FarolTipico x={0} y={0} /></g>
+      <polygon points="236,10 258,12 246,32" fill="#143B7B" stroke="#46245D" strokeWidth="1.4" />
+      <polygon points="266,12 288,12 277,32" fill="#FFFEFC" stroke="#46245D" strokeWidth="1.4" />
+      {variant !== 1 ? (
+        <RosetaCarreta cx={320} cy={19} r={14} />
+      ) : (
+        <g transform="translate(304, 4) scale(0.8)"><FarolTipico x={0} y={0} /></g>
+      )}
+      <polygon points="352,12 374,12 363,32" fill="#9E1B28" stroke="#46245D" strokeWidth="1.4" />
+      <polygon points="382,12 404,10 394,32" fill="#143B7B" stroke="#46245D" strokeWidth="1.4" />
+      <g transform="translate(418, 4) scale(0.78)"><FarolTipico x={0} y={0} /></g>
+      {/* Desktop wings */}
+      <RosetaCarreta cx={78} cy={19} r={13} />
+      <polygon points="122,9 144,11 133,31" fill="#9E1B28" stroke="#46245D" strokeWidth="1.4" />
+      <polygon points="496,11 518,9 507,31" fill="#143B7B" stroke="#46245D" strokeWidth="1.4" />
+      <RosetaCarreta cx={562} cy={19} r={13} />
+    </svg>
+  );
+}
+
+function RevealObject({ variant }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 286 184" className="reveal-object-svg" aria-hidden="true">
+      <g transform="translate(216, 114) scale(1.15)"><FarolTipico x={0} y={0} /></g>
+      <RosetaCarreta cx={56} cy={136} r={21} />
+      {variant === 1 ? (
+        <>
+          <polygon points="20,16 42,20 29,38" fill="#143B7B" stroke="#46245D" strokeWidth="1.2" />
+          <polygon points="244,20 266,16 257,38" fill="#9E1B28" stroke="#46245D" strokeWidth="1.2" />
+        </>
+      ) : (
+        <>
+          <circle cx="34" cy="30" r="5" fill="#143B7B" stroke="#46245D" strokeWidth="1.2" />
+          <circle cx="252" cy="30" r="5" fill="#9E1B28" stroke="#46245D" strokeWidth="1.2" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function SecretOrnament({ variant }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 240 34" className="paper-secret-ornament-svg" aria-hidden="true">
+      <line x1="16" y1="15" x2="72" y2="15" stroke="#143B7B" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="16" y1="20" x2="72" y2="20" stroke="#9E1B28" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="168" y1="15" x2="224" y2="15" stroke="#143B7B" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="168" y1="20" x2="224" y2="20" stroke="#9E1B28" strokeWidth="2.5" strokeLinecap="round" />
+      {variant === 1 ? (
+        <g transform="translate(106, 2) scale(0.75)"><FarolTipico x={0} y={0} /></g>
+      ) : (
+        <RosetaCarreta cx={120} cy={17} r={14} />
+      )}
+    </svg>
+  );
+}
+
 function MiniPreview({ spec }: ThemeArtProps) {
   return (
     <svg viewBox="0 0 64 40" className="theme-mini-svg" aria-hidden="true">
       <rect x="2" y="2" width="60" height="36" rx="5" fill={spec.paper} stroke="#46245D" strokeWidth="1.4" />
-      <rect x="4" y="4" width="56" height="5" rx="2" fill="#143B7B" />
-      <rect x="9" y="11" width="46" height="22" rx="3" fill="#FFFEFC" stroke={spec.ribbonAlt} strokeWidth="1.2" />
-      <line x1="9" y1="22" x2="55" y2="22" stroke="#9E1B28" strokeWidth="4" />
-      <circle cx="32" cy="22" r="5" fill={spec.seal} />
-      <circle cx="15" cy="15" r="2.5" fill="#B87A14" />
+      <rect x="2" y="4" width="60" height="4" fill="#143B7B" />
+      <rect x="2" y="8" width="60" height="3" fill="#FFFEFC" />
+      <rect x="2" y="11" width="60" height="4" fill="#9E1B28" />
+      {/* Hero glowing Costa Rican farol + carreta wheel rosette */}
+      <g transform="translate(11, 13) scale(0.62)"><FarolTipico x={0} y={0} /></g>
+      <RosetaCarreta cx={44} cy={25} r={9.5} />
     </svg>
   );
 }
@@ -149,6 +210,9 @@ function MiniPreview({ spec }: ThemeArtProps) {
 export const FiestasPatriasArt: ThemeArtModule = {
   EnvelopeOverlay,
   CornerMotifs,
+  HeaderBand,
+  RevealObject,
+  SecretOrnament,
   CardMotif,
   SealEmblem,
   MiniPreview,

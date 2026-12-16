@@ -82,6 +82,45 @@ export function ThemeSealEmblem({
   return mod.SealEmblem({ ink });
 }
 
+export function ThemeHeaderBand({
+  theme,
+  variant,
+  exchangeId,
+}: {
+  theme: ThemeKey;
+  variant?: ThemeVariant;
+  exchangeId?: string | null;
+}) {
+  const { mod, spec } = resolve(theme, variant, exchangeId);
+  return mod.HeaderBand({ variant: spec.id, spec });
+}
+
+export function ThemeRevealObject({
+  theme,
+  variant,
+  exchangeId,
+}: {
+  theme: ThemeKey;
+  variant?: ThemeVariant;
+  exchangeId?: string | null;
+}) {
+  const { mod, spec } = resolve(theme, variant, exchangeId);
+  return mod.RevealObject({ variant: spec.id, spec });
+}
+
+export function ThemeSecretOrnament({
+  theme,
+  variant,
+  exchangeId,
+}: {
+  theme: ThemeKey;
+  variant?: ThemeVariant;
+  exchangeId?: string | null;
+}) {
+  const { mod, spec } = resolve(theme, variant, exchangeId);
+  return mod.SecretOrnament({ variant: spec.id, spec });
+}
+
 export function ThemeMiniPreview({
   theme,
   variant = 0,

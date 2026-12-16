@@ -9,8 +9,15 @@ import {
   themeVariantForId,
   type ThemeVariant,
 } from "@/lib/theme";
+import "@/app/themes-tokens.css";
+import "@/app/themes-reveal.css";
 import { PaperIdeas } from "./PaperIdeas";
-import { ThemeCornerMotifs, ThemeSealEmblem } from "./themes";
+import {
+  ThemeHeaderBand,
+  ThemeRevealObject,
+  ThemeSealEmblem,
+  ThemeSecretOrnament,
+} from "./themes";
 
 interface RibbonRevealProps {
   assignment: Assignment;
@@ -115,12 +122,9 @@ export function RibbonReveal({
         <section
           className={`paper-reveal-closed reveal-${style} ${animating ? "is-opening" : ""}`}
         >
-          <ThemeCornerMotifs
-            theme={key}
-            variant={resolvedVariant}
-            exchangeId={exchangeId}
-            surface="reveal"
-          />
+          <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+            <ThemeHeaderBand theme={key} variant={resolvedVariant} exchangeId={exchangeId} />
+          </div>
           <span className="reveal-theme-pill">{meta.label}</span>
           <p className="reveal-exchange-name">{exchangeName}</p>
           <h1>
@@ -150,18 +154,37 @@ export function RibbonReveal({
               Papel doblado
             </button>
           </div>
-          <div className={`reveal-letter letter-${style}`} aria-hidden="true">
-            <span className="reveal-ribbon-v" />
-            <span className="reveal-ribbon-h" />
-            <span className="reveal-seal">
-              <ThemeSealEmblem theme={key} ink={spec.sealInk} />
-            </span>
-            <span className="reveal-letter-text">
-              Un pequeño
-              <br />
-              gran secreto.
-            </span>
-            <i />
+          <div className="reveal-letter-stage">
+            <div className={`reveal-letter letter-${style}`} aria-hidden="true">
+              {style === "envelope" && (
+                <svg
+                  className="reveal-flap"
+                  viewBox="0 0 286 84"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <polygon points="0,0 143,74 286,0" className="reveal-flap-fill" />
+                  <polyline
+                    points="0,0 143,74 286,0"
+                    fill="none"
+                    className="reveal-flap-stroke"
+                  />
+                </svg>
+              )}
+              <div className="reveal-ribbon-v" />
+              <div className="reveal-ribbon-h" />
+              <div className="reveal-theme-object">
+                <ThemeRevealObject
+                  theme={key}
+                  variant={resolvedVariant}
+                  exchangeId={exchangeId}
+                />
+              </div>
+              <div className="reveal-seal">
+                <ThemeSealEmblem theme={key} ink={spec.sealInk} />
+              </div>
+            </div>
+            <p className="reveal-letter-text">Un pequeño gran secreto.</p>
           </div>
           <p className="paper-reveal-hint">{meta.phrases.revealClosedLead}</p>
           <button
@@ -175,17 +198,13 @@ export function RibbonReveal({
       ) : (
         <>
           <section className="paper-name-note paper-secret-card">
-            <ThemeCornerMotifs
-              theme={key}
-              variant={resolvedVariant}
-              exchangeId={exchangeId}
-              surface="reveal"
-            />
             <span className="paper-secret-ribbon" aria-hidden="true" />
-            <span className="paper-secret-seal" aria-hidden="true">
-              <ThemeSealEmblem theme={key} ink={spec.sealInk} />
-            </span>
-            <span className="paper-name-tab">Este nombre es solo para vos</span>
+            <div className="paper-secret-top">
+              <span className="paper-secret-seal" aria-hidden="true">
+                <ThemeSealEmblem theme={key} ink={spec.sealInk} />
+              </span>
+              <span className="paper-name-tab">Este nombre es solo para vos</span>
+            </div>
             <p>Te toca sorprender a</p>
             <h1>{assignment.receiverAlias || assignment.receiverName}</h1>
             {assignment.receiverAlias !== assignment.receiverName && (
@@ -196,6 +215,13 @@ export function RibbonReveal({
             <p className="paper-secret-theme-lead">
               {meta.phrases.revealOpenLead}
             </p>
+            <div className="paper-secret-ornament" aria-hidden="true">
+              <ThemeSecretOrnament
+                theme={key}
+                variant={resolvedVariant}
+                exchangeId={exchangeId}
+              />
+            </div>
             <div className="paper-name-footer">
               <span>{exchangeName}</span>
               <span>

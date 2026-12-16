@@ -78,7 +78,7 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
         "Desatá el listón y descubrí a quién vas a chinear esta Navidad.",
       revealActionCta: "Abrir mi papelito",
       revealOpenLead:
-        "Guardá bien el secreto hasta la entrega bajo el ciprés.",
+        "Guardá bien el secreto hasta el día de la entrega.",
       personalClosedLead:
         "Tenés un papelito navideño esperándote con el lacre intacto.",
       personalOpenLead:
@@ -242,14 +242,14 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
       detailKickerDrawn: "Los papelitos de cumpleaños ya están listos",
       detailKickerClosed: "Así quedó la celebración",
       revealClosedLead:
-        "Rompé el sello festivo y descubrí a quién vas a festejar.",
+        "Rompé el sello y descubrí a quién le vas a llevar un detalle.",
       revealActionCta: "Abrir mi papelito",
       revealOpenLead:
         "Ya tenés nombre: prepará un buen detalle para celebrar su día.",
       personalClosedLead:
         "Tu papelito de cumpleaños viene con cinta y sorpresa adentro.",
       personalOpenLead:
-        "Acá guardamos a tu persona festejada para que no se te olvide.",
+        "Acá tenés a quien le vas a llevar un detalle para que no se te olvide.",
       joinLead:
         "Sumate a esta celebración de cumpleaños y dejá tus ideas.",
     },
@@ -574,7 +574,7 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
       detailKickerDrawn: "Ya cada compa del equipo tiene su sobre",
       detailKickerClosed: "Un recuerdo de equipo",
       revealClosedLead:
-        "Sacá un ratico del café y abrí el sobre de tu equipo.",
+        "Tomate un cafecito y abrí el sobre de tu equipo.",
       revealActionCta: "Abrir mi papelito",
       revealOpenLead:
         "Mirá sus gustos e ideas para acertar con el detalle de equipo.",

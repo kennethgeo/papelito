@@ -137,16 +137,58 @@ function SealEmblem({ ink = "#FFFEFC" }: { ink?: string }) {
   );
 }
 
+function HeaderBand({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 640 36" className="theme-header-band-svg" aria-hidden="true">
+      <path d="M18 22 Q160 12 320 20 Q480 12 622 22" fill="none" stroke="#2C5E44" strokeWidth="2.2" strokeLinecap="round" />
+      <GuariaBlossom cx={202} cy={18} petal="#B04276" lip="#8B2246" scale={0.78} />
+      <SageLeaves x={236} y={4} rotate={-4} />
+      <GuariaBlossom cx={320} cy={18} petal={variant === 1 ? "#A8578E" : "#C86D8E"} lip="#7B3455" scale={0.86} />
+      <SageLeaves x={368} y={4} rotate={8} />
+      <GuariaBlossom cx={438} cy={18} petal="#B04276" lip="#8B2246" scale={0.78} />
+      {/* Desktop wings */}
+      <GuariaBlossom cx={76} cy={18} petal={spec.detail} lip="#8B2246" scale={0.74} />
+      <SageLeaves x={122} y={5} rotate={-8} />
+      <SageLeaves x={482} y={5} rotate={8} />
+      <GuariaBlossom cx={564} cy={18} petal={spec.detail} lip="#8B2246" scale={0.74} />
+    </svg>
+  );
+}
+
+function RevealObject({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 286 184" className="reveal-object-svg" aria-hidden="true">
+      <GuariaBlossom cx={228} cy={132} petal="#B04276" lip="#8B2246" scale={1.25} />
+      <SageLeaves x={188} y={136} rotate={-14} />
+      <GuariaBlossom cx={54} cy={134} petal={variant === 2 ? "#7D9F86" : "#C86D8E"} lip={variant === 2 ? "#2C5E44" : "#8B2246"} scale={1.08} />
+      <TiedBow x={20} y={18} fill={spec.ribbon} />
+      <SageLeaves x={224} y={18} rotate={18} />
+    </svg>
+  );
+}
+
+function SecretOrnament({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 240 34" className="paper-secret-ornament-svg" aria-hidden="true">
+      <path d="M18 17 Q54 10 82 18 M158 18 Q186 10 222 17" fill="none" stroke="#2C5E44" strokeWidth="2" strokeLinecap="round" />
+      <ellipse cx="64" cy="14" rx="7" ry="3.2" transform="rotate(-22 64 14)" fill="#8DB596" stroke="#2C5E44" strokeWidth="1.2" />
+      <ellipse cx="176" cy="14" rx="7" ry="3.2" transform="rotate(22 176 14)" fill="#8DB596" stroke="#2C5E44" strokeWidth="1.2" />
+      <GuariaBlossom cx={120} cy={17} petal={variant === 1 ? "#A8578E" : "#B04276"} lip="#8B2246" scale={0.76} />
+      <circle cx="94" cy="17" r="3" fill={spec.detail} />
+      <circle cx="146" cy="17" r="3" fill={spec.detail} />
+    </svg>
+  );
+}
+
 function MiniPreview({ spec }: ThemeArtProps) {
   return (
     <svg viewBox="0 0 64 40" className="theme-mini-svg" aria-hidden="true">
       <rect x="2" y="2" width="60" height="36" rx="5" fill={spec.paper} stroke="#46245D" strokeWidth="1.4" />
-      <rect x="9" y="8" width="46" height="24" rx="3" fill="#FFFEFC" stroke={spec.ribbon} strokeWidth="1.2" />
-      <line x1="9" y1="21" x2="55" y2="21" stroke={spec.ribbon} strokeWidth="4" />
-      <circle cx="32" cy="21" r="5" fill={spec.seal} />
-      <circle cx="14" cy="12" r="2.2" fill="#B04276" />
-      <circle cx="17" cy="14" r="2.2" fill="#2C5E44" />
-      <circle cx="50" cy="28" r="2.4" fill={spec.detail} />
+      <path d="M12 29 Q24 23 36 27 M34 26 Q46 21 54 25" stroke="#2C5E44" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <ellipse cx="16" cy="24" rx="6" ry="3" transform="rotate(-24 16 24)" fill="#8DB596" stroke="#2C5E44" strokeWidth="1" />
+      <ellipse cx="48" cy="23" rx="6" ry="3" transform="rotate(22 48 23)" fill="#8DB596" stroke="#2C5E44" strokeWidth="1" />
+      {/* Hero Costa Rican Guaria Morada */}
+      <GuariaBlossom cx={32} cy={18} petal="#B04276" lip="#8B2246" center="#F2C14E" scale={0.84} />
     </svg>
   );
 }
@@ -154,6 +196,9 @@ function MiniPreview({ spec }: ThemeArtProps) {
 export const DiaMadreArt: ThemeArtModule = {
   EnvelopeOverlay,
   CornerMotifs,
+  HeaderBand,
+  RevealObject,
+  SecretOrnament,
   CardMotif,
   SealEmblem,
   MiniPreview,

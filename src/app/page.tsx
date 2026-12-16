@@ -1,5 +1,7 @@
 import React, { Suspense } from 'react';
 import { unstable_rethrow } from 'next/navigation';
+import './themes-tokens.css';
+import './themes-app.css';
 import { isNeonAuthConfigured } from '@/lib/auth/config';
 import { getSessionState } from '@/lib/auth/server';
 import { isDatabaseConfigured } from '@/lib/db/client';

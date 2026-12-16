@@ -129,14 +129,58 @@ function SealEmblem({ ink = "#FFFEFC" }: { ink?: string }) {
   );
 }
 
+function HeaderBand({ variant }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 640 36" className="theme-header-band-svg" aria-hidden="true">
+      <line x1="20" y1="20" x2="620" y2="20" stroke="#1B4D5C" strokeWidth="1.8" strokeDasharray="4 6" opacity="0.5" />
+      <g transform="translate(194, 4) scale(0.95)"><StickyNote x={0} y={0} rotate={-6} fill="#F7D85B" /></g>
+      <g transform="translate(248, 4)"><PaperClip x={0} y={0} rotate={18} /></g>
+      <g transform="translate(300, 4) scale(0.95)"><CoffeeMug x={0} y={1} /></g>
+      <g transform="translate(362, 4)"><PaperClip x={0} y={0} rotate={-16} /></g>
+      <g transform="translate(406, 4) scale(0.95)"><StickyNote x={0} y={0} rotate={5} fill={variant === 1 ? "#DDECEF" : "#FFE8C2"} /></g>
+      {/* Desktop wings */}
+      <g transform="translate(64, 4) scale(0.9)"><CoffeeMug x={0} y={1} /></g>
+      <g transform="translate(132, 4) scale(0.9)"><StickyNote x={0} y={0} rotate={6} fill="#FFE8C2" /></g>
+      <g transform="translate(476, 4) scale(0.9)"><StickyNote x={0} y={0} rotate={-5} fill="#F7D85B" /></g>
+      <g transform="translate(536, 4) scale(0.9)"><CoffeeMug x={0} y={1} /></g>
+    </svg>
+  );
+}
+
+function RevealObject({ variant }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 286 184" className="reveal-object-svg" aria-hidden="true">
+      <g transform="translate(210, 114) scale(1.12)"><CoffeeMug x={0} y={0} /></g>
+      <StickyNote x={34} y={122} rotate={-7} fill={variant === 2 ? "#DDECEF" : "#F7D85B"} />
+      <PaperClip x={228} y={22} rotate={20} />
+      <StickyNote x={24} y={20} rotate={6} fill="#FFE8C2" />
+    </svg>
+  );
+}
+
+function SecretOrnament({ variant }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 240 34" className="paper-secret-ornament-svg" aria-hidden="true">
+      <line x1="18" y1="17" x2="72" y2="17" stroke="#1B4D5C" strokeWidth="2" strokeDasharray="3 5" strokeLinecap="round" />
+      <line x1="168" y1="17" x2="222" y2="17" stroke="#1B4D5C" strokeWidth="2" strokeDasharray="3 5" strokeLinecap="round" />
+      <PaperClip x={78} y={3} rotate={18} />
+      {variant === 1 ? (
+        <StickyNote x={105} y={3} rotate={-4} fill="#F7D85B" />
+      ) : (
+        <g transform="translate(103, 3) scale(0.92)"><CoffeeMug x={0} y={1} /></g>
+      )}
+      <PaperClip x={144} y={3} rotate={-16} />
+    </svg>
+  );
+}
+
 function MiniPreview({ spec }: ThemeArtProps) {
   return (
     <svg viewBox="0 0 64 40" className="theme-mini-svg" aria-hidden="true">
       <rect x="2" y="2" width="60" height="36" rx="5" fill={spec.paper} stroke="#46245D" strokeWidth="1.4" />
-      <rect x="9" y="8" width="46" height="24" rx="3" fill="#FFFEFC" stroke={spec.ribbon} strokeWidth="1.2" />
-      <line x1="9" y1="21" x2="55" y2="21" stroke={spec.ribbon} strokeWidth="4" />
-      <circle cx="32" cy="21" r="5" fill={spec.seal} />
-      <rect x="46" y="10" width="7" height="7" rx="1" fill="#F7D85B" />
+      {/* Steaming coffee mug + yellow sticky note */}
+      <g transform="translate(8, 8) scale(0.84)"><CoffeeMug x={0} y={0} /></g>
+      <g transform="translate(38, 9) rotate(6) scale(0.54)"><StickyNote x={0} y={0} rotate={0} fill="#F7D85B" /></g>
     </svg>
   );
 }
@@ -144,6 +188,9 @@ function MiniPreview({ spec }: ThemeArtProps) {
 export const OficinaArt: ThemeArtModule = {
   EnvelopeOverlay,
   CornerMotifs,
+  HeaderBand,
+  RevealObject,
+  SecretOrnament,
   CardMotif,
   SealEmblem,
   MiniPreview,

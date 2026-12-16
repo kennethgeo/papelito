@@ -8,9 +8,11 @@ import {
   type ThemeVariant,
 } from "@/lib/theme";
 import { formatEventDate, formatMoney } from "@/lib/event-dates";
+import "@/app/themes-tokens.css";
+import "@/app/themes-public.css";
 import { RibbonLogo } from "./RibbonLogo";
 import { PaperIllustration } from "./PaperIllustration";
-import { ThemeCornerMotifs } from "./themes";
+import { ThemeHeaderBand } from "./themes";
 
 export interface JoinInvitationCardProps {
   theme: ThemeKey;
@@ -63,12 +65,9 @@ export function JoinInvitationCard({
       data-theme-variant={resolvedVariant}
     >
       {valid && (
-        <ThemeCornerMotifs
-          theme={key}
-          variant={resolvedVariant}
-          exchangeId={exchangeId}
-          surface="join"
-        />
+        <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+          <ThemeHeaderBand theme={key} variant={resolvedVariant} exchangeId={exchangeId} />
+        </div>
       )}
       <RibbonLogo size="sm" />
       {!valid ? (

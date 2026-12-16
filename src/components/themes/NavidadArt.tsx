@@ -178,16 +178,103 @@ function SealEmblem({ ink = "#FFFEFC" }: { ink?: string }) {
   );
 }
 
+function HeaderBand({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 640 36" className="theme-header-band-svg" aria-hidden="true">
+      <path d="M12 10 Q90 26 170 10 Q245 26 320 11 Q395 26 470 10 Q550 26 628 10" fill="none" stroke="#1E5338" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M24 14 Q95 6 168 15 M472 15 Q545 6 616 14" fill="none" stroke="#2D6E4C" strokeWidth="2" strokeLinecap="round" />
+      {/* Ornaments centered in x=190..450 so 320px/390px phones see full 30-34px elements */}
+      {variant !== 1 ? (
+        <>
+          <g transform="translate(194, 4)"><HangingSphere x={0} y={1} fill="#A12323" stripe="#F7D85B" /></g>
+          <EightPointStar x={246} y={6} scale={1.15} fill="#E5A01D" />
+          <circle cx="290" cy="20" r="6" fill="#A12323" stroke="#46245D" strokeWidth="1.6" />
+          <g transform="translate(306, 2) scale(0.95)"><CypressSprig /></g>
+          <circle cx="356" cy="20" r="6" fill="#E5A01D" stroke="#46245D" strokeWidth="1.6" />
+          <EightPointStar x={378} y={6} scale={1.15} fill={spec.detail} />
+          <g transform="translate(418, 4)"><HangingSphere x={0} y={1} fill="#1E5338" stripe="#F7D85B" /></g>
+        </>
+      ) : (
+        <>
+          <EightPointStar x={198} y={6} scale={1.15} fill="#E5A01D" />
+          <circle cx="242" cy="18" r="6.5" fill="#A12323" stroke="#46245D" strokeWidth="1.6" />
+          <circle cx="274" cy="22" r="6.5" fill="#1E5338" stroke="#46245D" strokeWidth="1.6" />
+          <g transform="translate(306, 4)"><HangingSphere x={0} y={1} fill={spec.ribbon} stripe="#FFFEFC" /></g>
+          <circle cx="356" cy="22" r="6.5" fill="#E5A01D" stroke="#46245D" strokeWidth="1.6" />
+          <circle cx="388" cy="18" r="6.5" fill="#A12323" stroke="#46245D" strokeWidth="1.6" />
+          <EightPointStar x={418} y={6} scale={1.15} fill="#1E5338" />
+        </>
+      )}
+      {/* Wide desktop wings */}
+      <circle cx="48" cy="18" r="5.5" fill="#A12323" stroke="#46245D" strokeWidth="1.5" />
+      <EightPointStar x={86} y={7} scale={1.0} fill="#E5A01D" />
+      <circle cx="140" cy="17" r="5.5" fill="#1E5338" stroke="#46245D" strokeWidth="1.5" />
+      <circle cx="500" cy="17" r="5.5" fill="#1E5338" stroke="#46245D" strokeWidth="1.5" />
+      <EightPointStar x={534} y={7} scale={1.0} fill="#E5A01D" />
+      <circle cx="590" cy="18" r="5.5" fill="#A12323" stroke="#46245D" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function RevealObject({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 286 184" className="reveal-object-svg" aria-hidden="true">
+      {/* Cypress wreath framing the central ribbon cross & seal without obscuring cx=143 cy=99 */}
+      <circle cx="143" cy="99" r="34" fill="none" stroke="#1E5338" strokeWidth="8" strokeDasharray="7 5" opacity="0.9" />
+      <circle cx="143" cy="99" r="34" fill="none" stroke="#2D6E4C" strokeWidth="3.2" />
+      <circle cx="114" cy="80" r="3.6" fill="#A12323" stroke="#46245D" strokeWidth="1.1" />
+      <circle cx="172" cy="80" r="3.6" fill="#E5A01D" stroke="#46245D" strokeWidth="1.1" />
+      <circle cx="115" cy="120" r="3.6" fill="#E5A01D" stroke="#46245D" strokeWidth="1.1" />
+      <circle cx="172" cy="120" r="3.6" fill="#A12323" stroke="#46245D" strokeWidth="1.1" />
+      {variant !== 2 ? (
+        <>
+          <g transform="translate(220, 114)"><HangingSphere x={0} y={14} fill={spec.ribbon} stripe="#F7D85B" /></g>
+          <g transform="translate(18, 128) scale(1.05)"><CypressSprig /></g>
+          <EightPointStar x={24} y={24} scale={0.95} fill="#E5A01D" />
+          <EightPointStar x={236} y={24} scale={0.95} fill={spec.detail} />
+        </>
+      ) : (
+        <>
+          <g transform="translate(24, 116)"><HangingSphere x={0} y={12} fill="#1E5338" stripe="#F7D85B" /></g>
+          <g transform="translate(216, 124) scale(1.05)"><CypressSprig /></g>
+          <EightPointStar x={234} y={24} scale={1} fill="#A12323" />
+          <EightPointStar x={26} y={26} scale={0.9} fill="#E5A01D" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function SecretOrnament({ variant, spec }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 240 34" className="paper-secret-ornament-svg" aria-hidden="true">
+      <line x1="16" y1="17" x2="76" y2="17" stroke={spec.ribbon} strokeWidth="2" strokeLinecap="round" strokeDasharray="4 4" />
+      <line x1="164" y1="17" x2="224" y2="17" stroke={spec.ribbon} strokeWidth="2" strokeLinecap="round" strokeDasharray="4 4" />
+      <circle cx="88" cy="17" r="4.5" fill="#1E5338" />
+      <circle cx="152" cy="17" r="4.5" fill="#A12323" />
+      {variant === 1 ? (
+        <circle cx="120" cy="17" r="9" fill="#A12323" stroke="#46245D" strokeWidth="1.6" />
+      ) : (
+        <EightPointStar x={108} y={5} scale={1} fill="#E5A01D" />
+      )}
+    </svg>
+  );
+}
+
 function MiniPreview({ spec }: ThemeArtProps) {
   return (
     <svg viewBox="0 0 64 40" className="theme-mini-svg" aria-hidden="true">
       <rect x="2" y="2" width="60" height="36" rx="5" fill={spec.paper} stroke="#46245D" strokeWidth="1.4" />
-      <rect x="9" y="8" width="46" height="24" rx="3" fill="#FFFEFC" stroke={spec.ribbonAlt} strokeWidth="1.2" />
-      <path d="M9 10 L32 23 L55 10" fill="none" stroke={spec.ribbonAlt} strokeWidth="1.4" />
-      <line x1="9" y1="22" x2="55" y2="22" stroke={spec.ribbon} strokeWidth="4" />
-      <circle cx="32" cy="22" r="5" fill={spec.seal} />
-      <circle cx="15" cy="11" r="2.4" fill={spec.detail} />
-      <path d="M46 29 Q51 25 56 27" stroke="#1E5338" strokeWidth="1.9" strokeLinecap="round" fill="none" />
+      <path d="M2 8 Q18 14 32 8 Q46 14 62 8" fill="none" stroke="#1E5338" strokeWidth="1.8" />
+      <circle cx="16" cy="11" r="2.2" fill="#A12323" />
+      <circle cx="32" cy="11" r="2.2" fill="#E5A01D" />
+      <circle cx="48" cy="11" r="2.2" fill="#1E5338" />
+      {/* Hero cypress wreath & bauble */}
+      <circle cx="24" cy="23" r="9.5" fill="none" stroke="#1E5338" strokeWidth="4" strokeDasharray="3.5 2" />
+      <circle cx="24" cy="23" r="4" fill="#A12323" stroke="#46245D" strokeWidth="1" />
+      <circle cx="46" cy="23" r="6.5" fill={spec.ribbon} stroke="#46245D" strokeWidth="1.2" />
+      <path d="M40.5 23 Q46 26 51.5 23" fill="none" stroke="#F7D85B" strokeWidth="1.4" />
+      <rect x="44" y="14.5" width="4" height="2.2" fill="#E5A01D" stroke="#46245D" strokeWidth="0.9" />
     </svg>
   );
 }
@@ -195,6 +282,9 @@ function MiniPreview({ spec }: ThemeArtProps) {
 export const NavidadArt: ThemeArtModule = {
   EnvelopeOverlay,
   CornerMotifs,
+  HeaderBand,
+  RevealObject,
+  SecretOrnament,
   CardMotif,
   SealEmblem,
   MiniPreview,

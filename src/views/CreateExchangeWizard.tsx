@@ -6,7 +6,7 @@ import { useOptionalRealData } from "@/context/RealDataContext";
 import { newRequestId } from "@/lib/request-id";
 import { PaperIllustration } from "@/components/PaperIllustration";
 import { ThemePicker } from "@/components/ThemePicker";
-import { ThemeCornerMotifs } from "@/components/themes";
+import { ThemeHeaderBand } from "@/components/themes";
 import type { ThemeKey, Currency } from "@/types";
 import { inferThemeFromDate, THEME_CONFIG, themeVariantForId } from "@/lib/theme";
 import {
@@ -423,11 +423,12 @@ export function CreateExchangeWizard() {
           aria-label="Vista previa del tema"
           data-theme={theme}
         >
-          <ThemeCornerMotifs
-            theme={theme}
-            variant={themeVariantForId(name.trim() || "preview")}
-            surface="join"
-          />
+          <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+            <ThemeHeaderBand
+              theme={theme}
+              variant={themeVariantForId(name.trim() || "preview")}
+            />
+          </div>
           <div className="preview-pin" aria-hidden="true" />
           <p>Hay un papelito para tu gente.</p>
           <PaperIllustration

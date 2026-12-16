@@ -136,16 +136,65 @@ function SealEmblem({ ink = "#FFFEFC" }: { ink?: string }) {
   );
 }
 
+function HeaderBand({ variant }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 640 36" className="theme-header-band-svg" aria-hidden="true">
+      <line x1="20" y1="18" x2="620" y2="18" stroke="#D99D1E" strokeWidth="1.8" strokeDasharray="3 7" />
+      <BurstStar cx={206} cy={18} r={14} color="#D99D1E" />
+      <g transform="translate(244, 5) scale(0.88)"><ToastFlute x={0} y={0} tilt={8} /><ToastFlute x={16} y={2} tilt={-8} /></g>
+      <MidnightClock cx={320} cy={18} r={15} />
+      <BurstStar cx={380} cy={18} r={13} color={variant === 1 ? "#232B66" : "#5B2B78"} />
+      <MidnightClock cx={432} cy={18} r={14} />
+      {/* Desktop wings */}
+      <MidnightClock cx={80} cy={18} r={14} />
+      <BurstStar cx={142} cy={18} r={12} color="#232B66" />
+      <BurstStar cx={498} cy={18} r={12} color="#5B2B78" />
+      <g transform="translate(546, 5) scale(0.88)"><ToastFlute x={0} y={0} tilt={8} /><ToastFlute x={16} y={2} tilt={-8} /></g>
+    </svg>
+  );
+}
+
+function RevealObject({ variant }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 286 184" className="reveal-object-svg" aria-hidden="true">
+      <MidnightClock cx={58} cy={132} r={24} />
+      <g transform="translate(212, 114) scale(1.1)">
+        <ToastFlute x={0} y={6} tilt={12} />
+        <ToastFlute x={22} y={8} tilt={-14} />
+      </g>
+      <BurstStar cx={242} cy={32} r={15} color={variant === 1 ? "#232B66" : "#D99D1E"} />
+      <BurstStar cx={42} cy={32} r={13} color="#D99D1E" />
+    </svg>
+  );
+}
+
+function SecretOrnament({ variant }: ThemeArtProps) {
+  return (
+    <svg viewBox="0 0 240 34" className="paper-secret-ornament-svg" aria-hidden="true">
+      <line x1="18" y1="17" x2="72" y2="17" stroke="#D99D1E" strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" />
+      <line x1="168" y1="17" x2="222" y2="17" stroke="#D99D1E" strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" />
+      <BurstStar cx={88} cy={17} r={10} color="#D99D1E" />
+      {variant === 2 ? (
+        <g transform="translate(106, 2) scale(0.85)"><ToastFlute x={0} y={4} tilt={8} /><ToastFlute x={18} y={6} tilt={-8} /></g>
+      ) : (
+        <MidnightClock cx={120} cy={17} r={14} />
+      )}
+      <BurstStar cx={152} cy={17} r={10} color="#232B66" />
+    </svg>
+  );
+}
+
 function MiniPreview({ spec }: ThemeArtProps) {
   return (
     <svg viewBox="0 0 64 40" className="theme-mini-svg" aria-hidden="true">
       <rect x="2" y="2" width="60" height="36" rx="5" fill={spec.paper} stroke="#232B66" strokeWidth="1.4" />
-      <rect x="9" y="8" width="46" height="24" rx="3" fill="#FFFEFC" stroke={spec.ribbonAlt} strokeWidth="1.2" />
-      <line x1="9" y1="21" x2="55" y2="21" stroke={spec.ribbon} strokeWidth="4" />
-      <circle cx="32" cy="21" r="5" fill={spec.seal} />
-      <circle cx="15" cy="12" r="2.2" fill="#D99D1E" />
-      <circle cx="49" cy="12" r="2.2" fill="#D99D1E" />
-      <circle cx="49" cy="29" r="2.2" fill="#232B66" />
+      {/* Hero midnight clock + clinking flute & gold starburst */}
+      <MidnightClock cx={21} cy={20} r={11.5} />
+      <g transform="translate(38, 12) scale(0.68)">
+        <ToastFlute x={0} y={0} tilt={8} />
+        <ToastFlute x={12} y={2} tilt={-10} />
+      </g>
+      <BurstStar cx={52} cy={10} r={5.5} color="#D99D1E" />
     </svg>
   );
 }
@@ -153,6 +202,9 @@ function MiniPreview({ spec }: ThemeArtProps) {
 export const AnoNuevoArt: ThemeArtModule = {
   EnvelopeOverlay,
   CornerMotifs,
+  HeaderBand,
+  RevealObject,
+  SecretOrnament,
   CardMotif,
   SealEmblem,
   MiniPreview,

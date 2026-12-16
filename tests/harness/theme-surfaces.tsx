@@ -6,13 +6,16 @@ import { createRoot } from "react-dom/client";
 import "@/app/globals.css";
 import "@/app/paper.css";
 import "@/app/workshop.css";
-import "@/app/themes.css";
+import "@/app/themes-tokens.css";
+import "@/app/themes-app.css";
+import "@/app/themes-reveal.css";
+import "@/app/themes-public.css";
 import { JoinInvitationCard } from "@/components/JoinInvitationCard";
 import { PersonalPapelito } from "@/components/PersonalPapelito";
 import { RibbonReveal } from "@/components/RibbonReveal";
 import { PaperIllustration } from "@/components/PaperIllustration";
 import { ThemePicker } from "@/components/ThemePicker";
-import { ThemeCornerMotifs, ThemeSealEmblem } from "@/components/themes";
+import { ThemeHeaderBand, ThemeSealEmblem } from "@/components/themes";
 import {
   THEME_CONFIG,
   THEME_KEYS,
@@ -44,6 +47,7 @@ function parseVariant(raw: string | null): ThemeVariant {
 const theme: ThemeKey = normalizeThemeKey(params.get("theme"));
 const variant: ThemeVariant = parseVariant(params.get("variant"));
 const mode = params.get("mode") ?? "all";
+const extraThemes = params.get("extraThemes") !== "0";
 
 function makeAssignment(targetTheme: ThemeKey, reveal = false): Assignment {
   return {
@@ -130,7 +134,9 @@ function SurfaceShowcase({ targetTheme, targetVariant }: { targetTheme: ThemeKey
           style={{ padding: 0, minHeight: "auto", background: "transparent" }}
         >
           <header className="exchange-invitation">
-            <ThemeCornerMotifs theme={targetTheme} variant={targetVariant} surface="header" />
+            <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+              <ThemeHeaderBand theme={targetTheme} variant={targetVariant} />
+            </div>
             <div>
               <p className="workshop-step">{meta.phrases.detailKickerDrawn}</p>
               <h1>Celebración {meta.shortLabel}</h1>
@@ -220,7 +226,13 @@ function SurfaceShowcase({ targetTheme, targetVariant }: { targetTheme: ThemeKey
 
       {mode === "all" && (
         <div data-surface="picker" className="workshop-sheet" style={{ margin: 0 }}>
-          <ThemePicker value={targetTheme} onChange={() => undefined} legend="Elegí un tema" labelMode="full" />
+          <ThemePicker
+            value={targetTheme}
+            onChange={() => undefined}
+            legend="Elegí un tema"
+            labelMode="full"
+            extraThemesEnabled={extraThemes}
+          />
         </div>
       )}
     </div>
@@ -254,13 +266,15 @@ function VariantsSheet({ targetThemes }: { targetThemes: ThemeKey[] }) {
                       border: "1.5px solid var(--occasion-border)",
                       borderTop: "6px solid var(--occasion-ribbon)",
                       borderRadius: "10px",
-                      padding: "32px 14px 14px",
+                      padding: "42px 14px 14px",
                       boxShadow: "4px 5px 0 var(--occasion-shadow)",
                       display: "grid",
                       gap: "10px",
                     }}
                   >
-                    <ThemeCornerMotifs theme={t} variant={v} surface="header" />
+                    <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+                      <ThemeHeaderBand theme={t} variant={v} />
+                    </div>
                     <div style={{ position: "relative", zIndex: 1, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span className="join-theme-badge" style={{ margin: 0 }}>v{v} · {spec.name}</span>
                       <span

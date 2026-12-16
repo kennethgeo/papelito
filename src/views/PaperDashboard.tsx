@@ -6,9 +6,9 @@ import { useOptionalRealData } from '@/context/RealDataContext';
 import { buildDashboard, type DashboardItem } from '@/lib/dashboard/next-action';
 import { getCostaRicaTodayDate } from '@/lib/date/costa-rica';
 import { PaperIllustration } from '@/components/PaperIllustration';
-import { ThemeCardMotif, ThemeCornerMotifs } from '@/components/themes';
+import { ThemeCardMotif, ThemeHeaderBand, ThemeSealEmblem } from '@/components/themes';
 import { InstallGuide } from '@/components/InstallGuide';
-import { themeVariantForId } from '@/lib/theme';
+import { getThemeVariant, themeVariantForId } from '@/lib/theme';
 
 type RoleFilter = 'todos' | 'organizo' | 'invitaron';
 
@@ -37,6 +37,7 @@ function ExchangeCard({ item, onOpen }: { item: DashboardItem; onOpen: () => voi
   const role = exchange.isCurrentUserOrganizer ? 'Organizás' : `Te invitó ${exchange.organizerName}`;
   const unopened = action.kind === 'open_paper';
   const variant = themeVariantForId(exchange.id);
+  const spec = getThemeVariant(exchange.selectedTheme, exchange.id, variant);
   return (
     <button
       className={`paper-invitation paper-invitation--${exchange.selectedTheme} occasion-${exchange.selectedTheme} theme-variant-${variant}${unopened ? ' paper-invitation--unopened' : ''}`}
@@ -46,7 +47,13 @@ function ExchangeCard({ item, onOpen }: { item: DashboardItem; onOpen: () => voi
       onClick={onOpen}
     >
       <ThemeCardMotif theme={exchange.selectedTheme} variant={variant} />
-      <span className="paper-date-stamp" aria-hidden="true"><strong>{date.day}</strong><span>{date.month}</span></span>
+      <span className="paper-date-stamp" aria-hidden="true">
+        <span className="paper-date-emblem">
+          <ThemeSealEmblem theme={exchange.selectedTheme} ink={spec.sealInk} />
+        </span>
+        <strong>{date.day}</strong>
+        <span>{date.month}</span>
+      </span>
       <span className="paper-invitation-body">
         <strong>{exchange.name}</strong>
         <span className="paper-invitation-meta">{role} · {people}</span>
@@ -116,7 +123,9 @@ export function PaperDashboard() {
                   data-theme-variant={envelopeVariant}
                   aria-label="Tu papelito sin abrir"
                 >
-                  <ThemeCornerMotifs theme={envelope.selectedTheme} variant={envelopeVariant} surface="header" />
+                  <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+                    <ThemeHeaderBand theme={envelope.selectedTheme} variant={envelopeVariant} exchangeId={envelope.id} />
+                  </div>
                   <div className="paper-envelope-art">
                     <PaperIllustration theme={envelope.selectedTheme} exchangeId={envelope.id} />
                   </div>

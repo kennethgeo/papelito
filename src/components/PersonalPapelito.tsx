@@ -7,8 +7,10 @@ import { formatEventDate, formatMoney } from "@/lib/event-dates";
 import { ideasElsewhere } from "@/lib/exchange-settings";
 import { getThemeMeta, getThemeVariant, normalizeThemeKey, type ThemeVariant } from "@/lib/theme";
 import type { PersonalLinkPreview, PersonalPapelito as Papelito } from "@/lib/repositories/personal-links";
+import "@/app/themes-tokens.css";
+import "@/app/themes-public.css";
 import { PaperIllustration } from "./PaperIllustration";
-import { ThemeCornerMotifs, ThemeSealEmblem } from "./themes";
+import { ThemeHeaderBand, ThemeSealEmblem } from "./themes";
 
 const TOKEN = /^[0-9a-f]{64}$/;
 const TASTES = [
@@ -195,7 +197,9 @@ export function PersonalPapelito({
         data-theme={themeKey}
         data-theme-variant={variant}
       >
-        <ThemeCornerMotifs theme={themeKey} variant={variant} surface="personal" />
+        <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+          <ThemeHeaderBand theme={themeKey} variant={variant} />
+        </div>
         <span className="join-theme-badge">{meta.label}</span>
         <p className="workshop-step">{preview.exchangeName}</p>
         <h1>Este intercambio ya terminó.</h1>
@@ -210,7 +214,9 @@ export function PersonalPapelito({
         data-theme={themeKey}
         data-theme-variant={variant}
       >
-        <ThemeCornerMotifs theme={themeKey} variant={variant} surface="personal" />
+        <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+          <ThemeHeaderBand theme={themeKey} variant={variant} />
+        </div>
         <span className="join-theme-badge">{meta.label}</span>
         <p className="workshop-step">{preview.exchangeName}</p>
         <h1>Hola, {preview.alias}.</h1>
@@ -235,7 +241,9 @@ export function PersonalPapelito({
       data-theme={themeKey}
       data-theme-variant={variant}
     >
-      <ThemeCornerMotifs theme={themeKey} variant={variant} surface="personal" />
+      <div className="theme-motifs theme-motifs--header-band" aria-hidden="true">
+        <ThemeHeaderBand theme={themeKey} variant={variant} />
+      </div>
       <span className="join-theme-badge">{meta.label}</span>
       <p className="workshop-step">{preview.exchangeName}</p>
       <h1>Hola, {preview.alias}.</h1>
