@@ -9,6 +9,8 @@ export type ExchangeStageKey =
   | 'enrolling'
   | 'ready_to_draw'
   | 'budget_poll_open'
+  | 'checking_budget_poll'
+  | 'budget_poll_unknown'
   | 'waiting_draw'
   | 'paper_ready'
   | 'paper_open'
@@ -26,6 +28,7 @@ export type StageActionKind =
   | 'invite'
   | 'prepare_draw'
   | 'close_budget_poll'
+  | 'retry_budget_poll'
   | 'change_deadline'
   | 'close_group'
   | 'check_access';
@@ -53,11 +56,12 @@ function stage(key: ExchangeStageKey, label: string, title: string, detail: stri
 /** What only the exchange page knows, read apart from the group's data. */
 export interface StageContext {
   /**
-   * The budget poll is still open while «Encuesta de presupuesto y
-   * asistencia» is on. The server rejects a draw in that state, so the page
-   * never offers one until the poll is closed or that part is turned off.
+   * The budget poll, as far as the page knows. The server rejects a draw
+   * while it is open and «Encuesta de presupuesto y asistencia» is on, so the
+   * draw is offered only when the answer is «none» (no poll, closed, or that
+   * part off): never while the read is on its way («checking») or failed.
    */
-  budgetPollOpen?: boolean;
+  budgetPoll?: 'none' | 'open' | 'checking' | 'failed';
 }
 
 /**
@@ -107,10 +111,15 @@ export function exchangeStage(exchange: Exchange, today: string, context: StageC
     const deadlineDays = daysUntil(exchange.registrationDeadline, today);
     const expired = deadlineDays !== null && deadlineDays < 0;
     const rule = `Para sortear hacen falta al menos ${required} personas aprobadas.`;
-    // With enough people, an open budget poll is what stands between the group and the draw.
-    const pollStage = stage('budget_poll_open', 'Encuesta abierta', 'Falta cerrar la encuesta de presupuesto.', 'Para sortear, cerrá la encuesta y elegí el presupuesto. Mientras siga abierta, el sorteo no se puede hacer.', { kind: 'close_budget_poll', label: 'Ir a la encuesta' });
+    // With enough people, the budget poll decides whether the draw can be offered.
+    const poll = context.budgetPoll ?? 'none';
+    const pollStage =
+      poll === 'open' ? stage('budget_poll_open', 'Encuesta abierta', 'Falta cerrar la encuesta de presupuesto.', 'Para sortear, cerrá la encuesta y elegí el presupuesto. Mientras siga abierta, el sorteo no se puede hacer.', { kind: 'close_budget_poll', label: 'Ir a la encuesta' })
+      : poll === 'checking' ? stage('checking_budget_poll', 'Revisando', 'Revisando la encuesta de presupuesto…', 'Antes de ofrecer el sorteo confirmamos que no quede una encuesta abierta.')
+      : poll === 'failed' ? stage('budget_poll_unknown', 'Sin confirmar', 'No pudimos revisar la encuesta de presupuesto.', 'Sin saber si sigue abierta, el sorteo queda en pausa. Volvé a intentar cuando tengas conexión.', { kind: 'retry_budget_poll', label: 'Volver a intentar' })
+      : null;
     if (owner) {
-      if (next.kind === 'review_requests' && missing <= 0 && context.budgetPollOpen) {
+      if (next.kind === 'review_requests' && missing <= 0 && pollStage) {
         return { ...pollStage, secondary: { kind: 'review_requests', label: next.text } };
       }
       if (next.kind === 'review_requests') {
@@ -124,7 +133,7 @@ export function exchangeStage(exchange: Exchange, today: string, context: StageC
           ? stage('enrolling', 'Inscripción vencida', missingTitle(missing), `La inscripción cerró sin el grupo completo. Podés mover el cierre e invitar a más personas. ${rule}`, { kind: 'change_deadline', label: 'Cambiar el cierre de inscripción' })
           : stage('enrolling', 'Inscribiéndose', missingTitle(missing), rule, { kind: 'invite', label: 'Invitar personas' });
       }
-      if (context.budgetPollOpen) return pollStage;
+      if (pollStage) return pollStage;
       return stage('ready_to_draw', 'Listo para sortear', 'Ya pueden sortear.', 'Revisá quiénes participan y repartí los papelitos cuando el grupo esté completo.', { kind: 'prepare_draw', label: 'Preparar sorteo' });
     }
     if (ideasOn && next.kind === 'add_wishes') {

@@ -1092,3 +1092,67 @@ test.describe("ideas del grupo con lectura controlada", () => {
     expect(reads).toBe(7);
   });
 });
+
+test.describe("encuesta con lectura controlada", () => {
+  // Sin service worker, la lectura de la encuesta de la demo pasa por la red que controla la prueba.
+  test.use({ serviceWorkers: "block" });
+
+  test("encuesta: mientras se consulta o si falla, la etapa no ofrece el sorteo y deja reintentar", async ({ page }) => {
+    type Reply = { abort?: boolean; status?: number; hold?: Promise<void> };
+    const replies: Reply[] = [];
+    let reads = 0;
+    await page.route("**/demo-data/encuestas.json", async (route) => {
+      reads++;
+      const reply: Reply = replies.shift() ?? {};
+      if (reply.hold) await reply.hold;
+      if (reply.abort) return route.abort("failed");
+      await route.fulfill({ status: reply.status ?? 200, contentType: "application/json", body: "{}" });
+    });
+    const held = () => { let release!: () => void; const hold = new Promise<void>((resolve) => { release = resolve; }); return { hold, release }; };
+    const stage = page.locator(".stage-card");
+    const drawOffered = page.getByRole("button", { name: "Preparar sorteo", exact: true });
+
+    // Respuesta demorada: «Revisando…», nunca «Listo para sortear» ni el botón del sorteo.
+    const slow = held();
+    replies.push({ hold: slow.hold });
+    await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+    await expect(page.getByRole("heading", { name: "Revisando la encuesta de presupuesto…" })).toBeVisible();
+    await expect(stage).toHaveAttribute("aria-busy", "true");
+    await expect(stage).not.toContainText("Listo para sortear");
+    await expect(page.getByRole("heading", { name: "Ya pueden sortear." })).toHaveCount(0);
+    await expect(drawOffered).toHaveCount(0);
+    slow.release();
+    await expect(stage).toContainText("Listo para sortear");
+    await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+
+    // Lectura fallida: lo dice, no ofrece el sorteo y permite reintentar.
+    replies.push({ abort: true });
+    await openDemoExchange(page, "Secret Santa de la Oficina - TecnoCR");
+    await expect(page.getByRole("heading", { name: "No pudimos revisar la encuesta de presupuesto." })).toBeVisible();
+    await expect(stage).toContainText("Sin confirmar");
+    await expect(drawOffered).toHaveCount(0);
+    await expect(page.locator(".budget-sheet").getByRole("alert")).toContainText("No pudimos revisar la encuesta de presupuesto");
+    const retrying = held();
+    replies.push({ hold: retrying.hold });
+    await stage.getByRole("button", { name: "Volver a intentar", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Revisando la encuesta de presupuesto…" })).toBeVisible();
+    await expect(drawOffered).toHaveCount(0);
+    retrying.release();
+    await expect(stage).toContainText("Listo para sortear");
+    await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+
+    // Error del servidor con solicitudes pendientes: reintentar primero y la revisión sigue a mano.
+    replies.push({ status: 503 });
+    await openDemoExchange(page, "Generación 2015 del colegio");
+    await expect(page.getByRole("heading", { name: "No pudimos revisar la encuesta de presupuesto." })).toBeVisible();
+    await expect(drawOffered).toHaveCount(0);
+    await stage.getByRole("button", { name: "Revisar 3 solicitudes", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Aprobar a Sofía C.", exact: true })).toBeFocused();
+    // El reintento desde la sección de la encuesta también funciona.
+    await page.locator(".budget-sheet").getByRole("button", { name: "Volver a intentar", exact: true }).click();
+    await expect(stage).toContainText("Listo para sortear");
+    await expect(stage.getByRole("button", { name: "Revisar 3 solicitudes", exact: true })).toBeVisible();
+    await expect(stage.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeVisible();
+    expect(reads).toBe(5);
+  });
+});

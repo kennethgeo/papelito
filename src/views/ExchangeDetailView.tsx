@@ -162,9 +162,13 @@ export function ExchangeDetailView() {
   const ex = exchange;
   const settings = ex.settings ?? DEFAULT_EXCHANGE_SETTINGS;
   const today = getCostaRicaTodayDate();
-  // The server rejects a draw while the poll is open and «Encuesta de presupuesto y asistencia» is on.
-  const pollBlocksDraw = settings.gathering && ex.status === "inscripcion_abierta" && !!budgetPoll.poll && !budgetPoll.poll.closed;
-  const stage = exchangeStage(ex, today, { budgetPollOpen: pollBlocksDraw });
+  // The server rejects a draw while the poll is open and «Encuesta de presupuesto y asistencia» is on;
+  // while the answer is on its way or failed, it is unknown, and the draw waits too.
+  const pollForStage = budgetPoll.status === "checking" || budgetPoll.status === "failed"
+    ? budgetPoll.status
+    : budgetPoll.poll && !budgetPoll.poll.closed ? "open" : "none";
+  const pollBlocksDraw = settings.gathering && ex.status === "inscripcion_abierta" && pollForStage !== "none";
+  const stage = exchangeStage(ex, today, { budgetPoll: settings.gathering && ex.status === "inscripcion_abierta" ? pollForStage : "none" });
   const togglePurchased = (wishId: string) =>
     real ? real.toggleWishPurchased(ex.id, wishId) : demo?.toggleWishPurchased(ex.id, wishId);
   const approved = ex.participants.filter(
@@ -328,6 +332,9 @@ export function ExchangeDetailView() {
         return;
       case "close_budget_poll":
         if (!revealControl(POLL_CONTROL_ID)) revealControl(POLL_SECTION_ID);
+        return;
+      case "retry_budget_poll":
+        budgetPoll.retry();
         return;
       case "check_access":
         void real?.refreshNow();

@@ -26,7 +26,7 @@ export function ExchangeStageCard({
   children?: ReactNode;
 }) {
   return (
-    <section className="workshop-sheet stage-card" aria-labelledby="stage-title" data-stage={stage.key}>
+    <section className="workshop-sheet stage-card" aria-labelledby="stage-title" aria-busy={stage.key === "checking_budget_poll"} data-stage={stage.key}>
       <p className="stage-stamp">
         <span className="visually-hidden">Etapa: </span>
         {stage.label}

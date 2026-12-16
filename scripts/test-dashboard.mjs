@@ -382,18 +382,31 @@ assert.deepEqual([st.action?.kind, st.action?.label, st.secondary?.kind], ["revi
 st = stageOf({ participants: people(1, 2), participantCount: 1, pendingRequestCount: 2 }, organizer);
 assert.deepEqual([st.action?.kind, st.secondary], ["review_requests", undefined], "sin gente suficiente no se ofrece sortear");
 // Encuesta de presupuesto abierta: el servidor rechaza el sorteo, así que la etapa lleva a cerrarla.
-const withPoll = (over, open = true) => exchangeStage(organizer(over), TODAY, { budgetPollOpen: open });
+const withPoll = (over, poll = "open") => exchangeStage(organizer(over), TODAY, { budgetPoll: poll });
 st = withPoll({ participants: people(4), participantCount: 4 });
 assert.deepEqual([st.key, st.label, st.title, st.action?.kind, st.action?.label, st.secondary], ["budget_poll_open", "Encuesta abierta", "Falta cerrar la encuesta de presupuesto.", "close_budget_poll", "Ir a la encuesta", undefined]);
 st = withPoll({ participants: people(4, 3), participantCount: 4, pendingRequestCount: 3 });
 assert.deepEqual([st.action?.kind, st.secondary?.kind, st.secondary?.label], ["close_budget_poll", "review_requests", "Revisar 3 solicitudes"], "las solicitudes siguen a mano");
 for (const candidate of [st, withPoll({ participants: people(4), participantCount: 4 })])
   assert.ok(candidate.action?.kind !== "prepare_draw" && candidate.secondary?.kind !== "prepare_draw", "con la encuesta abierta no se ofrece sortear");
-st = withPoll({ participants: people(4), participantCount: 4 }, false);
+st = withPoll({ participants: people(4), participantCount: 4 }, "none");
 assert.deepEqual([st.key, st.action?.kind], ["ready_to_draw", "prepare_draw"], "al cerrar la encuesta o apagar la reunión vuelve «Preparar sorteo»");
 st = withPoll({ participants: people(1), participantCount: 1 });
 assert.deepEqual([st.title, st.action?.kind], ["Faltan 2 para sortear.", "invite"], "sin gente suficiente, invitar sigue primero");
-assert.equal(exchangeStage(make({ participants: people(4), myWishCount: 1 }), TODAY, { budgetPollOpen: true }).key, "waiting_draw", "quien participa no ve acciones de quien organiza");
+assert.equal(exchangeStage(make({ participants: people(4), myWishCount: 1 }), TODAY, { budgetPoll: "open" }).key, "waiting_draw", "quien participa no ve acciones de quien organiza");
+// Sin respuesta todavía o con la lectura fallida no se sabe si la encuesta sigue abierta: nunca «Listo para sortear».
+st = withPoll({ participants: people(4), participantCount: 4 }, "checking");
+assert.deepEqual([st.key, st.label, st.title, st.action, st.secondary], ["checking_budget_poll", "Revisando", "Revisando la encuesta de presupuesto…", null, undefined]);
+st = withPoll({ participants: people(4), participantCount: 4 }, "failed");
+assert.deepEqual([st.key, st.label, st.action?.kind, st.action?.label], ["budget_poll_unknown", "Sin confirmar", "retry_budget_poll", "Volver a intentar"]);
+for (const unknown of ["checking", "failed"]) {
+  const pending = withPoll({ participants: people(4, 3), participantCount: 4, pendingRequestCount: 3 }, unknown);
+  assert.equal(pending.secondary?.kind, "review_requests", `${unknown}: las solicitudes siguen a mano`);
+  for (const candidate of [pending, withPoll({ participants: people(4), participantCount: 4 }, unknown)]) {
+    assert.notEqual(candidate.label, "Listo para sortear");
+    assert.ok(candidate.action?.kind !== "prepare_draw" && candidate.secondary?.kind !== "prepare_draw", `${unknown}: no se ofrece sortear`);
+  }
+}
 st = stageOf({ participants: people(1), registrationDeadline: "2026-11-01" }, organizer);
 assert.deepEqual([st.label, st.action?.kind], ["Inscripción vencida", "change_deadline"]);
 
