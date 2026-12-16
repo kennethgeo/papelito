@@ -95,6 +95,7 @@ export const VERSIONED_MIGRATIONS = [
   { name: '20261106_organization.sql', columns: { exchange_organization: ['exchange_id','capacity','rules','rules_version','revision','updated_at'],exchange_attendance:['exchange_id','user_id','response','updated_at'],exchange_waitlist:['exchange_id','user_id','queued_at'],memberships:['rules_read_version','rules_read_at'] } },
   { name: '20261113_represented_personal_links.sql', columns: { profiles: ['represented_access'], represented_access_links: ['id', 'represented_user_id', 'token_hash', 'created_at', 'revoked_at', 'first_opened_at', 'last_opened_at', 'open_count'] } },
   { name: '20261211_exchange_settings.sql', columns: { exchange_settings: ['exchange_id', 'level', 'ideas_enabled', 'ideas_public', 'ideas_note', 'tastes_enabled', 'messages_enabled', 'gathering_enabled', 'revision', 'change_notice', 'change_notice_at', 'updated_at'] } },
+  { name: '20261216_exchange_themes.sql', columns: { exchanges: ['suggested_theme', 'selected_theme', 'manual_theme_override'] } },
 ];
 
 export async function applyVersionedMigrations(client, migrations = VERSIONED_MIGRATIONS) {

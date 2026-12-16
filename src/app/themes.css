@@ -215,6 +215,212 @@
   --occasion-pattern-size: 24px 24px;
 }
 
+.occasion-dia_madre {
+  --occasion: #8B2246;
+  --occasion-paper: #FDF5F1;
+  --occasion-paper-alt: #FAE2E8;
+  --occasion-ribbon: #9B2D52;
+  --occasion-ribbon-alt: #2C5E44;
+  --occasion-seal: #8B2246;
+  --occasion-seal-ink: #FFFEFC;
+  --occasion-detail: #C58822;
+  --occasion-badge-bg: #FAE2E8;
+  --occasion-badge-ink: #8B2246;
+  --occasion-border: #CE89A0;
+  --occasion-shadow: #F3D9E0;
+  --occasion-pattern:
+    radial-gradient(circle at 18px 18px, rgba(155, 45, 82, 0.06) 2.5px, transparent 3px),
+    radial-gradient(circle at 46px 38px, rgba(44, 94, 68, 0.06) 2px, transparent 2.5px);
+  --occasion-pattern-size: 60px 56px;
+}
+
+.occasion-dia_madre.theme-variant-1 {
+  --occasion: #7B3455;
+  --occasion-paper: #FAF2F6;
+  --occasion-paper-alt: #EFE2F5;
+  --occasion-ribbon: #7B3455;
+  --occasion-ribbon-alt: #2C5E44;
+  --occasion-seal: #9B2D52;
+  --occasion-badge-bg: #EFE2F5;
+  --occasion-badge-ink: #7B3455;
+  --occasion-border: #BF95BB;
+  --occasion-shadow: #EADBF0;
+  --occasion-pattern:
+    linear-gradient(135deg, rgba(123, 52, 85, 0.045) 0 10px, transparent 10px 24px);
+  --occasion-pattern-size: auto;
+}
+
+.occasion-dia_madre.theme-variant-2 {
+  --occasion: #2C5E44;
+  --occasion-paper: #F4F7F2;
+  --occasion-paper-alt: #E3EFE5;
+  --occasion-ribbon: #2C5E44;
+  --occasion-ribbon-alt: #8B2246;
+  --occasion-seal: #2C5E44;
+  --occasion-badge-bg: #E3EFE5;
+  --occasion-badge-ink: #2C5E44;
+  --occasion-border: #87AF94;
+  --occasion-shadow: #DDEADC;
+  --occasion-pattern:
+    repeating-linear-gradient(145deg, rgba(44, 94, 68, 0.045) 0 2px, transparent 2px 18px);
+  --occasion-pattern-size: auto;
+}
+
+.occasion-fiestas_patrias {
+  --occasion: #143B7B;
+  --occasion-paper: #F6F8FC;
+  --occasion-paper-alt: #E2EAF8;
+  --occasion-ribbon: #9E1B28;
+  --occasion-ribbon-alt: #143B7B;
+  --occasion-seal: #143B7B;
+  --occasion-seal-ink: #FFFEFC;
+  --occasion-detail: #B87A14;
+  --occasion-badge-bg: #E2EAF8;
+  --occasion-badge-ink: #143B7B;
+  --occasion-border: #8DA9D8;
+  --occasion-shadow: #DCE5F5;
+  --occasion-pattern:
+    linear-gradient(90deg, rgba(20, 59, 123, 0.04) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(158, 27, 40, 0.04) 1px, transparent 1px);
+  --occasion-pattern-size: 28px 28px;
+}
+
+.occasion-fiestas_patrias.theme-variant-1 {
+  --occasion: #9E1B28;
+  --occasion-paper: #FDF6F7;
+  --occasion-paper-alt: #FADEE1;
+  --occasion-ribbon: #9E1B28;
+  --occasion-ribbon-alt: #143B7B;
+  --occasion-seal: #9E1B28;
+  --occasion-badge-bg: #FADEE1;
+  --occasion-badge-ink: #9E1B28;
+  --occasion-border: #D28F96;
+  --occasion-shadow: #F4D5D9;
+  --occasion-pattern:
+    radial-gradient(circle at 14px 16px, rgba(20, 59, 123, 0.07) 2px, transparent 2.5px),
+    radial-gradient(circle at 40px 32px, rgba(158, 27, 40, 0.07) 2px, transparent 2.5px);
+  --occasion-pattern-size: 54px 48px;
+}
+
+.occasion-fiestas_patrias.theme-variant-2 {
+  --occasion: #143B7B;
+  --occasion-paper: #F5F7FA;
+  --occasion-paper-alt: #F6EAD2;
+  --occasion-ribbon: #7A4F0B;
+  --occasion-ribbon-alt: #143B7B;
+  --occasion-seal: #143B7B;
+  --occasion-badge-bg: #F6EAD2;
+  --occasion-badge-ink: #7A4F0B;
+  --occasion-border: #C2A46D;
+  --occasion-shadow: #EDE0C7;
+  --occasion-pattern:
+    repeating-linear-gradient(135deg, rgba(184, 122, 20, 0.05) 0 12px, transparent 12px 26px);
+  --occasion-pattern-size: auto;
+}
+
+.occasion-oficina {
+  --occasion: #1B4D5C;
+  --occasion-paper: #F2F7F8;
+  --occasion-paper-alt: #DDECEF;
+  --occasion-ribbon: #1B4D5C;
+  --occasion-ribbon-alt: #7A3E12;
+  --occasion-seal: #2A4D3E;
+  --occasion-seal-ink: #FFFEFC;
+  --occasion-detail: #D69A1E;
+  --occasion-badge-bg: #DDECEF;
+  --occasion-badge-ink: #1B4D5C;
+  --occasion-border: #8EB2BB;
+  --occasion-shadow: #D8E7EA;
+  --occasion-pattern:
+    linear-gradient(0deg, rgba(27, 77, 92, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(27, 77, 92, 0.045) 1px, transparent 1px);
+  --occasion-pattern-size: 24px 24px;
+}
+
+.occasion-oficina.theme-variant-1 {
+  --occasion: #7A3E12;
+  --occasion-paper: #F9F5EE;
+  --occasion-paper-alt: #F6E7D5;
+  --occasion-ribbon: #7A3E12;
+  --occasion-ribbon-alt: #1B4D5C;
+  --occasion-seal: #7A3E12;
+  --occasion-badge-bg: #F6E7D5;
+  --occasion-badge-ink: #7A3E12;
+  --occasion-border: #C49B74;
+  --occasion-shadow: #EFE0CE;
+  --occasion-pattern:
+    repeating-linear-gradient(0deg, rgba(122, 62, 18, 0.045) 0 1px, transparent 1px 22px);
+  --occasion-pattern-size: auto;
+}
+
+.occasion-oficina.theme-variant-2 {
+  --occasion: #2A4D3E;
+  --occasion-paper: #F4F6F9;
+  --occasion-paper-alt: #E1ECE5;
+  --occasion-ribbon: #2A4D3E;
+  --occasion-ribbon-alt: #1B4D5C;
+  --occasion-seal: #2A4D3E;
+  --occasion-badge-bg: #E1ECE5;
+  --occasion-badge-ink: #2A4D3E;
+  --occasion-border: #8CA99D;
+  --occasion-shadow: #DCE7DF;
+  --occasion-pattern:
+    radial-gradient(circle at 12px 12px, rgba(42, 77, 62, 0.07) 1.5px, transparent 2px);
+  --occasion-pattern-size: 24px 24px;
+}
+
+.occasion-ano_nuevo {
+  --occasion: #232B66;
+  --occasion-paper: #FAF7EE;
+  --occasion-paper-alt: #F4E9CC;
+  --occasion-ribbon: #232B66;
+  --occasion-ribbon-alt: #704C04;
+  --occasion-seal: #232B66;
+  --occasion-seal-ink: #FFFEFC;
+  --occasion-detail: #D99D1E;
+  --occasion-badge-bg: #E5E8FA;
+  --occasion-badge-ink: #232B66;
+  --occasion-border: #B39E6E;
+  --occasion-shadow: #EBE1C6;
+  --occasion-pattern:
+    radial-gradient(circle at 16px 16px, rgba(217, 157, 30, 0.14) 2px, transparent 2.5px),
+    radial-gradient(circle at 42px 34px, rgba(35, 43, 102, 0.07) 2px, transparent 2.5px);
+  --occasion-pattern-size: 56px 52px;
+}
+
+.occasion-ano_nuevo.theme-variant-1 {
+  --occasion: #5B2B78;
+  --occasion-paper: #F3F4FB;
+  --occasion-paper-alt: #E5E8FA;
+  --occasion-ribbon: #5B2B78;
+  --occasion-ribbon-alt: #232B66;
+  --occasion-seal: #5B2B78;
+  --occasion-badge-bg: #E5E8FA;
+  --occasion-badge-ink: #232B66;
+  --occasion-border: #979CCB;
+  --occasion-shadow: #DDE0F5;
+  --occasion-pattern:
+    radial-gradient(circle at 14px 16px, rgba(91, 43, 120, 0.08) 2px, transparent 2.5px),
+    radial-gradient(circle at 38px 28px, rgba(217, 157, 30, 0.14) 2px, transparent 2.5px);
+  --occasion-pattern-size: 50px 46px;
+}
+
+.occasion-ano_nuevo.theme-variant-2 {
+  --occasion: #704C04;
+  --occasion-paper: #F7F3FB;
+  --occasion-paper-alt: #ECE2F8;
+  --occasion-ribbon: #704C04;
+  --occasion-ribbon-alt: #5B2B78;
+  --occasion-seal: #704C04;
+  --occasion-badge-bg: #ECE2F8;
+  --occasion-badge-ink: #5B2B78;
+  --occasion-border: #BA9C65;
+  --occasion-shadow: #E6DBF2;
+  --occasion-pattern:
+    repeating-linear-gradient(-45deg, rgba(217, 157, 30, 0.07) 0 10px, transparent 10px 24px);
+  --occasion-pattern-size: auto;
+}
+
 /* --------------------------------------------------------------------------
    2. Decorative Corner & Band Motifs (aria-hidden, non-interactive)
    -------------------------------------------------------------------------- */
@@ -499,6 +705,27 @@
   border-radius: 2px 10px 10px 2px;
   border: 1px solid var(--occasion-border);
   border-left: 4px solid var(--occasion);
+}
+
+.workshop-page.occasion-dia_madre .stage-stamp {
+  border-radius: 12px 4px 12px 4px;
+  border: 1.5px solid var(--occasion);
+}
+
+.workshop-page.occasion-fiestas_patrias .stage-stamp {
+  border-radius: 4px;
+  border: 1.5px solid var(--occasion-ribbon-alt);
+  border-left: 5px solid var(--occasion-ribbon);
+}
+
+.workshop-page.occasion-oficina .stage-stamp {
+  border-radius: 3px;
+  border: 1.5px dashed var(--occasion);
+}
+
+.workshop-page.occasion-ano_nuevo .stage-stamp {
+  border-radius: 999px;
+  border: 1.5px solid var(--occasion-ribbon-alt);
 }
 
 .workshop-page[class*="occasion-"] .handwritten-message,

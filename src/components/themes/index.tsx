@@ -5,12 +5,20 @@ import { NavidadArt } from "./NavidadArt";
 import { AmistadArt } from "./AmistadArt";
 import { CumpleanosArt } from "./CumpleanosArt";
 import { GeneralArt } from "./GeneralArt";
+import { DiaMadreArt } from "./DiaMadreArt";
+import { FiestasPatriasArt } from "./FiestasPatriasArt";
+import { OficinaArt } from "./OficinaArt";
+import { AnoNuevoArt } from "./AnoNuevoArt";
 
 const ART_MODULES: Record<ThemeKey, ThemeArtModule> = {
   navidad: NavidadArt,
   amistad: AmistadArt,
   cumpleanos: CumpleanosArt,
   general: GeneralArt,
+  dia_madre: DiaMadreArt,
+  fiestas_patrias: FiestasPatriasArt,
+  oficina: OficinaArt,
+  ano_nuevo: AnoNuevoArt,
 };
 
 function resolve(theme: unknown, variant?: ThemeVariant, exchangeId?: string | null) {

@@ -406,6 +406,24 @@ async function runTests() {
   const detailsAfterTheme = await getExchangeDetails(exchangeId, userB);
   assert(detailsAfterTheme.exchange.selectedTheme === 'amistad', 'El cambio de tema debe persistir en PostgreSQL');
   assert(detailsAfterTheme.invitationToken === null, 'Participante no organizador no debe recibir invitationToken');
+  for (const crTheme of ['dia_madre', 'fiestas_patrias', 'oficina', 'ano_nuevo']) {
+    await updateExchangeTheme(exchangeId, userA, crTheme);
+    const updated = await getExchangeDetails(exchangeId, userB);
+    assert(updated.exchange.selectedTheme === crTheme, `Tema CR ${crTheme} debe persistir en PostgreSQL`);
+  }
+  await assertThrows(
+    () => updateExchangeTheme(exchangeId, userA, 'tema_desconocido'),
+    'Tema visual inválido',
+    'Validación debe rechazar temas fuera del catálogo'
+  );
+  let checkFailed = false;
+  try {
+    await dbQuery(`UPDATE exchanges SET selected_theme = 'tema_desconocido' WHERE id = $1`, [exchangeId]);
+  } catch {
+    checkFailed = true;
+  }
+  assert(checkFailed, 'La restricción CHECK en PostgreSQL debe rechazar temas desconocidos');
+  await updateExchangeTheme(exchangeId, userA, 'amistad');
 
   // Verificar conteo real de participantes aprobados en getMyExchanges (Hallazgo 13)
   const myExchangesB = await getMyExchanges(userB);

@@ -1,4 +1,12 @@
-export type ThemeKey = 'navidad' | 'amistad' | 'cumpleanos' | 'general';
+export type ThemeKey =
+  | 'navidad'
+  | 'amistad'
+  | 'cumpleanos'
+  | 'general'
+  | 'dia_madre'
+  | 'fiestas_patrias'
+  | 'oficina'
+  | 'ano_nuevo';
 
 export type ExchangeStatus =
   | 'borrador'

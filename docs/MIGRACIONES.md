@@ -99,3 +99,15 @@ DROP TABLE IF EXISTS exchange_settings;
 DELETE FROM papelito_schema_migrations WHERE name = '20261211_exchange_settings.sql';
 COMMIT;
 ```
+
+## `20261216_exchange_themes.sql`
+
+| | |
+| --- | --- |
+| Cambios | Amplía las tres restricciones `CHECK` de `exchanges` (`suggested_theme`, `selected_theme` y `manual_theme_override`) para aceptar `'dia_madre'`, `'fiestas_patrias'`, `'oficina'` y `'ano_nuevo'` además de los cuatro temas originales |
+| Datos existentes | No se modifican ni se reescriben filas existentes |
+| Para qué | Permitir guardar e intercambiar celebraciones típicas de Costa Rica (`Día de la Madre`, `Fiestas Patrias`, `Oficina y Equipo`, `Año Nuevo`) con integridad referencial en PostgreSQL |
+| Esquema | Sin tablas ni columnas nuevas; solo reemplaza los `CHECK` de tema en `exchanges` |
+
+**Orden:** aplicar y registrar **antes** de crear intercambios reales con los cuatro temas nuevos desde producción. En demo no depende de la base.
+

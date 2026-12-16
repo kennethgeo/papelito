@@ -563,9 +563,10 @@ test("tablero: qué hacer primero, orden por vencimiento y sobre solo con papeli
   await expect(tasks.first()).toContainText("Fútbol de los jueves");
   await expect(tasks.first()).toContainText("Cierra mañana");
   await expect(tasks.nth(1)).toContainText("Revisar 3 solicitudes");
-  await expect(page.locator(".paper-invitation")).toHaveCount(7);
-  await expect(page.locator(".paper-invitation").first()).toContainText("Fútbol de los jueves");
-  await expect(page.locator(".paper-invitation").filter({ hasText: "Cumpleaños de Sofi" })).toContainText("En preparación");
+  await expect(page.locator(".paper-invitation:visible")).toHaveCount(7);
+  await expect(page.locator(".paper-invitation:visible").first()).toContainText("Fútbol de los jueves");
+  await expect(page.locator(".paper-invitation:visible").filter({ hasText: "Cumpleaños de Sofi" })).toContainText("En preparación");
+  await expect(page.locator(".paper-archive summary")).toContainText("Terminados (4)");
   // El tablero no recibe destinatarios: el nombre real solo existe tras abrir.
   await expect(page.locator("#app-content")).not.toContainText("María Eugenia");
   await noOverflow(page);
@@ -575,19 +576,19 @@ test("tablero: qué hacer primero, orden por vencimiento y sobre solo con papeli
   await expect(page.locator(".paper-secret-card")).toBeVisible();
   await page.getByRole("button", { name: "Intercambios", exact: true }).click();
   await expect(page.getByRole("region", { name: "Tu papelito sin abrir" })).toHaveCount(0);
-  await expect(page.locator(".paper-invitation").filter({ hasText: "Navidad en Familia Carvajal" })).toContainText("Papelito abierto");
+  await expect(page.locator(".paper-invitation:visible").filter({ hasText: "Navidad en Familia Carvajal" })).toContainText("Papelito abierto");
 });
 
 test("tablero: filtro de rol y tareas adicionales", async ({ page }) => {
   await openBoard(page);
   const filters = page.getByRole("group", { name: "Filtrar intercambios" });
   await filters.getByRole("button", { name: "Organizo", exact: true }).click();
-  await expect(page.locator(".paper-invitation")).toHaveCount(5);
-  await expect(page.locator(".paper-invitation").filter({ hasText: "Navidad en Familia Carvajal" })).toHaveCount(0);
+  await expect(page.locator(".paper-invitation:visible")).toHaveCount(5);
+  await expect(page.locator(".paper-invitation:visible").filter({ hasText: "Navidad en Familia Carvajal" })).toHaveCount(0);
   await filters.getByRole("button", { name: "Me invitaron", exact: true }).click();
-  await expect(page.locator(".paper-invitation")).toHaveCount(2);
+  await expect(page.locator(".paper-invitation:visible")).toHaveCount(2);
   await filters.getByRole("button", { name: "Todos", exact: true }).click();
-  await expect(page.locator(".paper-invitation")).toHaveCount(7);
+  await expect(page.locator(".paper-invitation:visible")).toHaveCount(7);
 });
 
 test("tablero: primera pantalla por tamaño, sin desbordes", async ({ page }, testInfo) => {
@@ -596,20 +597,20 @@ test("tablero: primera pantalla por tamaño, sin desbordes", async ({ page }, te
     await page.setViewportSize({ width: 320, height: 640 });
     await openBoard(page);
     expect(await aboveNav(page, page.getByRole("region", { name: "Tu papelito sin abrir" }).getByRole("button", { name: "Abrir mi papelito", exact: true }))).toBe(true);
-    expect(await aboveNav(page, page.locator(".paper-invitation").first())).toBe(true);
+    expect(await aboveNav(page, page.locator(".paper-invitation:visible").first())).toBe(true);
     await tasks().filter({ hasText: "Ver 3 más" }).click();
     await expect(tasks().filter({ hasText: "Revisar 3 solicitudes" })).toBeVisible();
   } else if (testInfo.project.name === "mobile-390") {
     await openBoard(page);
     expect(await aboveNav(page, tasks().nth(1))).toBe(true);
-    expect(await aboveNav(page, page.locator(".paper-invitation").nth(1))).toBe(true);
+    expect(await aboveNav(page, page.locator(".paper-invitation:visible").nth(1))).toBe(true);
   } else {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openBoard(page);
-    for (let i = 0; i < 6; i++) expect(await aboveNav(page, page.locator(".paper-invitation").nth(i))).toBe(true);
+    for (let i = 0; i < 6; i++) expect(await aboveNav(page, page.locator(".paper-invitation:visible").nth(i))).toBe(true);
   }
   await noOverflow(page);
-  for (const target of await page.locator(".paper-task, .paper-invitation, .paper-button--create").all()) {
+  for (const target of await page.locator(".paper-task:visible, .paper-invitation:visible, .paper-button--create:visible").all()) {
     expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
   const small = await page.locator(".paper-dashboard").evaluate((root) =>
@@ -1910,6 +1911,15 @@ test("temas visuales: variante estable, motivos accesibles y aplicación en toda
   await expect(openReveal).toBeVisible();
   await expect(openReveal.locator(".paper-secret-seal")).toBeVisible();
   await expect(openReveal.locator(".paper-secret-ribbon")).toBeVisible();
+
+  // 3. Archivo «Terminados (4)» expone los 4 temas nuevos de Costa Rica con sus motivos.
+  await page.getByRole("button", { name: "Intercambios", exact: true }).click();
+  await page.locator(".paper-archive summary").click();
+  for (const crTheme of ["dia_madre", "fiestas_patrias", "oficina", "ano_nuevo"]) {
+    const crCard = page.locator(`.paper-archive .paper-invitation.occasion-${crTheme}`);
+    await expect(crCard).toHaveCount(1);
+    await expect(crCard.locator(".theme-card-motif")).toHaveAttribute("aria-hidden", "true");
+  }
 });
 
 test("accesibilidad: contraste >= 4.5:1 en todos los temas y variantes (normal y alto contraste) en todas las superficies", async ({ page }, testInfo) => {
@@ -1935,7 +1945,7 @@ test("accesibilidad: contraste >= 4.5:1 en todos los temas y variantes (normal y
   const themes = await page.locator("[data-theme-option]").evaluateAll((els) =>
     els.map((el) => el.getAttribute("data-theme-option")!).filter(Boolean),
   );
-  expect(themes.length).toBeGreaterThanOrEqual(4);
+  expect(themes.length).toBe(8);
 
   // Verifica selector con miniaturas accesibles (sin texto en SVGs ni nombres rotos).
   await expect(page.locator(".theme-mini-svg").first()).toHaveAttribute("aria-hidden", "true");

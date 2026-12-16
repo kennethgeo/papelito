@@ -216,5 +216,16 @@ for (const key of THEME_KEYS) {
   }
   assert.equal(getThemeVariant(key, "exc-navidad-2026").id, themeVariantForId("exc-navidad-2026"));
 }
-console.log(`PASS temas visuales: ${THEME_KEYS.length} temas x 3 variantes estables, paleta nombrada y contraste >= 4.5:1`);
+assert.equal(THEME_KEYS.length, 8, "Deben existir los 8 temas activos");
+assert.equal(inferThemeFromDate("2032-11-20").theme, "navidad");
+assert.equal(inferThemeFromDate("2032-12-25").theme, "navidad");
+assert.equal(inferThemeFromDate("2032-12-26").theme, "ano_nuevo");
+assert.equal(inferThemeFromDate("2033-01-10").theme, "ano_nuevo");
+assert.equal(inferThemeFromDate("2033-01-11").theme, "general");
+assert.equal(inferThemeFromDate("2032-08-15").theme, "dia_madre");
+assert.equal(inferThemeFromDate("2032-08-16").theme, "general");
+assert.equal(inferThemeFromDate("2032-09-10").theme, "fiestas_patrias");
+assert.equal(inferThemeFromDate("2032-09-15").theme, "fiestas_patrias");
+assert.equal(inferThemeFromDate("2032-09-17").theme, "general");
+console.log(`PASS temas visuales: ${THEME_KEYS.length} temas x 3 variantes estables, paleta nombrada, fechas CR y contraste >= 4.5:1`);
 

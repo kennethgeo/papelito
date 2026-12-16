@@ -6,6 +6,12 @@ export * from "./themes";
 
 /**
  * Infers an initial theme suggestion based on the event date (Costa Rica calendar).
+ * Non-overlapping windows:
+ * - Nov 20 - Dec 25: Navidad y Fin de Año
+ * - Dec 26 - Jan 10: Año Nuevo
+ * - Feb 1 - Feb 29: Amistad y Compañerismo
+ * - Aug 1 - Aug 15: Día de la Madre (CR holiday Aug 15)
+ * - Sep 10 - Sep 16: Fiestas Patrias (CR Independence Sep 15)
  */
 export function inferThemeFromDate(dateString: string): {
   theme: ThemeKey;
@@ -29,11 +35,19 @@ export function inferThemeFromDate(dateString: string): {
   const month = parseInt(parts[1], 10);
   const day = parts[2] ? parseInt(parts[2], 10) : 1;
 
-  if (month === 12 || (month === 11 && day >= 20)) {
+  if ((month === 11 && day >= 20) || (month === 12 && day <= 25)) {
     return {
       theme: "navidad",
       reason:
-        "Fecha en época navideña / fin de año: sugerimos el tema Navidad.",
+        "Fecha de época navideña (20 nov – 25 dic): sugerimos Navidad.",
+    };
+  }
+
+  if ((month === 12 && day >= 26) || (month === 1 && day <= 10)) {
+    return {
+      theme: "ano_nuevo",
+      reason:
+        "Fecha entre despedida y arranque de año (26 dic – 10 ene): sugerimos Año Nuevo.",
     };
   }
 
@@ -45,10 +59,26 @@ export function inferThemeFromDate(dateString: string): {
     };
   }
 
+  if (month === 8 && day <= 15) {
+    return {
+      theme: "dia_madre",
+      reason:
+        "Fecha cercana al 15 de agosto en Costa Rica: sugerimos Día de la Madre.",
+    };
+  }
+
+  if (month === 9 && day >= 10 && day <= 16) {
+    return {
+      theme: "fiestas_patrias",
+      reason:
+        "Semana de Independencia en Costa Rica (10 – 16 set): sugerimos Fiestas Patrias.",
+    };
+  }
+
   return {
     theme: "general",
     reason:
-      "Fecha en calendario regular: sugerimos el tema General (o elegí Cumpleaños si aplica).",
+      "Fecha en calendario regular: sugerimos el tema General (o elegí Cumpleaños u Oficina si aplica).",
   };
 }
 
