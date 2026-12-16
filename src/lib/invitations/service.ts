@@ -1,6 +1,7 @@
 import 'server-only';
 import { getInvitationPreview, acceptInvitationAtomic } from '@/lib/repositories/exchanges';
 import { getServerSession } from '@/lib/auth/server';
+import { publicErrorMessage } from '@/lib/data/errors';
 
 export async function getInvitationPreviewService(token: string) {
   return await getInvitationPreview(token);
@@ -15,7 +16,6 @@ export async function acceptInvitationService(token: string) {
     const res = await acceptInvitationAtomic(token, session.user.id);
     return { success: true, data: res };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Error al aceptar invitación.';
-    return { success: false, error: message };
+    return { success: false, error: publicErrorMessage(err, 'No pudimos completar tu ingreso al intercambio.') };
   }
 }

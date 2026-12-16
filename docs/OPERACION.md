@@ -61,17 +61,28 @@ Tipos, lint, pruebas de algoritmo, backend, conexión, PWA, recorrido, social, f
 
 Un 500 de la propia aplicación cuenta como `defective`.
 
-### Reversión
+### Reversión en producción (incidente real)
 
-Antes de publicar, `deploy-web` registra la versión con más tráfico (`wrangler deployments status --json`, procesada por `scripts/active-version.mjs`). Si la verificación falla, el resumen del job muestra el veredicto y el comando exacto:
+Antes de publicar, `deploy-web` registra la versión con más tráfico (`wrangler deployments status --json`, procesada por `scripts/active-version.mjs`). Si la verificación falla tras publicar en producción, el resumen del job muestra el veredicto y el comando exacto para el Worker de producción `papelitocr`:
 
 ```bash
 npx wrangler rollback <version-id> --name papelitocr --message "Rollback after failed checks for <sha>" -y
 ```
 
-La reversión automática existe pero está desactivada. Solo se ejecuta si la variable del repositorio `PAPELITO_AUTO_ROLLBACK` vale `true`, el veredicto es `defective` y se conoce la versión anterior. Activarla requiere haber probado antes una reversión manual con esa misma cuenta.
+Si además hubiera daño inesperado de datos, restaurar la rama `production` de Neon desde el punto de recuperación previo al despliegue (ver `docs/MIGRACIONES.md`), sin borrar ni rotar secretos (`INVITATION_TOKEN_SECRET`, `NEON_AUTH_COOKIE_SECRET`).
+
+La reversión automática existe pero está desactivada. Solo se ejecuta si la variable del repositorio `PAPELITO_AUTO_ROLLBACK` vale `true`, el veredicto es `defective` y se conoce la versión anterior. Activarla requiere haber probado antes una reversión manual en un entorno de prueba con esa misma cuenta.
 
 La reversión de código no deshace migraciones de base de datos: cada migración documenta su compatibilidad hacia atrás en `docs/MIGRACIONES.md`.
+
+### Ensayo de recuperación (rama descartable y entorno de prueba)
+
+Los simulacros nunca deben tocar `production` ni ejecutar `wrangler rollback --name papelitocr`. Para ensayar una recuperación e integridad de extremo a extremo con datos ficticios:
+
+1. Crear una rama descartable de Neon desde `production` (`neon branches create --project-id spring-frog-51248337 --parent production --name ensayo-recuperacion-<fecha>`) y vaciar todas sus tablas antes de sembrar datos ficticios (o usar `npm run test:neon:e2e -- --sanitized-clone`, que automatiza el clonado, sanitización, prueba y borrado).
+2. Verificar migraciones y su registro SHA-256 dos veces contra esa rama descartable (`applyVersionedMigrations` en `scripts/db-migrate.mjs`) y validar transacciones con `ROLLBACK` (`scripts/test-neon.mjs` apuntando únicamente a la rama de ensayo).
+3. Para ensayar el código del Worker y su reversión: desplegar y revertir exclusivamente un Worker de prueba dedicado (`--name papelitocr-staging` u otro nombre de ensayo, nunca `papelitocr`) o verificar el bundle local en `workerd` con `npm run test:workerd` y `scripts/smoke-check.mjs --base http://127.0.0.1:<puerto> --profile unconfigured`.
+4. Eliminar la rama descartable de Neon (`neon branches delete ensayo-recuperacion-<fecha> --project-id spring-frog-51248337`) y el Worker temporal de prueba al finalizar.
 
 ## Indexación y vista previa de enlaces
 

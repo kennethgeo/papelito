@@ -33,7 +33,8 @@ import {
 } from "@/lib/exchange-settings";
 import { goBackOr, pushView, readViewFromUrl, replaceView } from "@/lib/view-history";
 import { prefersReducedMotion } from "@/lib/reveal-control";
-import type { GroupIdeas } from "@/lib/repositories/exchange-settings";
+import type { ActionResult } from "@/lib/data/server-actions";
+import type { GroupIdeas, GroupIdeasReadResult } from "@/lib/repositories/exchange-settings";
 
 interface DemoDataContextType {
   exchanges: Exchange[];
@@ -82,7 +83,7 @@ interface DemoDataContextType {
    * shared wishes. Read over the network like the real list, so the page waits,
    * fails and refreshes the same way.
    */
-  readGroupIdeas: (exchangeId: string) => Promise<{ success: boolean; data?: GroupIdeas; error?: string }>;
+  readGroupIdeas: (exchangeId: string) => Promise<ActionResult<GroupIdeasReadResult>>;
 }
 
 /** Fictitious ideas of the demo's other people, by exchange. */
@@ -435,11 +436,11 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   };
 
-  const readGroupIdeas = async (exchangeId: string): Promise<{ success: boolean; data?: GroupIdeas; error?: string }> => {
+  const readGroupIdeas = async (exchangeId: string): Promise<ActionResult<GroupIdeasReadResult>> => {
     let others: GroupIdeas;
     try {
       const response = await fetch(DEMO_GROUP_IDEAS_URL, { cache: "no-store" });
-      if (response.status === 403 || response.status === 404) return { success: false, error: "Este intercambio no está disponible para tu cuenta." };
+      if (response.status === 403 || response.status === 404) return { success: true, data: { state: "sin_acceso" } };
       if (!response.ok) return { success: false, error: "No pudimos cargar las ideas del grupo. Revisá la conexión e intentá de nuevo." };
       const all = (await response.json()) as Record<string, unknown>;
       others = Array.isArray(all?.[exchangeId]) ? (all[exchangeId] as GroupIdeas) : [];
@@ -460,7 +461,9 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
     const people = [...others];
     if (own.length) people.push({ userId: userProfile.id, alias: userProfile.alias, ideas: own });
-    return { success: true, data: people.sort((a, b) => a.alias.localeCompare(b.alias, "es")) };
+    if (!people.length) return { success: true, data: { state: "sin_deseos_compartidos" } };
+    people.sort((a, b) => a.alias.localeCompare(b.alias, "es"));
+    return { success: true, data: { state: "disponible", people } };
   };
 
   const resetDemoData = () => {

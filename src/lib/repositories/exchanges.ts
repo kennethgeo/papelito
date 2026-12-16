@@ -712,7 +712,7 @@ export async function updateExchangeTheme(
 }
 
 export async function getInvitationPreview(token: string, referenceNow: Date = new Date()) {
-  if (!token || typeof token !== 'string' || token.trim().length < 8) {
+  if (!token || typeof token !== 'string' || token.trim().length < 8 || token.trim().length > 128) {
     return { valid: false, reason: 'Enlace de invitación no válido o inexistente.' };
   }
 
@@ -801,7 +801,7 @@ export async function acceptInvitationAtomic(
   userId: string,
   referenceNow: Date = new Date()
 ): Promise<{ exchangeId: string; status: 'approved' | 'pending' | 'rejected'; alreadyMember: boolean }> {
-  if (!token || typeof token !== 'string' || token.trim().length < 8) {
+  if (!token || typeof token !== 'string' || token.trim().length < 8 || token.trim().length > 128) {
     throw new PublicError('Invitación no válida.');
   }
 

@@ -60,14 +60,21 @@ try {
   for (const file of fs.readdirSync('neon/migrations').sort()) await pool.query(fs.readFileSync(`neon/migrations/${file}`, 'utf8'));
 
   const { setTestDbAdapter } = await import('../src/lib/db/client.ts');
-  const wrap = (c) => ({ async query(sql, params = []) { const r = await c.query(sql, params); return { rows: r.rows, rowCount: r.rowCount ?? r.rows.length }; } });
+  let txQueryHook = null;
+  const wrap = (c, runHook = false) => ({
+    async query(sql, params = []) {
+      if (runHook && txQueryHook) await txQueryHook(sql, params);
+      const r = await c.query(sql, params);
+      return { rows: r.rows, rowCount: r.rowCount ?? r.rows.length };
+    },
+  });
   setTestDbAdapter({
     ...wrap(pool),
     async transaction(callback) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        const result = await callback(wrap(client));
+        const result = await callback(wrap(client, true));
         await client.query('COMMIT');
         return result;
       } catch (error) {
@@ -185,6 +192,132 @@ try {
     assert(coherent(settled.papelito));
   }
   console.log('PASS concurrencia: abrir mientras se repite el sorteo; nunca se mezclan dos sorteos y al terminar se ve el nuevo.');
+
+  // Simultaneous double-taps: invitation acceptance, anonymous message, support report and redraw-with-rules
+  const social = await import('../src/lib/repositories/social.ts');
+  const ccUsers = ['cc-org', 'cc-a', 'cc-b', 'cc-join'];
+  for (const id of ccUsers) await getOrCreateProfile(id, `${id}@example.com`, `Persona ${id}`);
+  const ccGroup = await ex.createExchangeWithInvitation('cc-org', { ...input, name: 'Doble toque', requiresApproval: false });
+  for (const id of ['cc-a', 'cc-b']) await ex.acceptInvitationAtomic(ccGroup.inviteToken, id);
+
+  const doubleJoin = await Promise.all(Array.from({ length: 4 }, () => ex.acceptInvitationAtomic(ccGroup.inviteToken, 'cc-join')));
+  assert.equal(doubleJoin.filter((r) => !r.alreadyMember).length, 1);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM memberships WHERE exchange_id=$1 AND user_id='cc-join'", [ccGroup.exchangeId])).rows[0].n, 1);
+  assert.equal((await pool.query('SELECT use_count FROM invitations WHERE exchange_id=$1', [ccGroup.exchangeId])).rows[0].use_count, 3);
+
+  const reports = await Promise.all(Array.from({ length: 4 }, () => selected.submitSupportReport('cc-join', 'Reporte duplicado por doble toque', 'otro')));
+  assert.equal(new Set(reports).size, 1);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM support_reports WHERE user_id='cc-join'")).rows[0].n, 1);
+
+  await executeAndCommitDraw(ccGroup.exchangeId, 'cc-org', 0);
+  const ccThread = (await social.getAnonymousThreads(ccGroup.exchangeId, 'cc-a')).find((t) => t.direction === 'giving');
+  const sentMsgs = await Promise.all(Array.from({ length: 4 }, () => social.sendAnonymousMessage(ccGroup.exchangeId, ccThread.id, 'cc-a', 'Mensaje por doble toque')));
+  assert.equal(new Set(sentMsgs.map((m) => m.messageId)).size, 1);
+  assert.equal(sentMsgs.filter((m) => !m.deduplicated).length, 1);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM anonymous_messages WHERE assignment_id=$1', [ccThread.id])).rows[0].n, 1);
+
+  const redrawRace = await Promise.allSettled([
+    executeAndCommitDraw(ccGroup.exchangeId, 'cc-org', 1, 'Primera confirmación', [{ giverUserId: 'cc-a', excludedReceiverUserId: 'cc-org' }]),
+    executeAndCommitDraw(ccGroup.exchangeId, 'cc-org', 1, 'Segunda confirmación', [{ giverUserId: 'cc-b', excludedReceiverUserId: 'cc-org' }]),
+  ]);
+  assert.equal(redrawRace.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.match(redrawRace.find((r) => r.status === 'rejected').reason.message, /Conflicto de versión/);
+  const rulesBeforeFail = (await pool.query('SELECT giver_user_id, receiver_user_id FROM exclusions WHERE exchange_id=$1 ORDER BY giver_user_id', [ccGroup.exchangeId])).rows;
+  await assert.rejects(() => executeAndCommitDraw(ccGroup.exchangeId, 'cc-org', 2, 'Reglas imposibles', [
+    { giverUserId: 'cc-a', excludedReceiverUserId: 'cc-org' },
+    { giverUserId: 'cc-a', excludedReceiverUserId: 'cc-b' },
+    { giverUserId: 'cc-a', excludedReceiverUserId: 'cc-join' },
+  ]), /no tiene a quién regalar/);
+  assert.equal((await pool.query('SELECT current_draw_version FROM exchanges WHERE id=$1', [ccGroup.exchangeId])).rows[0].current_draw_version, 2);
+  assert.deepEqual((await pool.query('SELECT giver_user_id, receiver_user_id FROM exclusions WHERE exchange_id=$1 ORDER BY giver_user_id', [ccGroup.exchangeId])).rows, rulesBeforeFail);
+  console.log('PASS concurrencia: doble toque en ingreso, mensajes y soporte; carrera en nuevo sorteo con reglas y rollback ante imposibilidad.');
+
+  // Simultaneous cancel / disabled-ideas races on toggleWishInExchange using real PostgreSQL FOR UPDATE row locks
+  const { saveExchangeSettings } = await import('../src/lib/repositories/exchange-settings.ts');
+  const raceCancel = await ex.createExchangeWithInvitation('cc-org', { ...input, name: 'Carrera cancelación PG', requiresApproval: false });
+  await ex.acceptInvitationAtomic(raceCancel.inviteToken, 'cc-a');
+  const keepCancelWish = (await wishes.saveWish('cc-a', { title: 'Guardada antes de cancelar' })).wishId;
+  const newCancelWish = (await wishes.saveWish('cc-a', { title: 'Nueva durante cancelación' })).wishId;
+  await wishes.toggleWishInExchange('cc-a', raceCancel.exchangeId, keepCancelWish, true);
+
+  let releaseCancelPause;
+  let cancelPaused;
+  const cancelLockReady = new Promise((r) => { cancelPaused = r; });
+  txQueryHook = async (sql, params) => {
+    if (sql.includes('UPDATE exchanges') && params.includes(raceCancel.exchangeId)) {
+      cancelPaused();
+      await new Promise((r) => { releaseCancelPause = r; });
+    }
+  };
+  const cancelTxPromise = ex.updateExchangeLifecycleStatus(raceCancel.exchangeId, 'cc-org', 'cancelado');
+  await cancelLockReady;
+  const shareDuringCancel = wishes.toggleWishInExchange('cc-a', raceCancel.exchangeId, newCancelWish, true);
+  await new Promise((r) => setTimeout(r, 60));
+  txQueryHook = null;
+  releaseCancelPause();
+  await cancelTxPromise;
+  await assert.rejects(() => shareDuringCancel, /ya cerró/);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id=$1 AND wish_id=$2', [raceCancel.exchangeId, newCancelWish])).rows[0].n, 0);
+  assert.equal(await wishes.toggleWishInExchange('cc-a', raceCancel.exchangeId, keepCancelWish, false), true);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id=$1', [raceCancel.exchangeId])).rows[0].n, 0);
+
+  const raceIdeas = await ex.createExchangeWithInvitation('cc-org', { ...input, name: 'Carrera ideas PG', requiresApproval: false });
+  await ex.acceptInvitationAtomic(raceIdeas.inviteToken, 'cc-a');
+  const keepIdeasWish = (await wishes.saveWish('cc-a', { title: 'Guardada antes de apagar' })).wishId;
+  const newIdeasWish = (await wishes.saveWish('cc-a', { title: 'Nueva al apagar ideas' })).wishId;
+  await wishes.toggleWishInExchange('cc-a', raceIdeas.exchangeId, keepIdeasWish, true);
+
+  let releaseIdeasPause;
+  let ideasPaused;
+  const ideasLockReady = new Promise((r) => { ideasPaused = r; });
+  txQueryHook = async (sql, params) => {
+    if (sql.includes('INSERT INTO exchange_settings') && params[0] === raceIdeas.exchangeId) {
+      ideasPaused();
+      await new Promise((r) => { releaseIdeasPause = r; });
+    }
+  };
+  const ideasTxPromise = saveExchangeSettings(raceIdeas.exchangeId, 'cc-org', {
+    level: 'a_medida', ideas: false, ideasPublic: false, ideasNote: 'por aparte',
+    tastes: true, messages: true, gathering: true, revision: 0,
+  });
+  await ideasLockReady;
+  const shareDuringIdeasOff = wishes.toggleWishInExchange('cc-a', raceIdeas.exchangeId, newIdeasWish, true);
+  await new Promise((r) => setTimeout(r, 60));
+  txQueryHook = null;
+  releaseIdeasPause();
+  await ideasTxPromise;
+  await assert.rejects(() => shareDuringIdeasOff, /otro lado/);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id=$1 AND wish_id=$2', [raceIdeas.exchangeId, newIdeasWish])).rows[0].n, 0);
+  assert.equal(await wishes.toggleWishInExchange('cc-a', raceIdeas.exchangeId, keepIdeasWish, false), true);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id=$1', [raceIdeas.exchangeId])).rows[0].n, 0);
+
+  const raceInsertFirst = await ex.createExchangeWithInvitation('cc-org', { ...input, name: 'Carrera insert primero PG', requiresApproval: false });
+  await ex.acceptInvitationAtomic(raceInsertFirst.inviteToken, 'cc-a');
+  const earlyWish = (await wishes.saveWish('cc-a', { title: 'Compartida antes del bloqueo' })).wishId;
+  let releaseInsertPause;
+  let insertPaused;
+  const insertReady = new Promise((r) => { insertPaused = r; });
+  txQueryHook = async (sql, params) => {
+    if (sql.includes('INSERT INTO wish_selections') && params[0] === raceInsertFirst.exchangeId) {
+      insertPaused();
+      await new Promise((r) => { releaseInsertPause = r; });
+    }
+  };
+  const insertPromise = wishes.toggleWishInExchange('cc-a', raceInsertFirst.exchangeId, earlyWish, true);
+  await insertReady;
+  let cancelFinishedEarly = false;
+  const waitingCancel = ex.updateExchangeLifecycleStatus(raceInsertFirst.exchangeId, 'cc-org', 'cancelado').then((res) => {
+    cancelFinishedEarly = true;
+    return res;
+  });
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(cancelFinishedEarly, false, 'cancelación debe esperar el bloqueo FOR UPDATE de toggleWishInExchange');
+  txQueryHook = null;
+  releaseInsertPause();
+  await Promise.all([insertPromise, waitingCancel]);
+  assert.equal(cancelFinishedEarly, true);
+  console.log('PASS concurrencia: bloqueo FOR UPDATE y transacción única en toggleWishInExchange ante cancelación o ideas apagadas.');
+
   if (idleErrors.length) throw idleErrors[0];
 } finally {
   stopping = true;

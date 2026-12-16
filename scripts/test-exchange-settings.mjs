@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { register } from 'node:module';
+import { mock } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import sharp from 'sharp';
 register('./ts-loader.mjs', import.meta.url);
@@ -15,7 +16,16 @@ process.env.INVITATION_TOKEN_SECRET = randomBytes(32).toString('hex');
 const settingsLib = await import('../src/lib/exchange-settings.ts');
 const { stripJpegMetadata, MAX_STORED_PHOTO_BYTES } = await import('../src/lib/images/jpeg.ts');
 const { setTestDbAdapter } = await import('../src/lib/db/client.ts');
-const { getOrCreateProfile } = await import('../src/lib/repositories/profiles.ts');
+const { getOrCreateProfile, recordConsent } = await import('../src/lib/repositories/profiles.ts');
+const { LEGAL_CONSTANTS } = await import('../src/lib/legal/constants.ts');
+let actionUser = null;
+mock.module('../src/lib/auth/server.ts', {
+  namedExports: {
+    getServerSession: async () => (actionUser ? { user: { id: actionUser } } : null),
+    getFreshServerSession: async () => (actionUser ? { user: { id: actionUser } } : null),
+  },
+});
+const { groupIdeasAction } = await import('../src/lib/data/organization-actions.ts');
 const ex = await import('../src/lib/repositories/exchanges.ts');
 const settings = await import('../src/lib/repositories/exchange-settings.ts');
 const { executeAndCommitDraw } = await import('../src/lib/repositories/draw.ts');
@@ -195,6 +205,111 @@ try {
   await assert.rejects(() => save(pub.id, pub.org, { level: 'con_ideas' }), /ya cerró/);
   console.log('PASS ideas para todo el grupo: solo con el permiso de quien organiza, solo personas aprobadas y nunca con las marcas de compra.');
 
+  // 6b. groupIdeasAction delivers updated list when another member shares a wish without changing settings revision.
+  const freshPub = await group('freshpub');
+  await recordConsent(freshPub.ana, LEGAL_CONSTANTS.VERSION, LEGAL_CONSTANTS.VERSION);
+  await save(freshPub.id, freshPub.org, { ideasPublic: true });
+  const revisionBefore = (await settings.getExchangeSettings(freshPub.id)).revision;
+  actionUser = freshPub.ana;
+  const emptyAction = await groupIdeasAction(freshPub.id);
+  assert.deepEqual(emptyAction, { success: true, data: { state: 'sin_deseos_compartidos' } });
+  await share(freshPub.beto, freshPub.id, 'Idea compartida después');
+  assert.equal((await settings.getExchangeSettings(freshPub.id)).revision, revisionBefore);
+  const updatedAction = await groupIdeasAction(freshPub.id);
+  assert.equal(updatedAction.success, true);
+  assert.equal(updatedAction.data?.state, 'disponible');
+  if (updatedAction.data?.state === 'disponible') {
+    assert.equal(updatedAction.data.people.length, 1);
+    assert.equal(updatedAction.data.people[0].ideas[0].title, 'Idea compartida después');
+  }
+  console.log('PASS groupIdeasAction: lectura fresca tras compartir una idea sin cambio en la revisión.');
+
+  // 6c. Simultaneous cancel / ideas-off races on toggleWishInExchange keep validation+write locked in one transaction while allowing withdrawal.
+  const raceExCancel = await group('racecancel');
+  const raceExIdeas = await group('raceideas');
+  const keepC = (await saveWish(raceExCancel.ana, { title: 'Compartida antes de cancelar' })).wishId;
+  const blockedC = (await saveWish(raceExCancel.ana, { title: 'Bloqueada al cancelar' })).wishId;
+  const keepI = (await saveWish(raceExIdeas.ana, { title: 'Compartida antes de apagar' })).wishId;
+  const blockedI = (await saveWish(raceExIdeas.ana, { title: 'Bloqueada al apagar' })).wishId;
+  await toggleWishInExchange(raceExCancel.ana, raceExCancel.id, keepC, true);
+  await toggleWishInExchange(raceExIdeas.ana, raceExIdeas.id, keepI, true);
+
+  let settingsTxQueue = Promise.resolve();
+  let inSettingsTx = false;
+  let guardToggleQueries = false;
+  let beforeSettingsWrite = null;
+  let afterCancelLock = null;
+  const settingsTxClient = {
+    async query(sql, params = []) {
+      if (beforeSettingsWrite && sql.includes('INSERT INTO exchange_settings')) {
+        const fn = beforeSettingsWrite;
+        beforeSettingsWrite = null;
+        await fn();
+      }
+      const res = await query(sql, params);
+      if (afterCancelLock && sql.includes('closed_at::text') && sql.includes('FOR UPDATE')) {
+        const fn = afterCancelLock;
+        afterCancelLock = null;
+        await fn();
+      }
+      return res;
+    },
+  };
+  setTestDbAdapter({
+    async query(sql, params = []) {
+      if (guardToggleQueries && !inSettingsTx) throw new Error(`Consulta fuera de transacción: ${sql}`);
+      return query(sql, params);
+    },
+    async transaction(callback) {
+      let release;
+      const prev = settingsTxQueue;
+      settingsTxQueue = new Promise((r) => { release = r; });
+      await prev;
+      inSettingsTx = true;
+      await query('BEGIN');
+      try {
+        const res = await callback(settingsTxClient);
+        await query('COMMIT');
+        return res;
+      } catch (err) {
+        await query('ROLLBACK').catch(() => undefined);
+        throw err;
+      } finally {
+        inSettingsTx = false;
+        release();
+      }
+    },
+  });
+  try {
+    let pendingShareCancel = null;
+    afterCancelLock = async () => {
+      guardToggleQueries = true;
+      pendingShareCancel = toggleWishInExchange(raceExCancel.ana, raceExCancel.id, blockedC, true);
+      await new Promise((r) => setTimeout(r, 15));
+    };
+    await ex.updateExchangeLifecycleStatus(raceExCancel.id, raceExCancel.org, 'cancelado');
+    await assert.rejects(() => pendingShareCancel, /ya cerró/);
+    guardToggleQueries = false;
+    assert.equal((await query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id = $1 AND wish_id = $2', [raceExCancel.id, blockedC])).rows[0].n, 0);
+    assert.equal(await toggleWishInExchange(raceExCancel.ana, raceExCancel.id, keepC, false), true);
+
+    let pendingShareIdeas = null;
+    beforeSettingsWrite = async () => {
+      guardToggleQueries = true;
+      pendingShareIdeas = toggleWishInExchange(raceExIdeas.ana, raceExIdeas.id, blockedI, true);
+      await new Promise((r) => setTimeout(r, 15));
+    };
+    await save(raceExIdeas.id, raceExIdeas.org, { level: 'a_medida', ideas: false, ideasNote: 'en otro lado' });
+    await assert.rejects(() => pendingShareIdeas, /otro lado/);
+    guardToggleQueries = false;
+    assert.equal((await query('SELECT count(*)::int AS n FROM wish_selections WHERE exchange_id = $1 AND wish_id = $2', [raceExIdeas.id, blockedI])).rows[0].n, 0);
+    assert.equal(await toggleWishInExchange(raceExIdeas.ana, raceExIdeas.id, keepI, false), true);
+  } finally {
+    guardToggleQueries = false;
+    setTestDbAdapter({ query });
+  }
+  console.log('PASS toggleWishInExchange: bloqueo transaccional ante cierre/desactivación simultánea y retiro conservado.');
+
   // 7. Personal link (someone who opens their papelito without an account).
   const pl = await group('link');
   const personal = await selected.addRepresented(pl.id, pl.ana, 'Persona ficticia', true, 'personal');
@@ -233,5 +348,6 @@ try {
   await assert.rejects(() => normalizeWishImage(Buffer.from('GIF89a')), /JPG, PNG o WebP/);
   console.log('PASS fotos: sin metadatos aunque falle el servicio de imágenes y achicadas hasta caber.');
 } finally {
+  mock.restoreAll();
   await pg.close();
 }

@@ -4,8 +4,10 @@ import { useOptionalRealData } from "@/context/RealDataContext";
 import { useOptionalDemoData } from "@/context/DemoDataContext";
 import { callServerRead } from "@/lib/client-actions";
 import { groupIdeasAction } from "@/lib/data/organization-actions";
+import type { ActionResult } from "@/lib/data/server-actions";
 import { formatMoney as money } from "@/lib/event-dates";
-import type { GroupIdeas as GroupIdeasData } from "@/lib/repositories/exchange-settings";
+import { ideasElsewhere } from "@/lib/exchange-settings";
+import type { GroupIdeasReadResult } from "@/lib/repositories/exchange-settings";
 import type { Exchange } from "@/types";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 import { WishPhoto } from "./WishPhoto";
@@ -15,10 +17,10 @@ const PRIORITY = { alta: "Le hace mucha ilusión", media: "Una buena idea", baja
 /** Id of the summary that opens the list, so the page can lead to it. */
 export const GROUP_IDEAS_CONTROL_ID = "ideas-de-todo-el-grupo";
 
-type ReadResult = { success: boolean; data?: unknown; error?: string };
+type ReadResult = ActionResult<GroupIdeasReadResult>;
 type ListState =
   | { status: "closed" | "loading" }
-  | { status: "ready"; people: GroupIdeasData }
+  | { status: "ready"; result: GroupIdeasReadResult }
   | { status: "error"; message: string };
 
 const LOAD_ERROR = "No pudimos cargar las ideas del grupo.";
@@ -60,9 +62,8 @@ export function GroupIdeas({
     setList({ status: "loading" });
     const settle = (result: ReadResult) => {
       if (request !== latest.current) return;
-      // The contract is a list; anything else is treated as a failed read.
-      setList(result.success && Array.isArray(result.data)
-        ? { status: "ready", people: result.data as GroupIdeasData }
+      setList(result.success && result.data
+        ? { status: "ready", result: result.data }
         : { status: "error", message: result.error || LOAD_ERROR });
     };
     read().then(settle, () => settle({ success: false }));
@@ -71,7 +72,7 @@ export function GroupIdeas({
     latest.current += 1;
     setList({ status: "closed" });
   }
-  const people = list.status === "ready" ? list.people : null;
+  const result = list.status === "ready" ? list.result : null;
 
   return (
     <section className="workshop-sheet group-ideas" aria-label="Ideas de todo el grupo" aria-busy={list.status === "loading"}>
@@ -80,9 +81,11 @@ export function GroupIdeas({
           Ideas de todo el grupo
           <small>Lo que cada persona compartió para este intercambio</small>
         </summary>
-        <p className="field-help">
-          Quien organiza eligió que todo el grupo vea las ideas de regalo. Las marcas de «Ya elegí este regalo» siguen siendo privadas.
-        </p>
+        {(result?.state === "disponible" || result?.state === "sin_deseos_compartidos") && (
+          <p className="field-help">
+            Quien organiza eligió que todo el grupo vea las ideas de regalo. Las marcas de «Ya elegí este regalo» siguen siendo privadas.
+          </p>
+        )}
         {onChangeVisibility && (
           <button className="paper-text-button" onClick={onChangeVisibility}>
             Cambiar quién ve las ideas
@@ -95,7 +98,7 @@ export function GroupIdeas({
             <button className="paper-outline-button" onClick={load}>Volver a intentar</button>
           </div>
         )}
-        {people && people.length === 0 && (
+        {result?.state === "sin_deseos_compartidos" && (
           <div className="group-ideas-empty">
             <p><strong>Todavía nadie compartió ideas en este intercambio.</strong></p>
             <p>
@@ -106,7 +109,29 @@ export function GroupIdeas({
             )}
           </div>
         )}
-        {people?.map((person) => (
+        {result?.state === "aprobacion_pendiente" && (
+          <p role="status">Tu lugar todavía está pendiente de aprobación. Cuando te aprueben vas a poder ver las ideas del grupo.</p>
+        )}
+        {result?.state === "rechazado" && (
+          <p role="status">No tenés acceso a las ideas de este intercambio.</p>
+        )}
+        {result?.state === "sin_acceso" && (
+          <p role="status">Este intercambio no está disponible para tu cuenta.</p>
+        )}
+        {result?.state === "cerrado" && (
+          <p role="status">Este intercambio ya cerró y las ideas del grupo dejaron de estar visibles.</p>
+        )}
+        {result?.state === "deseos_desactivados" && (
+          <p role="status">
+            {result.ideasNote
+              ? ideasElsewhere(result.ideasNote)
+              : "Quien organiza eligió que las ideas de regalo de este intercambio se compartan fuera de Papelito."}
+          </p>
+        )}
+        {result?.state === "solo_quien_regala" && (
+          <p role="status">En este intercambio, las ideas de regalo las ve únicamente quien regala.</p>
+        )}
+        {result?.state === "disponible" && result.people.map((person) => (
           <div className="group-ideas-person" key={person.userId}>
             <h3>{person.alias}</h3>
             <ul>

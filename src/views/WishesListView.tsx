@@ -430,14 +430,14 @@ export function WishesListView() {
                       exchanges.map((ex) => {
                         const key = `${wish.id}:${ex.id}`;
                         const shared = selectedGroups(wish).includes(ex.id);
-                        // Ideas off: it can be taken out, not shared again.
                         const ideasOff = ex.settings?.ideas === false;
+                        const closed = ex.status === "finalizado" || ex.status === "cancelado";
                         return (
                           <label className="workshop-check" key={key}>
                             <input
                               type="checkbox"
                               checked={pending[key] ?? shared}
-                              disabled={Object.keys(pending).length > 0 || busy || (ideasOff && !shared)}
+                              disabled={Object.keys(pending).length > 0 || busy || (!shared && (ideasOff || closed))}
                               onChange={(e) =>
                                 void select(wish, ex.id, e.target.checked)
                               }
@@ -446,6 +446,8 @@ export function WishesListView() {
                               {ex.name}
                               {key in pending ? (
                                 <small>Guardando selección…</small>
+                              ) : closed ? (
+                                <small>{shared ? "El intercambio cerró. Todavía podés retirar esta idea." : "El intercambio cerró y ya no admite ideas nuevas."}</small>
                               ) : ideasOff ? (
                                 <small>
                                   {ex.settings?.ideasNote

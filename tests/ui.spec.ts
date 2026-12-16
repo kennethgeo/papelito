@@ -273,6 +273,23 @@ test("deseo rápido, selección persistente, edición y borrado confirmado", asy
   await expect(
     card.getByLabel("Navidad en Familia Carvajal", { exact: true }),
   ).toBeChecked();
+  await page.evaluate(() => {
+    const key = "el_lazo_demo_exchanges_v1";
+    const exchanges = JSON.parse(localStorage.getItem(key) ?? "[]") as Array<{ name: string; status: string }>;
+    const exchange = exchanges.find((item) => item.name === "Navidad en Familia Carvajal");
+    if (!exchange) throw new Error("Intercambio de demostración ausente.");
+    exchange.status = "finalizado";
+    localStorage.setItem(key, JSON.stringify(exchanges));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Mis deseos", exact: true }).click();
+  await card.locator("summary").click();
+  const closedExchange = card.getByRole("checkbox", { name: /Navidad en Familia Carvajal/ });
+  await expect(closedExchange).toBeEnabled();
+  await expect(closedExchange).toBeChecked();
+  await closedExchange.uncheck();
+  await expect(closedExchange).toBeDisabled();
+  await expect(closedExchange).not.toBeChecked();
   await card
     .getByRole("button", {
       name: "Editar Una plantita y una maceta amarilla",
@@ -1085,8 +1102,9 @@ test.describe("ideas del grupo con lectura controlada", () => {
     // Si el acceso cambió, tampoco.
     replies.push({ status: 403 });
     await reopen();
-    await expect(ideas.getByRole("alert")).toContainText("no está disponible para tu cuenta");
+    await expect(ideas.getByRole("status")).toContainText("no está disponible para tu cuenta");
     await expect(ideas.locator(".group-ideas-person")).toHaveCount(0);
+    await expect(ideas.getByRole("button", { name: "Volver a intentar", exact: true })).toHaveCount(0);
     // Los accesos a la configuración y la nota de la demo siguen ahí.
     await expect(ideas.getByRole("button", { name: "Cambiar quién ve las ideas", exact: true })).toBeVisible();
     expect(reads).toBe(7);
