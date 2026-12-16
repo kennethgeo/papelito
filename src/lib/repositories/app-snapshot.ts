@@ -1,4 +1,5 @@
 import "server-only";
+import { PublicError } from "@/lib/data/errors";
 import { getMyExchanges, getExchangeDetails } from "./exchanges";
 import { getMyWishes } from "./wishes";
 import { getMyAssignment } from "./assignments";
@@ -24,12 +25,15 @@ export async function readAppSnapshot(
             getMyAssignment(exchangeId, userId),
           ]);
           return { selected: { details, assignment }, detailError: null };
-        } catch {
-          return {
-            selected: null,
-            detailError:
-              "No pudimos abrir ese intercambio. Puede que ya no esté disponible para tu cuenta. Volvé a la lista o intentá actualizar.",
-          };
+        } catch (err) {
+          if (err instanceof PublicError) {
+            return {
+              selected: null,
+              detailError:
+                "No pudimos abrir ese intercambio. Puede que ya no esté disponible para tu cuenta. Volvé a la lista o intentá actualizar.",
+            };
+          }
+          throw err;
         }
       })()
     : Promise.resolve({ selected: null, detailError: null });

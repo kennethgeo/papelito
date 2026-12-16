@@ -59,7 +59,7 @@ export async function executeAndCommitDraw(
       throw new PublicError('El estado del intercambio no permite realizar un sorteo.');
     }
 
-    if (invalidationReason !== undefined && invalidationReason.length > 500) {
+    if (invalidationReason !== undefined && (typeof invalidationReason !== 'string' || invalidationReason.includes('\0') || invalidationReason.length > 500)) {
       throw new PublicError('El motivo puede tener hasta 500 caracteres.');
     }
     if (
@@ -158,14 +158,18 @@ export async function executeAndCommitDraw(
     );
     const versionId = versionRes.rows[0].id;
 
-    // 7. Insert assignments for this version
-    for (const pair of drawResult.pairs) {
-      await client.query(
-        `INSERT INTO assignments (exchange_id, draw_version_id, giver_id, receiver_id)
-         VALUES ($1, $2, $3, $4)`,
-        [exchangeId, versionId, pair.giverId, pair.receiverId]
-      );
-    }
+    // 7. Insert assignments for this version in one round trip
+    await client.query(
+      `INSERT INTO assignments (exchange_id, draw_version_id, giver_id, receiver_id)
+       SELECT $1, $2, giver_id, receiver_id
+       FROM unnest($3::text[], $4::text[]) AS pair(giver_id, receiver_id)`,
+      [
+        exchangeId,
+        versionId,
+        drawResult.pairs.map((pair) => pair.giverId),
+        drawResult.pairs.map((pair) => pair.receiverId),
+      ]
+    );
 
     // 8. Update exchange status and current version
     await client.query(

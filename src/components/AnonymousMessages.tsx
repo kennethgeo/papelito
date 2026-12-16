@@ -19,6 +19,7 @@ export function AnonymousMessages({ exchangeId, version }: { exchangeId: string;
   const [status, setStatus] = useState('');
   const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false);
   const generation = useRef(0);
+  const sending = useRef(false);
   const load = useCallback(async () => {
     const request = ++generation.current;
     if (!isReal) {
@@ -36,7 +37,8 @@ export function AnonymousMessages({ exchangeId, version }: { exchangeId: string;
   useEffect(() => { let active = true; queueMicrotask(() => { if (active) void load(); }); return () => { active = false; invalidate(); }; }, [load, invalidate]);
   const thread = threads.find(t => t.direction === direction);
   async function send(e: React.FormEvent) {
-    e.preventDefault(); if (!thread || busy || !drafts[thread.id]?.trim()) return;
+    e.preventDefault(); if (!thread || sending.current || busy || !drafts[thread.id]?.trim()) return;
+    sending.current = true;
     setBusy(true); setError(''); setStatus('');
     try {
       if (isReal) {
@@ -48,7 +50,7 @@ export function AnonymousMessages({ exchangeId, version }: { exchangeId: string;
       }
       setDrafts(current => ({ ...current, [thread.id]: '' })); await load(); setStatus(isReal ? 'Mensaje enviado.' : 'Mensaje guardado solo en esta demo.');
     } catch { setError('No se pudo enviar. Conservamos tu mensaje.'); }
-    finally { setBusy(false); }
+    finally { sending.current = false; setBusy(false); }
   }
   return <section className="workshop-sheet anonymous-sheet">
     <h2>Mensajitos entre papelitos.</h2>

@@ -185,6 +185,46 @@ try {
     assert(coherent(settled.papelito));
   }
   console.log('PASS concurrencia: abrir mientras se repite el sorteo; nunca se mezclan dos sorteos y al terminar se ve el nuevo.');
+
+  // Simultaneous double-taps: invitation acceptance, anonymous message, support report and redraw-with-rules
+  const social = await import('../src/lib/repositories/social.ts');
+  const ccUsers = ['cc-org', 'cc-a', 'cc-b', 'cc-join'];
+  for (const id of ccUsers) await getOrCreateProfile(id, `${id}@example.com`, `Persona ${id}`);
+  const ccGroup = await ex.createExchangeWithInvitation('cc-org', { ...input, name: 'Doble toque', requiresApproval: false });
+  for (const id of ['cc-a', 'cc-b']) await ex.acceptInvitationAtomic(ccGroup.inviteToken, id);
+
+  const doubleJoin = await Promise.all(Array.from({ length: 4 }, () => ex.acceptInvitationAtomic(ccGroup.inviteToken, 'cc-join')));
+  assert.equal(doubleJoin.filter((r) => !r.alreadyMember).length, 1);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM memberships WHERE exchange_id=$1 AND user_id='cc-join'", [ccGroup.exchangeId])).rows[0].n, 1);
+  assert.equal((await pool.query('SELECT use_count FROM invitations WHERE exchange_id=$1', [ccGroup.exchangeId])).rows[0].use_count, 3);
+
+  const reports = await Promise.all(Array.from({ length: 4 }, () => selected.submitSupportReport('cc-join', 'Reporte duplicado por doble toque', 'otro')));
+  assert.equal(new Set(reports).size, 1);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM support_reports WHERE user_id='cc-join'")).rows[0].n, 1);
+
+  await executeAndCommitDraw(ccGroup.exchangeId, 'cc-org', 0);
+  const ccThread = (await social.getAnonymousThreads(ccGroup.exchangeId, 'cc-a')).find((t) => t.direction === 'giving');
+  const sentMsgs = await Promise.all(Array.from({ length: 4 }, () => social.sendAnonymousMessage(ccGroup.exchangeId, ccThread.id, 'cc-a', 'Mensaje por doble toque')));
+  assert.equal(new Set(sentMsgs.map((m) => m.messageId)).size, 1);
+  assert.equal(sentMsgs.filter((m) => !m.deduplicated).length, 1);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM anonymous_messages WHERE assignment_id=$1', [ccThread.id])).rows[0].n, 1);
+
+  const redrawRace = await Promise.allSettled([
+    executeAndCommitDraw(ccGroup.exchangeId, 'cc-org', 1, 'Primera confirmación', [{ giverUserId: 'cc-a', excludedReceiverUserId: 'cc-org' }]),
+    executeAndCommitDraw(ccGroup.exchangeId, 'cc-org', 1, 'Segunda confirmación', [{ giverUserId: 'cc-b', excludedReceiverUserId: 'cc-org' }]),
+  ]);
+  assert.equal(redrawRace.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.match(redrawRace.find((r) => r.status === 'rejected').reason.message, /Conflicto de versión/);
+  const rulesBeforeFail = (await pool.query('SELECT giver_user_id, receiver_user_id FROM exclusions WHERE exchange_id=$1 ORDER BY giver_user_id', [ccGroup.exchangeId])).rows;
+  await assert.rejects(() => executeAndCommitDraw(ccGroup.exchangeId, 'cc-org', 2, 'Reglas imposibles', [
+    { giverUserId: 'cc-a', excludedReceiverUserId: 'cc-org' },
+    { giverUserId: 'cc-a', excludedReceiverUserId: 'cc-b' },
+    { giverUserId: 'cc-a', excludedReceiverUserId: 'cc-join' },
+  ]), /no tiene a quién regalar/);
+  assert.equal((await pool.query('SELECT current_draw_version FROM exchanges WHERE id=$1', [ccGroup.exchangeId])).rows[0].current_draw_version, 2);
+  assert.deepEqual((await pool.query('SELECT giver_user_id, receiver_user_id FROM exclusions WHERE exchange_id=$1 ORDER BY giver_user_id', [ccGroup.exchangeId])).rows, rulesBeforeFail);
+  console.log('PASS concurrencia: doble toque en ingreso, mensajes y soporte; carrera en nuevo sorteo con reglas y rollback ante imposibilidad.');
+
   if (idleErrors.length) throw idleErrors[0];
 } finally {
   stopping = true;

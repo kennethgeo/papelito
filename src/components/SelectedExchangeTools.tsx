@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOptionalRealData } from '@/context/RealDataContext';
 import { budgetPollAction, changeBudgetPollAction, representedAction, addRepresentedAction, representedWishAction, removeRepresentedAction, deleteRepresentedWishAction, revealRepresentedAction, setRepresentedAccessAction, createPersonalLinkAction } from '@/lib/data/selected-actions';
 import { formatTimestamp } from '@/lib/date/timestamps';
@@ -66,12 +66,15 @@ export function RepresentedParticipants({ exchange }: { exchange: Exchange }) {
   const [linkNotice, setLinkNotice] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({}), [opened, setOpened] = useState<string[]>([]), [removing, setRemoving] = useState('');
   const [deletingWish, setDeletingWish] = useState('');
+  const inFlight = useRef(false);
   const isReal = !!real;
   useEffect(() => { let active = true; if (!isReal) return; queueMicrotask(async () => { const r = await callServerRead(() => representedAction(exchange.id), 'las personas a tu cargo'); if (active) { if (r.success && r.data) setPeople(r.data); else setError(r.error || 'No pudimos cargar las personas a tu cargo.'); } }); return () => { active = false; }; }, [exchange.id, isReal, exchange.currentDrawVersion, exchange.status, peopleRevision]);
   async function run(action: () => Promise<{ success: boolean; error?: string }>) {
-    if (busy) return; setBusy(true); setError('');
+    if (inFlight.current || busy) return;
+    inFlight.current = true;
+    setBusy(true); setError('');
     try { const r = await action(); if (!r.success) { setError(r.error || 'No se pudo guardar.'); return; } const next = await callServerRead(() => representedAction(exchange.id), 'las personas a tu cargo'); if (next.success && next.data) setPeople(next.data); await real?.refreshNow(); }
-    finally { setBusy(false); }
+    finally { inFlight.current = false; setBusy(false); }
   }
   return <section className="workshop-sheet represented-tools"><details><summary>Personas a mi cargo</summary><h2>Una cuenta, un poquito de ayuda.</h2>
     <p>Podés representar hasta cinco familiares en este intercambio. Cada uno participa con su alias y sus propios deseos. Tu cuenta también participa.</p>

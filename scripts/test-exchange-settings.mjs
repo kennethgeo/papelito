@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { register } from 'node:module';
+import { mock } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import sharp from 'sharp';
 register('./ts-loader.mjs', import.meta.url);
@@ -15,7 +16,16 @@ process.env.INVITATION_TOKEN_SECRET = randomBytes(32).toString('hex');
 const settingsLib = await import('../src/lib/exchange-settings.ts');
 const { stripJpegMetadata, MAX_STORED_PHOTO_BYTES } = await import('../src/lib/images/jpeg.ts');
 const { setTestDbAdapter } = await import('../src/lib/db/client.ts');
-const { getOrCreateProfile } = await import('../src/lib/repositories/profiles.ts');
+const { getOrCreateProfile, recordConsent } = await import('../src/lib/repositories/profiles.ts');
+const { LEGAL_CONSTANTS } = await import('../src/lib/legal/constants.ts');
+let actionUser = null;
+mock.module('../src/lib/auth/server.ts', {
+  namedExports: {
+    getServerSession: async () => (actionUser ? { user: { id: actionUser } } : null),
+    getFreshServerSession: async () => (actionUser ? { user: { id: actionUser } } : null),
+  },
+});
+const { groupIdeasAction } = await import('../src/lib/data/organization-actions.ts');
 const ex = await import('../src/lib/repositories/exchanges.ts');
 const settings = await import('../src/lib/repositories/exchange-settings.ts');
 const { executeAndCommitDraw } = await import('../src/lib/repositories/draw.ts');
@@ -195,6 +205,25 @@ try {
   await assert.rejects(() => save(pub.id, pub.org, { level: 'con_ideas' }), /ya cerró/);
   console.log('PASS ideas para todo el grupo: solo con el permiso de quien organiza, solo personas aprobadas y nunca con las marcas de compra.');
 
+  // 6b. groupIdeasAction delivers updated list when another member shares a wish without changing settings revision.
+  const freshPub = await group('freshpub');
+  await recordConsent(freshPub.ana, LEGAL_CONSTANTS.VERSION, LEGAL_CONSTANTS.VERSION);
+  await save(freshPub.id, freshPub.org, { ideasPublic: true });
+  const revisionBefore = (await settings.getExchangeSettings(freshPub.id)).revision;
+  actionUser = freshPub.ana;
+  const emptyAction = await groupIdeasAction(freshPub.id);
+  assert.deepEqual(emptyAction, { success: true, data: { state: 'sin_deseos_compartidos' } });
+  await share(freshPub.beto, freshPub.id, 'Idea compartida después');
+  assert.equal((await settings.getExchangeSettings(freshPub.id)).revision, revisionBefore);
+  const updatedAction = await groupIdeasAction(freshPub.id);
+  assert.equal(updatedAction.success, true);
+  assert.equal(updatedAction.data?.state, 'disponible');
+  if (updatedAction.data?.state === 'disponible') {
+    assert.equal(updatedAction.data.people.length, 1);
+    assert.equal(updatedAction.data.people[0].ideas[0].title, 'Idea compartida después');
+  }
+  console.log('PASS groupIdeasAction: lectura fresca tras compartir una idea sin cambio en la revisión.');
+
   // 7. Personal link (someone who opens their papelito without an account).
   const pl = await group('link');
   const personal = await selected.addRepresented(pl.id, pl.ana, 'Persona ficticia', true, 'personal');
@@ -233,5 +262,6 @@ try {
   await assert.rejects(() => normalizeWishImage(Buffer.from('GIF89a')), /JPG, PNG o WebP/);
   console.log('PASS fotos: sin metadatos aunque falle el servicio de imágenes y achicadas hasta caber.');
 } finally {
+  mock.restoreAll();
   await pg.close();
 }

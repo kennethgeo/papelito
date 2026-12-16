@@ -4,7 +4,8 @@ import { useOptionalRealData } from "@/context/RealDataContext";
 import { callServerRead } from "@/lib/client-actions";
 import { groupIdeasAction } from "@/lib/data/organization-actions";
 import { formatMoney as money } from "@/lib/event-dates";
-import type { GroupIdeas as GroupIdeasData } from "@/lib/repositories/exchange-settings";
+import { ideasElsewhere } from "@/lib/exchange-settings";
+import type { GroupIdeasReadResult } from "@/lib/repositories/exchange-settings";
 import type { Exchange } from "@/types";
 import { WishPhoto } from "./WishPhoto";
 
@@ -16,7 +17,7 @@ const PRIORITY = { alta: "Le hace mucha ilusión", media: "Una buena idea", baja
  */
 export function GroupIdeas({ exchange }: { exchange: Exchange }) {
   const real = useOptionalRealData();
-  const [people, setPeople] = useState<GroupIdeasData | null>(null);
+  const [resultState, setResultState] = useState<GroupIdeasReadResult | null>(null);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const loaded = useRef("");
@@ -28,7 +29,7 @@ export function GroupIdeas({ exchange }: { exchange: Exchange }) {
     setError("");
     startTransition(async () => {
       const result = await callServerRead(() => groupIdeasAction(exchange.id), "las ideas del grupo");
-      if (result.success && result.data) setPeople(result.data);
+      if (result.success && result.data) setResultState(result.data);
       else {
         loaded.current = "";
         setError(result.error || "No pudimos cargar las ideas del grupo.");
@@ -51,8 +52,32 @@ export function GroupIdeas({ exchange }: { exchange: Exchange }) {
             <button className="paper-text-button" onClick={() => load(true)}>Volver a intentar</button>
           </>
         )}
-        {people && people.length === 0 && <p>Todavía nadie compartió ideas en este intercambio.</p>}
-        {people?.map((person) => (
+        {resultState?.state === "aprobacion_pendiente" && (
+          <p>Tu lugar todavía está pendiente de aprobación. Cuando te aprueben vas a poder ver las ideas del grupo.</p>
+        )}
+        {resultState?.state === "rechazado" && (
+          <p>No tenés acceso a las ideas de este intercambio.</p>
+        )}
+        {resultState?.state === "sin_acceso" && (
+          <p>Este intercambio no está disponible para tu cuenta.</p>
+        )}
+        {resultState?.state === "cerrado" && (
+          <p>Este intercambio ya cerró; las ideas del grupo ya no están visibles.</p>
+        )}
+        {resultState?.state === "deseos_desactivados" && (
+          <p>
+            {resultState.ideasNote
+              ? ideasElsewhere(resultState.ideasNote)
+              : "Quien organiza eligió que las ideas de regalo de este intercambio se compartan fuera de Papelito."}
+          </p>
+        )}
+        {resultState?.state === "solo_quien_regala" && (
+          <p>En este intercambio, las ideas de regalo las ve únicamente quien regala.</p>
+        )}
+        {resultState?.state === "sin_deseos_compartidos" && (
+          <p>Todavía nadie compartió ideas en este intercambio.</p>
+        )}
+        {resultState?.state === "disponible" && resultState.people.map((person) => (
           <div className="group-ideas-person" key={person.userId}>
             <h3>{person.alias}</h3>
             <ul>
