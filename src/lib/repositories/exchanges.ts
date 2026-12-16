@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { dbQuery, dbTransaction } from '@/lib/db/client';
 import { getCostaRicaTodayDate } from '@/lib/date/costa-rica';
 import { toIsoTimestamp } from '@/lib/date/timestamps';
+import { replaceDrawRestrictions, type DrawRestriction } from './draw-restrictions';
 import { detailsChangeNotice, validateExchangeDetails, type ExchangeDetails } from '@/lib/exchange-details';
 import type { OwnPaperState } from '@/types';
 import {
@@ -917,7 +918,7 @@ export async function acceptInvitationAtomic(
 export async function setExchangeExclusions(
   exchangeId: string,
   actorUserId: string,
-  rules: Array<{ giverUserId: string; excludedReceiverUserId: string }>
+  rules: DrawRestriction[]
 ): Promise<boolean> {
   return await dbTransaction(async (client) => {
     const exRes = await client.query<{ organizer_id: string; status: string }>(
@@ -940,30 +941,7 @@ export async function setExchangeExclusions(
       `SELECT user_id FROM memberships WHERE exchange_id = $1 AND status = 'approved'`,
       [exchangeId]
     );
-    const approvedIds = new Set(approvedRes.rows.map((r) => r.user_id));
-
-    for (const rule of rules) {
-      if (rule.giverUserId === rule.excludedReceiverUserId) {
-        throw new PublicError('Una persona ya está excluida de regalarse a sí misma.');
-      }
-      if (!approvedIds.has(rule.giverUserId) || !approvedIds.has(rule.excludedReceiverUserId)) {
-        throw new PublicError('Las exclusiones solo pueden configurarse entre participantes aprobados del intercambio.');
-      }
-    }
-
-    await client.query(`DELETE FROM exclusions WHERE exchange_id = $1`, [exchangeId]);
-
-    // Duplicates add nothing; with them removed the list is at most n·(n−1).
-    const unique = [...new Map(rules.map((rule) => [`${rule.giverUserId}\u0000${rule.excludedReceiverUserId}`, rule])).values()];
-    for (const rule of unique) {
-      await client.query(
-        `INSERT INTO exclusions (exchange_id, giver_user_id, receiver_user_id)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (exchange_id, giver_user_id, receiver_user_id) DO NOTHING`,
-        [exchangeId, rule.giverUserId, rule.excludedReceiverUserId]
-      );
-    }
-
+    await replaceDrawRestrictions(client, exchangeId, rules, new Set(approvedRes.rows.map(row => row.user_id)));
     return true;
   });
 }

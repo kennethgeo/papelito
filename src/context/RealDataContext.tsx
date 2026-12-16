@@ -39,6 +39,7 @@ import type {
 } from "@/lib/repositories/profiles";
 import { callServerAction, callServerRead } from "@/lib/client-actions";
 import type { AppSnapshot } from "@/lib/repositories/app-snapshot";
+import type { DrawRestriction } from "@/lib/repositories/draw-restrictions";
 import { LEGAL_CONSTANTS } from "@/lib/legal/constants";
 import { clearOfflineCopy } from '../../public/offline-vault.js';
 import { goBackOr, pushView, readViewFromUrl, replaceView } from "@/lib/view-history";
@@ -69,6 +70,8 @@ export interface RealUser {
   hasConsented?: boolean;
   consentVersion?: string | null;
 }
+
+type RedrawDraft = { expectedVersion: number; restrictions: DrawRestriction[] };
 
 interface RealDataContextType {
   user: RealUser | null;
@@ -130,6 +133,7 @@ interface RealDataContextType {
   executeDraw: (
     exchangeId: string,
     invalidationReason?: string,
+    redraw?: RedrawDraft,
   ) => Promise<{ success: boolean; error?: string }>;
   revealAssignment: (exchangeId: string) => Promise<boolean>;
   toggleWishPurchased: (exchangeId: string, wishId: string) => Promise<boolean>;
@@ -602,16 +606,17 @@ export function RealDataProvider({
   const executeDrawHandler = async (
     exchangeId: string,
     invalidationReason?: string,
+    redraw?: RedrawDraft,
   ) => {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const expectedVersion =
+      const expectedVersion = redraw?.expectedVersion ?? (
         currentExchange && currentExchange.id === exchangeId
           ? (currentExchange.currentDrawVersion ?? 0)
-          : 0;
+          : 0);
       const res = await callServerAction(() =>
-        triggerDrawAction(exchangeId, expectedVersion, invalidationReason),
+        triggerDrawAction(exchangeId, expectedVersion, invalidationReason, redraw?.restrictions),
       );
       if (res.success) {
         await loadExchangeDetails(exchangeId);

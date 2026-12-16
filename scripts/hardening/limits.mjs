@@ -54,6 +54,7 @@ test('validación en servidor: fechas pasadas, enlaces largos, motivos largos y 
   assert.match((await actions.triggerDrawAction('00000000-0000-4000-8000-000000000000', 1, 'x'.repeat(501))).error, /hasta 500/);
   const rules = Array.from({ length: 2001 }, () => ({ giverUserId: 'a', excludedReceiverUserId: 'b' }));
   assert.match((await actions.setExchangeExclusionsAction('00000000-0000-4000-8000-000000000000', rules)).error, /inválidos/);
+  assert.match((await actions.triggerDrawAction('00000000-0000-4000-8000-000000000000', 1, 'Ajustar restricciones', rules)).error, /inválidos/);
 });
 
 test('sorteo y restricciones: duplicados ignorados y motivo acotado en el repositorio', async ({ query }) => {
@@ -64,6 +65,40 @@ test('sorteo y restricciones: duplicados ignorados y motivo acotado en el reposi
   assert.equal((await query('SELECT count(*)::int AS n FROM exclusions WHERE exchange_id=$1', [exchangeId])).rows[0].n, 1);
   await executeAndCommitDraw(exchangeId, 'd1', 0);
   await assert.rejects(() => executeAndCommitDraw(exchangeId, 'd1', 1, 'x'.repeat(501)), /hasta 500/);
+
+  const rule = (giverUserId, excludedReceiverUserId) => ({ giverUserId, excludedReceiverUserId });
+  const reason = 'Agregar las restricciones que faltaban';
+  const currentDraw = async () => (await query(
+    `SELECT e.current_draw_version, a.id, a.giver_id, a.receiver_id FROM exchanges e
+     JOIN draw_versions d ON d.exchange_id=e.id AND d.version_number=e.current_draw_version
+     JOIN assignments a ON a.draw_version_id=d.id WHERE e.id=$1 ORDER BY a.giver_id`, [exchangeId],
+  )).rows;
+  const restrictions = async () => (await query(
+    'SELECT giver_user_id, receiver_user_id FROM exclusions WHERE exchange_id=$1 ORDER BY giver_user_id, receiver_user_id',
+    [exchangeId],
+  )).rows;
+  const previousDraw = await currentDraw();
+  const previousRules = await restrictions();
+  await assert.rejects(() => executeAndCommitDraw(exchangeId, 'd2', 1, reason, []), /organizador/);
+  await assert.rejects(() => executeAndCommitDraw(exchangeId, 'd1', 1, reason, [rule('d1', 'outside')]), /aprobados/);
+  await assert.rejects(() => executeAndCommitDraw(exchangeId, 'd1', 1, reason, [rule('d1', 'd1')]), /sí misma/);
+  await assert.rejects(
+    () => executeAndCommitDraw(exchangeId, 'd1', 1, reason, [rule('d3', 'd1'), rule('d3', 'd2')]),
+    /no tiene a quién regalar/,
+  );
+  assert.deepEqual(await currentDraw(), previousDraw, 'Un intento imposible deja vigente el sorteo anterior.');
+  assert.deepEqual(await restrictions(), previousRules, 'El intento imposible tampoco persiste las restricciones.');
+
+  const replacement = [rule('d3', 'd2')];
+  assert.equal(previousDraw.find(row => row.giver_id === 'd3').receiver_id, 'd2');
+  assert.equal((await executeAndCommitDraw(exchangeId, 'd1', 1, reason, replacement)).version, 2);
+  assert.deepEqual(await restrictions(), [{ giver_user_id: 'd3', receiver_user_id: 'd2' }]);
+  const updatedDraw = await currentDraw();
+  assert.equal(updatedDraw.find(row => row.giver_id === 'd3').receiver_id, 'd1');
+  assert.equal((await query('SELECT count(*)::int AS n FROM assignments WHERE exchange_id=$1', [exchangeId])).rows[0].n, 6);
+  await assert.rejects(() => executeAndCommitDraw(exchangeId, 'd1', 1, reason, []), /Conflicto de versión/);
+  assert.deepEqual(await currentDraw(), updatedDraw);
+  assert.deepEqual(await restrictions(), [{ giver_user_id: 'd3', receiver_user_id: 'd2' }]);
 });
 
 test('migraciones versionadas: se registran con SHA-256, no se repiten y no aceptan cambios', async () => {
