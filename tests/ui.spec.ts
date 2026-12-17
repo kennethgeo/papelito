@@ -645,18 +645,24 @@ test("tablero: primera pantalla por tamaño, sin desbordes", async ({ page }, te
   expect(small).toEqual([]);
 });
 
-test("tablero: teclado, foco visible y movimiento reducido", async ({ page }, testInfo) => {
+test("tablero: teclado, foco visible y movimiento reducido", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openBoard(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const open = page.getByRole("region", { name: "Tu papelito sin abrir" }).getByRole("button", { name: "Abrir mi papelito", exact: true });
-  const maxTabs = testInfo.project.name.startsWith("mobile") ? 4 : 8;
+  // La primera parada es «Ir al contenido»: se ve al enfocarla y salta la cabecera
+  // (en escritorio, también sus pestañas de navegación).
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Ir al contenido", exact: true });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
   let reached = false;
-  for (let i = 0; i < maxTabs && !reached; i++) {
+  for (let i = 0; i < 4 && !reached; i++) {
     await page.keyboard.press("Tab");
     reached = await open.evaluate((el) => el === document.activeElement);
   }
-  expect(reached, `la primera tarea se alcanza en ${maxTabs} tabulaciones o menos`).toBe(true);
+  expect(reached, "tras «Ir al contenido», la primera tarea se alcanza en 4 tabulaciones o menos").toBe(true);
   const outline = await open.evaluate((el) => { const s = getComputedStyle(el); return { width: parseFloat(s.outlineWidth), style: s.outlineStyle }; });
   expect(outline.width).toBeGreaterThanOrEqual(3);
   expect(outline.style).toBe("solid");

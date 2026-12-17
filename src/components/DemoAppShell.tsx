@@ -64,6 +64,9 @@ export function DemoAppShell() {
         flexDirection: "column",
       }}
     >
+      <a className="skip-link" href="#app-content">
+        Ir al contenido
+      </a>
       <DemoHeader onLogoClick={() => navigateTo("intercambios_lista")} />
       <ConnectionStatus />
 
