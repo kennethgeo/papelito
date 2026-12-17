@@ -34,7 +34,7 @@
   gap: 10px;
 }
 
-.paper-reveal[class*="occasion-"] .reveal-letter {
+:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-letter {
   position: relative;
   display: block;
   width: min(286px, 88%);
@@ -47,13 +47,23 @@
   overflow: hidden;
 }
 
+:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-letter.is-interactive {
+  cursor: pointer;
+}
+
+.personal-themed-card[class*="occasion-"] .reveal-letter {
+  width: min(230px, 84%);
+  height: 148px;
+  margin: 6px auto 4px;
+}
+
 /* Disable legacy clip-path ::before flap so our inline SVG flap renders across all themes */
-.paper-reveal[class*="occasion-"] .letter-envelope::before {
+:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope::before {
   content: none;
   display: none;
 }
 
-.paper-reveal[class*="occasion-"] .letter-fold {
+:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-fold {
   background: linear-gradient(
     90deg,
     #FFFEFC 0 49.5%,
@@ -62,7 +72,7 @@
   );
 }
 
-.paper-reveal[class*="occasion-"] .letter-fold::after {
+:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-fold::after {
   z-index: 0;
   opacity: 0.6;
 }
@@ -79,6 +89,10 @@
   pointer-events: none;
 }
 
+.personal-themed-card .reveal-flap {
+  height: 66px;
+}
+
 .reveal-flap-fill {
   fill: var(--occasion-badge-bg, #EDE5F5);
 }
@@ -88,7 +102,7 @@
   stroke-width: 1.8;
 }
 
-.paper-reveal[class*="occasion-"] .is-opening .reveal-flap {
+:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .is-opening .reveal-flap {
   transform: rotateX(155deg);
 }
 
@@ -143,6 +157,11 @@
   place-items: center;
   z-index: 5;
   box-shadow: 0 2px 6px rgba(70, 36, 93, 0.24);
+}
+
+.personal-themed-card .reveal-seal {
+  width: 34px;
+  height: 34px;
 }
 
 .reveal-letter-stage .reveal-letter-text {
@@ -282,6 +301,127 @@
     right: 12px;
     width: 38px;
     height: 32px;
+  }
+}
+
+@media (max-width: 700px) {
+  .workshop-page.reveal-shell {
+    padding: 10px 14px calc(102px + env(safe-area-inset-bottom, 0px));
+  }
+  .reveal-shell .paper-back {
+    margin-bottom: 6px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-closed {
+    padding: 36px 16px 18px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-closed .theme-motifs--header-band {
+    height: 28px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-closed .theme-motifs--header-band .theme-motifs-svg {
+    width: 498px;
+    height: 28px;
+  }
+  .paper-reveal[class*="occasion-"] .reveal-exchange-name {
+    font-size: 15px;
+    margin: 0 0 2px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-closed h1 {
+    font-size: 25px;
+    line-height: 1.08;
+    letter-spacing: -0.7px;
+    margin: 0 0 4px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-lead {
+    font-size: 15px;
+    line-height: 1.32;
+    margin: 0 0 6px;
+  }
+  .paper-reveal[class*="occasion-"] .reveal-letter-stage {
+    margin: 6px auto 8px;
+    gap: 6px;
+  }
+  :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-letter {
+    width: min(244px, 84%);
+    height: 136px;
+    margin-top: 2px;
+  }
+  :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-flap {
+    height: 58px;
+  }
+  :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-seal {
+    width: 34px;
+    height: 34px;
+  }
+  .personal-themed-card[class*="occasion-"] .reveal-letter {
+    width: min(214px, 82%);
+    height: 124px;
+  }
+  .personal-themed-card[class*="occasion-"] .reveal-flap {
+    height: 52px;
+  }
+  :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-letter-stage .reveal-letter-text {
+    font-size: 15px;
+    padding: 3px 10px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-hint {
+    font-size: 14px;
+    margin: 0 0 8px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-closed .paper-button {
+    min-height: 44px;
+    padding: 11px 18px;
+  }
+}
+
+@media (max-width: 359px) {
+  .workshop-page.reveal-shell {
+    padding: 8px 12px calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+  .reveal-shell .paper-back {
+    margin-bottom: 4px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-closed {
+    padding: 34px 14px 14px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-closed h1 {
+    font-size: 21px;
+    line-height: 1.06;
+    margin: 0 0 4px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-lead {
+    font-size: 14px;
+    line-height: 1.28;
+    margin: 0 0 4px;
+  }
+  .paper-reveal[class*="occasion-"] .reveal-letter-stage {
+    margin: 4px auto 6px;
+    gap: 5px;
+  }
+  .paper-reveal[class*="occasion-"] .reveal-letter {
+    width: min(210px, 82%);
+    height: 108px;
+  }
+  .paper-reveal[class*="occasion-"] .reveal-flap {
+    height: 46px;
+  }
+  .paper-reveal[class*="occasion-"] .reveal-seal {
+    width: 30px;
+    height: 30px;
+  }
+  .personal-themed-card[class*="occasion-"] .reveal-letter {
+    width: min(198px, 82%);
+    height: 108px;
+  }
+  .personal-themed-card[class*="occasion-"] .reveal-flap {
+    height: 46px;
+  }
+  :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-letter-stage .reveal-letter-text {
+    font-size: 14px;
+    padding: 2px 9px;
+  }
+  .paper-reveal[class*="occasion-"] .paper-reveal-hint {
+    font-size: 14px;
+    margin: 0 0 6px;
   }
 }
 

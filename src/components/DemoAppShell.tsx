@@ -77,9 +77,7 @@ export function DemoAppShell() {
         {activeView === "asignacion_revelar" &&
           currentExchange &&
           currentExchange.assignment && (
-            <div
-              style={{ maxWidth: "560px", margin: "0 auto", padding: "0 1rem" }}
-            >
+            <div className="reveal-shell">
               <RibbonReveal
                 assignment={currentExchange.assignment}
                 exchangeName={currentExchange.name}

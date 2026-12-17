@@ -6,7 +6,7 @@ import { useOptionalRealData } from "@/context/RealDataContext";
 import { getThemeMeta, THEME_CONFIG, themeClassNames, themeVariantForId } from "@/lib/theme";
 import { formatEventDate, formatMoney } from "@/lib/event-dates";
 import { getCostaRicaTodayDate } from "@/lib/date/costa-rica";
-import { countdownText } from "@/lib/calendar";
+import { shortCountdownText } from "@/lib/calendar";
 import { PaperIllustration } from "@/components/PaperIllustration";
 import { ThemeHeaderBand } from "@/components/themes";
 import { AnonymousMessages } from "@/components/AnonymousMessages";
@@ -161,18 +161,18 @@ export function ExchangeDetailView() {
           <h1>{ex.name}</h1>
           <p className="occasion-label">{THEME_CONFIG[ex.selectedTheme].label}</p>
           <dl className="event-facts">
-            <div>
+            <div className="event-fact-delivery">
               <dt>Entrega</dt>
               <dd>
-                {formatEventDate(ex.eventDate)}
-                {!closed && <small className="event-countdown">{countdownText(ex.eventDate, today, "entrega")}</small>}
+                <span>{formatEventDate(ex.eventDate, true)}</span>
+                {!closed && <small className="event-countdown">{shortCountdownText(ex.eventDate, today)}</small>}
               </dd>
             </div>
-            <div>
+            <div className="event-fact-budget">
               <dt>Por regalo</dt>
               <dd>{formatMoney(ex.budgetAmount, ex.currency)}</dd>
             </div>
-            <div>
+            <div className="event-fact-organizer">
               <dt>Organiza</dt>
               <dd>{ex.organizerName}</dd>
             </div>

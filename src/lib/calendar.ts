@@ -11,6 +11,14 @@ export function countdownText(date: string, today: string, label: 'entrega' | 'i
   if (days === 1) return label === 'entrega' ? '¡La entrega es mañana!' : 'La inscripción cierra mañana';
   return label === 'entrega' ? `Faltan ${days} días para regalar` : `Inscripción: quedan ${days} días`;
 }
+export function shortCountdownText(date: string, today: string) {
+  const days = daysUntil(date, today);
+  if (days === null) return 'Por confirmar';
+  if (days < 0) return 'Ya pasó';
+  if (days === 0) return '¡Es hoy!';
+  if (days === 1) return '¡Es mañana!';
+  return `Faltan ${days} días`;
+}
 function escapeICS(value: string) { return value.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,'); }
 export function calendarICS(event: { id: string; name: string; eventDate: string }, now = new Date()) {
   if (!isCalendarDate(event.eventDate)) throw new Error('Fecha inválida');

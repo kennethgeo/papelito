@@ -1002,7 +1002,7 @@ test("estados: esqueleto solo en la primera carga, error junto al control y conf
 
   // Movimiento reducido del sistema: la misma confirmación, sin animación.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await admin.getByRole("button", { name: "Navidad y Fin de Año" }).click();
+  await admin.getByRole("button", { name: "Navidad", exact: true }).click();
   await expect(admin.getByRole("status").filter({ hasText: "Tema actualizado." })).toBeVisible();
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 

@@ -106,8 +106,8 @@ export function AddWishView() {
                   ? ideasElsewhere(settings.ideasNote)
                   : "Quien organiza eligió que las ideas de regalo de este intercambio se compartan por otro lado."}
           </p>
-          <button className="paper-button" onClick={backToGroup}>
-            Volver al intercambio
+          <button className="paper-text-button back-link" onClick={backToGroup}>
+            <span aria-hidden="true">←</span> Volver al intercambio
           </button>
         </section>
       </div>

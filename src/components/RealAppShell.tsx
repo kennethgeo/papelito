@@ -144,10 +144,10 @@ export function RealAppShell() {
                         : "Volvé al intercambio para revisar el estado del sorteo."}
                     </p>
                     <button
-                      className="paper-button"
+                      className="paper-text-button back-link"
                       onClick={() => navigateTo("intercambio_detalle")}
                     >
-                      Volver al intercambio
+                      <span aria-hidden="true">←</span> Volver al intercambio
                     </button>
                   </section>
                 </div>

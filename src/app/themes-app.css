@@ -275,6 +275,30 @@
   word-break: normal;
 }
 
+.theme-picker--compact .theme-choice--rich {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  min-height: 84px;
+  text-align: center;
+}
+
+.theme-picker--compact .theme-choice--rich[aria-pressed="true"] {
+  padding: 9px 7px;
+}
+
+.theme-picker--compact .theme-mini {
+  width: 68px;
+  height: 42px;
+}
+
+.theme-picker--compact .theme-choice-text {
+  text-align: center;
+  line-height: 1.2;
+  max-width: 100%;
+}
+
 .invitation-preview[class*="occasion-"] {
   padding-top: 42px;
   background-color: var(--occasion-paper, var(--paper-white));
@@ -310,6 +334,15 @@
    -------------------------------------------------------------------------- */
 
 @media (max-width: 700px) {
+  .workshop-page[class*="occasion-"]:not(.admin-page):not(.add-wish-page) {
+    padding-top: 8px;
+  }
+  .workshop-page[class*="occasion-"]:not(.admin-page):not(.add-wish-page) > .section-heading {
+    margin-bottom: 4px;
+  }
+  .workshop-page[class*="occasion-"]:not(.admin-page):not(.add-wish-page) > .section-heading .back-link {
+    margin-bottom: 0;
+  }
   .paper-envelope[class*="occasion-"] {
     padding-top: 16px;
     padding-bottom: 8px;
@@ -323,8 +356,8 @@
   }
   .workshop-page[class*="occasion-"] .exchange-invitation,
   [data-surface="header"] .exchange-invitation {
-    margin: 4px 0 12px;
-    padding: 30px 16px 10px;
+    margin: 2px 0 8px;
+    padding: 38px 14px 10px;
   }
   /* En celulares la franja del tema baja a 28 px (misma proporción 640:36) para
      dejar «Abrir mi papelito» en el primer pantallazo con aire sobre la barra. */
@@ -336,18 +369,92 @@
     height: 28px;
   }
   .workshop-page[class*="occasion-"] .exchange-invitation.has-wish {
-    margin-bottom: 10px;
+    margin-bottom: 8px;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .workshop-step {
+    font-size: 11px;
+    letter-spacing: 0.6px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation h1 {
+    font-size: 27px;
+    line-height: 1.06;
+    margin: 4px 0 4px;
   }
   .workshop-page[class*="occasion-"] .exchange-invitation .occasion-label {
-    margin-bottom: 6px;
+    margin: 0 0 4px;
+    font-size: 13px;
+    padding: 1px 9px;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .event-facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 3px 12px;
+    margin: 4px 0 0;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .event-fact-delivery {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    gap: 5px;
+    width: auto;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .event-fact-budget,
+  .workshop-page[class*="occasion-"] .exchange-invitation .event-fact-organizer {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    min-width: 0;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .event-facts dt {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .event-facts dd {
+    margin: 0;
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .event-fact-delivery dd {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    min-width: 0;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .event-countdown {
+    display: inline;
+    margin: 0;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .event-countdown::before {
+    content: "· ";
+  }
+  .workshop-page[class*="occasion-"] .header-wish {
+    margin-top: 8px;
   }
   .workshop-page[class*="occasion-"] .exchange-invitation .paper-illustration,
   [data-surface="header"] .exchange-invitation .paper-illustration {
     display: none;
   }
   .workshop-page[class*="occasion-"] .stage-card {
-    padding-top: 16px;
-    padding-bottom: 18px;
+    padding: 12px 14px 14px;
+    margin-bottom: 14px;
+  }
+  .workshop-page[class*="occasion-"] .stage-card h2 {
+    font-size: 21px;
+    margin: 6px 0 4px;
+  }
+  .workshop-page[class*="occasion-"] .stage-card .stage-detail {
+    margin-bottom: 10px;
+    font-size: 15px;
+    line-height: 1.35;
   }
   .theme-card-motif {
     top: 4px;
@@ -363,9 +470,34 @@
   }
 }
 
-@media (max-width: 380px) {
-  .theme-picker .theme-picker-grid {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 359px) {
+  .workshop-page[class*="occasion-"]:not(.admin-page):not(.add-wish-page) {
+    padding: 6px 12px calc(102px + env(safe-area-inset-bottom, 0px));
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation h1 {
+    font-size: 24px;
+    line-height: 1.05;
+  }
+  .workshop-page[class*="occasion-"] .header-wish {
+    margin-top: 6px;
+  }
+  .workshop-page[class*="occasion-"] .stage-card {
+    padding: 10px 14px 12px;
+  }
+  .workshop-page[class*="occasion-"] .stage-card h2 {
+    font-size: 20px;
+  }
+  .workshop-page[class*="occasion-"] .stage-card .stage-detail {
+    margin-bottom: 8px;
+    line-height: 1.32;
+  }
+  .theme-picker--compact .theme-choice--rich {
+    padding: 8px 6px;
+    min-height: 78px;
+  }
+  .theme-picker--compact .theme-mini {
+    width: 58px;
+    height: 36px;
   }
 }
 
@@ -378,6 +510,18 @@
 
 html[data-large-text="true"] .theme-picker .theme-picker-grid {
   grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-large-text="true"] .workshop-page[class*="occasion-"] .exchange-invitation .workshop-step,
+html[data-large-text="true"] .workshop-page[class*="occasion-"] .exchange-invitation .event-facts dd,
+html[data-large-text="true"] .workshop-page[class*="occasion-"] .exchange-invitation .event-countdown {
+  white-space: normal;
+}
+
+html[data-large-text="true"] .workshop-page[class*="occasion-"] .exchange-invitation .event-fact-delivery,
+html[data-large-text="true"] .workshop-page[class*="occasion-"] .exchange-invitation .event-fact-budget,
+html[data-large-text="true"] .workshop-page[class*="occasion-"] .exchange-invitation .event-fact-organizer {
+  flex-wrap: wrap;
 }
 
 html[data-high-contrast="true"] .paper-invitation,

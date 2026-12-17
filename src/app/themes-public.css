@@ -78,15 +78,10 @@
   color: #FFFEFC;
 }
 
-.personal-envelope-wrap {
-  width: 150px;
-  margin: 12px auto 6px;
-}
-
-.personal-envelope-art {
-  width: 100%;
-  height: auto;
-  display: block;
+.personal-envelope-stage {
+  margin: 10px auto 6px;
+  display: flex;
+  justify-content: center;
 }
 
 .personal-themed-card .personal-result {
@@ -98,6 +93,18 @@
   margin-top: 14px;
   box-shadow: 4px 5px 0 var(--occasion-shadow, #EDE5F5);
   overflow: hidden;
+}
+
+.personal-result .paper-secret-ornament {
+  display: flex;
+  justify-content: center;
+  margin: 10px auto 4px;
+}
+
+.personal-result .paper-secret-ornament-svg {
+  width: min(220px, 100%);
+  height: 32px;
+  display: block;
 }
 
 .personal-result-ribbon {
