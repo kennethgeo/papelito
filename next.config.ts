@@ -44,6 +44,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   devIndicators: false,
+  // Render generateMetadata() synchronously in <head> for every User-Agent
+  // (/unirse/[token] is the only dynamic-metadata route and shares its DB read
+  // via React cache()), so link previewers outside Next's default bot list
+  // (Telegram, Signal, smoke-check) and tests always receive OG tags in <head>.
+  htmlLimitedBots: /.*/,
   async headers() {
     const security = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },

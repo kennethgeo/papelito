@@ -86,7 +86,7 @@ export function PaperIdeas({
                 className={`paper-wish-note ${wish.isPurchasedByGiver ? "is-chosen" : ""}`}
                 key={wish.id}
               >
-                <span className="paper-wish-priority">
+                <span className="paper-wish-priority" data-priority={wish.priority}>
                   {wish.priority === "alta"
                     ? "Le hace mucha ilusión"
                     : wish.priority === "media"

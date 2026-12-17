@@ -5,7 +5,7 @@ import { themeVariantForId, type ThemeVariant } from "./variant";
 export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
   navidad: {
     key: "navidad",
-    label: "Navidad y Fin de Año",
+    label: "Navidad",
     shortLabel: "Navidad",
     tagline: "Un secreto para compartir en diciembre",
     accentColor: "#921D1D",
@@ -72,7 +72,7 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
     ],
     phrases: {
       detailKickerOpen: "Armando la lista navideña",
-      detailKickerDrawn: "El secreto navideño ya está en tu sobre",
+      detailKickerDrawn: "Tu secreto navideño está listo",
       detailKickerClosed: "Un recuerdo de diciembre",
       revealClosedLead:
         "Desatá el listón y descubrí a quién vas a chinear esta Navidad.",
@@ -155,7 +155,7 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
     ],
     phrases: {
       detailKickerOpen: "Reuniendo a tu gente",
-      detailKickerDrawn: "Cada amistad ya tiene su papelito",
+      detailKickerDrawn: "Cada amistad tiene su papelito",
       detailKickerClosed: "Un recuerdo entre amistades",
       revealClosedLead:
         "Soltá el listón y mirá a quién te tocó sorprender con un detalle.",
@@ -239,7 +239,7 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
     ],
     phrases: {
       detailKickerOpen: "Preparando la celebración",
-      detailKickerDrawn: "Los papelitos de cumpleaños ya están listos",
+      detailKickerDrawn: "Papelitos de cumpleaños listos",
       detailKickerClosed: "Así quedó la celebración",
       revealClosedLead:
         "Rompé el sello y descubrí a quién le vas a llevar un detalle.",
@@ -404,8 +404,8 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
       },
     ],
     phrases: {
-      detailKickerOpen: "Preparando el cariño para agosto",
-      detailKickerDrawn: "Cada detalle ya tiene su papelito",
+      detailKickerOpen: "Alistando detalles de agosto",
+      detailKickerDrawn: "Cada detalle tiene su papelito",
       detailKickerClosed: "Un recuerdo de Día de la Madre",
       revealClosedLead:
         "Abrí el sobre y descubrí a quién vas a chinear este 15 de agosto.",
@@ -487,8 +487,8 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
       },
     ],
     phrases: {
-      detailKickerOpen: "Alistando los faroles de setiembre",
-      detailKickerDrawn: "Ya repartimos los papelitos de setiembre",
+      detailKickerOpen: "Alistando faroles de setiembre",
+      detailKickerDrawn: "Papelitos de setiembre listos",
       detailKickerClosed: "Un recuerdo de Fiestas Patrias",
       revealClosedLead:
         "Encendé el farol y mirá a quién te toca regalar en estas Fiestas Patrias.",
@@ -570,8 +570,8 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
       },
     ],
     phrases: {
-      detailKickerOpen: "Organizando el intercambio del equipo",
-      detailKickerDrawn: "Ya cada compa del equipo tiene su sobre",
+      detailKickerOpen: "Organizando al equipo",
+      detailKickerDrawn: "Cada compa ya tiene su sobre",
       detailKickerClosed: "Un recuerdo de equipo",
       revealClosedLead:
         "Tomate un cafecito y abrí el sobre de tu equipo.",
@@ -653,8 +653,8 @@ export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
       },
     ],
     phrases: {
-      detailKickerOpen: "Alistando los buenos deseos de año nuevo",
-      detailKickerDrawn: "Cada papelito de Año Nuevo ya está sellado",
+      detailKickerOpen: "Alistando deseos de año nuevo",
+      detailKickerDrawn: "Sobres listos para Año Nuevo",
       detailKickerClosed: "Un recuerdo de inicio de año",
       revealClosedLead:
         "Brindá y desatá el listón para ver a quién empezás el año chineando.",

@@ -68,7 +68,10 @@ export function AnonymousMessages({ exchangeId, version }: { exchangeId: string;
     <button className="paper-text-button" disabled={busy} onClick={() => { setStatus(''); void load(); }}>Actualizar mensajes</button>
     <div className="message-list" aria-label="Historial de mensajes">
       {thread?.messages.map(m => <article key={m.id} className={`message-bubble ${m.mine ? 'mine' : ''}`}>
-        <strong>{m.mine ? 'Vos' : direction === 'receiving' ? 'Tu amigo secreto' : 'La persona a quien regalás'}</strong>
+        <header className="message-letterhead">
+          <span className="message-kicker">{m.mine ? 'Tu respuesta' : 'De'}</span>
+          <strong>{m.mine ? 'Vos' : direction === 'receiving' ? 'Tu amigo secreto' : 'La persona a quien regalás'}</strong>
+        </header>
         <p>{m.body}</p><time dateTime={m.createdAt}>{formatTimestamp(m.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, 'hace un momento')}</time>
       </article>)}
       {thread?.messages.length === 0 && <p className="message-empty">Una pregunta puede ayudarte a elegir el regalo.</p>}

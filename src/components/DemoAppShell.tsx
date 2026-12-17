@@ -41,7 +41,7 @@ export function DemoAppShell() {
   if (!isHydrated) {
     return (
       <div style={{ minHeight: "100vh", backgroundColor: "var(--bg-app)" }}>
-        <DemoHeader onLogoClick={() => undefined} />
+        <DemoHeader onLogoClick={() => undefined} showNav={false} />
         <LoadingSkeleton kind="list" label="Cargando la demostración…" />
       </div>
     );
@@ -64,6 +64,9 @@ export function DemoAppShell() {
         flexDirection: "column",
       }}
     >
+      <a className="skip-link" href="#app-content">
+        Ir al contenido
+      </a>
       <DemoHeader onLogoClick={() => navigateTo("intercambios_lista")} />
       <ConnectionStatus />
 
@@ -77,9 +80,7 @@ export function DemoAppShell() {
         {activeView === "asignacion_revelar" &&
           currentExchange &&
           currentExchange.assignment && (
-            <div
-              style={{ maxWidth: "560px", margin: "0 auto", padding: "0 1rem" }}
-            >
+            <div className="reveal-shell">
               <RibbonReveal
                 assignment={currentExchange.assignment}
                 exchangeName={currentExchange.name}

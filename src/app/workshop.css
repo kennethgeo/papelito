@@ -132,6 +132,13 @@
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 14px;
 }
+/* Dos fechas lado a lado no caben en un teléfono: el selector nativo recorta la fecha. */
+@media (max-width: 480px) {
+  .exchange-details-editor .workshop-fields-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
 .field-help {
   font-size: 14px;
   line-height: 1.45;
@@ -982,13 +989,21 @@
 .message-tabs button { flex: 1; }
 .message-tabs button[aria-pressed="true"] { background: #46245D; color: #FFFEFC; }
 .message-list { display: flex; flex-direction: column; gap: .75rem; max-height: 380px; overflow: auto; padding: .75rem 0 1.5rem; }
-.message-bubble { align-self: flex-start; max-width: 88%; background: #EDE5F5; padding: .9rem 1rem; border-radius: 3px 16px 16px 16px; overflow-wrap: anywhere; }
-.message-bubble.mine { align-self: flex-end; background: #FEF3D6; border-radius: 16px 3px 16px 16px; }
-.message-bubble p { white-space: pre-wrap; margin: .45rem 0; }
-.message-bubble time { font-size: .75rem; }
-.message-bubble strong { font-size: .85rem; }
+.message-bubble { position: relative; align-self: flex-start; max-width: 88%; background: #FFFEFC; color: var(--paper-ink); padding: 12px 20px 10px 15px; border: 1px solid #CBB9D7; border-left: 4px solid #7043A2; border-radius: 3px 2px 6px 3px; box-shadow: 3px 4px 0 #EDE5F5; overflow-wrap: anywhere; }
+.message-bubble::after { content: ""; position: absolute; top: 0; right: 0; width: 14px; height: 14px; background: linear-gradient(225deg, #FFFEFC 0 49%, #EDE5F5 50% 100%); border-left: 1px solid #CBB9D7; border-bottom: 1px solid #CBB9D7; pointer-events: none; }
+.message-bubble.mine { align-self: flex-end; background: #FAF6FE; border-left: 1px solid #CBB9D7; border-right: 4px solid var(--paper-ink); box-shadow: -3px 4px 0 #EDE5F5; }
+.message-letterhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; padding-bottom: 5px; margin-bottom: 7px; border-bottom: 1px dashed #CEBED9; }
+.message-kicker { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .45px; color: #5D3487; }
+.message-bubble p { white-space: pre-wrap; margin: 0 0 6px; }
+.message-bubble time { display: block; font-size: 12px; color: #5A4668; }
+.message-bubble strong { font-size: 14px; color: var(--paper-ink); }
 .message-empty { border-left: 3px solid #F7D85B; padding: .75rem 1rem; }
 .anonymous-sheet { margin-top: 1.5rem; }
+/* «Avisarme cuando llegue un mensaje» con la misma flecha que «Más del intercambio». */
+.anonymous-sheet > details > summary { list-style: none; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 700; color: var(--paper-ink); }
+.anonymous-sheet > details > summary::-webkit-details-marker { display: none; }
+.anonymous-sheet > details > summary::after { content: ""; flex-shrink: 0; width: 8px; height: 8px; border-right: 2px solid var(--occasion, var(--paper-purple)); border-bottom: 2px solid var(--occasion, var(--paper-purple)); transform: rotate(-45deg); transition: transform 0.18s ease; }
+.anonymous-sheet > details[open] > summary::after { transform: rotate(45deg); }
 .invitation-qr { margin: 1rem 0; }
 .qr-paper { background: #FFF; color: #46245D; border: 1px dashed #7043A2; padding: 1rem; margin-top: 1rem; text-align: center; display: grid; justify-items: center; gap: .65rem; overflow-wrap: anywhere; }
 .qr-paper img { width: 100%; max-width: 280px; height: auto; }
@@ -1146,8 +1161,29 @@ html:has(.install-welcome[open]) { overflow:hidden; }
 
 /* Exchange page: stage first, one action, organizer tools grouped. */
 .visually-hidden { position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0; }
-.detail-single { max-width:760px; }
+.detail-layout { display:flex;flex-direction:column;gap:14px;max-width:760px; }
 .detail-main,.detail-aside { min-width:0; }
+@media (max-width: 959px) {
+  .detail-main,.detail-aside { display:contents; }
+  .detail-layout .stage-card { order:1;margin:0; }
+  .detail-layout .exchange-note { order:2; }
+  .detail-layout .exchange-note p { margin:0; }
+  .detail-layout .wish-entry,.detail-layout .wish-entry-note { order:3;margin:0; }
+  .detail-layout .paper-ideas-shortcut { order:4;margin:0; }
+  .detail-layout .group-ideas { order:5;margin:0; }
+  .detail-layout .anonymous-sheet { order:6;margin:0; }
+  .detail-layout .detail-people { order:7;margin:0; }
+  .detail-layout .exchange-more { order:8;margin:4px 0 0; }
+}
+@media (min-width: 900px) {
+  .workshop-page,.reveal-shell,.paper-skeleton--list { padding-bottom:48px; }
+}
+@media (min-width: 960px) {
+  .detail-layout { display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:22px 28px;align-items:start;max-width:none; }
+  .detail-layout:not(:has(.detail-aside)) { grid-template-columns:minmax(0,760px); }
+  .detail-main,.detail-aside { display:flex;flex-direction:column;gap:14px; }
+  .detail-main > *,.detail-aside > *,.detail-aside .exchange-note p { margin:0; }
+}
 .stage-card { border-left:6px solid var(--occasion,#7043a2); }
 .stage-card h2 { margin:10px 0 8px; }
 .stage-card h2:focus { outline:none; }
@@ -1177,7 +1213,7 @@ html:has(.install-welcome[open]) { overflow:hidden; }
 .restrictions-editor { margin:12px 0; }
 .restrictions-title { font-size:17px!important; }
 .exchange-more { margin-top:8px; }
-.exchange-more > h2 { font:700 21px/1.2 var(--font-heading);margin:26px 0 14px; }
+.exchange-more > h2 { font:700 21px/1.2 var(--font-heading);margin:0 0 12px; }
 .group-ideas > details > summary { min-height:52px;padding:8px 0;cursor:pointer;font:700 19px/1.25 var(--font-heading); }
 .group-ideas > details > summary small { display:block;font:400 15px/1.35 var(--font-body);color:var(--text-secondary);margin-top:2px; }
 .group-ideas-off h2 { font-size:19px;margin:0 0 6px; }

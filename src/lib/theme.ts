@@ -7,12 +7,12 @@ export * from "./themes";
 /**
  * Infers an initial theme suggestion based on the event date (Costa Rica calendar).
  * When `extraThemesEnabled` is false (default before SQL migration & flag rollout):
- * - Nov 20 - Dec 31: Navidad y Fin de Año
+ * - Nov 20 - Dec 31: Navidad
  * - Feb 1 - Feb 29: Amistad y Compañerismo
  * - Remainder: General
  *
  * When `extraThemesEnabled` is true:
- * - Nov 20 - Dec 25: Navidad y Fin de Año
+ * - Nov 20 - Dec 25: Navidad
  * - Dec 26 - Jan 10: Año Nuevo
  * - Feb 1 - Feb 29: Amistad y Compañerismo
  * - Aug 1 - Aug 15: Día de la Madre (CR holiday Aug 15)

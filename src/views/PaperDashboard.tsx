@@ -155,12 +155,17 @@ export function PaperDashboard() {
                 {shownTasks.length > 0 && <ul>
                   {shownTasks.map((item, index) => (
                     <li key={item.exchange.id}>
-                      <button className={`paper-task${!envelope && index === 0 ? ' paper-task--first' : ''}`} onClick={() => openTask(item)}>
+                      <button
+                        className={`paper-task${!envelope && index === 0 ? ' paper-task--first' : ''}${item.action.urgent ? ' paper-task--urgent' : ''}`}
+                        onClick={() => openTask(item)}
+                      >
                         <span className="paper-task-body">
                           <strong>{item.action.text}</strong>
-                          <span>
-                            {item.exchange.name}
-                            {item.action.due && <> · <span className={item.action.urgent ? 'is-urgent' : undefined}>{item.action.due}</span></>}
+                          <span className="paper-task-meta">
+                            <span className="paper-task-group">{item.exchange.name}</span>
+                            {item.action.due && (
+                              <span className={`paper-task-due${item.action.urgent ? ' is-urgent' : ''}`}>{item.action.due}</span>
+                            )}
                           </span>
                         </span>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>

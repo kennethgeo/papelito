@@ -8,9 +8,14 @@ import { ideasElsewhere } from "@/lib/exchange-settings";
 import { getThemeMeta, getThemeVariant, normalizeThemeKey, type ThemeVariant } from "@/lib/theme";
 import type { PersonalLinkPreview, PersonalPapelito as Papelito } from "@/lib/repositories/personal-links";
 import "@/app/themes-tokens.css";
+import "@/app/themes-reveal.css";
 import "@/app/themes-public.css";
-import { PaperIllustration } from "./PaperIllustration";
-import { ThemeHeaderBand, ThemeSealEmblem } from "./themes";
+import {
+  prefersReducedMotion,
+  REVEAL_ANIMATION_MS,
+  SealedPapelitoEnvelope,
+} from "./SealedPapelitoEnvelope";
+import { ThemeHeaderBand, ThemeSealEmblem, ThemeSecretOrnament } from "./themes";
 
 const TOKEN = /^[0-9a-f]{64}$/;
 const TASTES = [
@@ -90,6 +95,7 @@ export function PersonalPapelito({
   );
   const [papelito, setPapelito] = useState<Papelito | null>(initialPapelito);
   const [busy, setBusy] = useState(false);
+  const [animating, setAnimating] = useState(false);
   const [error, setError] = useState("");
   const [choiceMessage, setChoiceMessage] = useState("");
   const inFlight = useRef(false);
@@ -122,12 +128,17 @@ export function PersonalPapelito({
     try {
       const result = await callServerAction(() => openPersonalPapelitoAction(token));
       if (!result.success || !result.data) { setError("No pudimos abrir tu papelito. Revisá la conexión y probá de nuevo."); return; }
+      if (!prefersReducedMotion()) {
+        setAnimating(true);
+        await new Promise((resolve) => setTimeout(resolve, REVEAL_ANIMATION_MS));
+      }
       // The state may have changed since the page loaded (new link, new draw).
       setView({ phase: "ready", token, preview: result.data.preview });
       setPapelito(result.data.papelito);
     } finally {
       inFlight.current = false;
       setBusy(false);
+      setAnimating(false);
     }
   }
 
@@ -251,8 +262,14 @@ export function PersonalPapelito({
         <>
           <p>{meta.phrases.personalClosedLead}</p>
           <Facts preview={preview} />
-          <div className="personal-envelope-wrap" aria-hidden="true">
-            <PaperIllustration theme={themeKey} variant={variant} className="personal-envelope-art" />
+          <div className="personal-envelope-stage">
+            <SealedPapelitoEnvelope
+              theme={themeKey}
+              variant={variant}
+              style="envelope"
+              opening={animating}
+              onOpen={() => { if (!busy) void open(token); }}
+            />
           </div>
           <div className="personal-open">
             <button className="paper-button" type="button" onClick={() => void open(token)} disabled={busy}>
@@ -273,6 +290,9 @@ export function PersonalPapelito({
           {papelito.receiverName && papelito.receiverName !== papelito.receiverAlias && <p className="personal-receiver-name">{papelito.receiverName}</p>}
           <p className="personal-theme-lead">{meta.phrases.personalOpenLead}</p>
           <p>Presupuesto acordado: <strong>{formatMoney(papelito.budgetAmount, papelito.currency)}</strong></p>
+          <div className="paper-secret-ornament" aria-hidden="true">
+            <ThemeSecretOrnament theme={themeKey} variant={variant} />
+          </div>
           {papelito.drawNotice && <p className="confirmation-note">Aviso del sorteo: {papelito.drawNotice}</p>}
           {papelito.settingsNotice && <p className="confirmation-note">{papelito.settingsNotice}</p>}
 

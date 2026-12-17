@@ -41,6 +41,7 @@ export function RealAppShell() {
           >
             <RibbonLogo size="sm" />
           </button>
+          <NavigationBottom placement="header" activeTab={data.activeTab} onTabChange={switchTab} />
           <button
             className="account-chip"
             onClick={() => switchTab("cuenta")}
@@ -144,10 +145,10 @@ export function RealAppShell() {
                         : "Volvé al intercambio para revisar el estado del sorteo."}
                     </p>
                     <button
-                      className="paper-button"
+                      className="paper-text-button back-link"
                       onClick={() => navigateTo("intercambio_detalle")}
                     >
-                      Volver al intercambio
+                      <span aria-hidden="true">←</span> Volver al intercambio
                     </button>
                   </section>
                 </div>

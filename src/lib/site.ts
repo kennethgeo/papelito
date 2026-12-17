@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import type { ThemeKey } from '@/types';
+import { THEME_CONFIG } from '@/lib/theme';
 
 /**
  * The canonical address of Papelito (the one the deploy publishes as
@@ -12,6 +14,10 @@ export const SITE_TITLE = 'Papelito — Un pequeño gran secreto';
 export const SITE_DESCRIPTION =
   'Organizá intercambios de amigo secreto con discreción: invitaciones, sorteo, ideas de regalo y un tema para cada celebración.';
 
+export const INVITATION_PAGE_TITLE = 'Invitación a un intercambio — Papelito';
+export const INVITATION_PAGE_DESCRIPTION =
+  'Te invitaron a un intercambio de amigo secreto en Papelito. Abrí el enlace para ver la invitación.';
+
 /** Brand preview for link sharing. It carries no names, groups or tokens. */
 export const SHARE_IMAGE = {
   url: '/og-image.png',
@@ -19,6 +25,17 @@ export const SHARE_IMAGE = {
   height: 630,
   alt: 'Papelito: un sobre de papel con un secreto adentro, para intercambios de amigo secreto.',
 };
+
+/** Static theme-specific invitation preview image without any group or personal details. */
+export function themeShareImage(theme: ThemeKey) {
+  const meta = THEME_CONFIG[theme] ?? THEME_CONFIG.general;
+  return {
+    url: `/og-theme-${meta.key}.png`,
+    width: 1200,
+    height: 630,
+    alt: `Te invitaron a un intercambio de Papelito (${meta.label}).`,
+  };
+}
 
 /**
  * The only pages offered to search engines: public, without an account and
@@ -54,5 +71,32 @@ export function privatePageMetadata({ title, description }: { title: string; des
     robots: { index: false, follow: false },
     openGraph: { type: 'website', locale: 'es_CR', siteName: SITE_NAME, title, description, images: [SHARE_IMAGE] },
     twitter: { card: 'summary_large_image', title, description, images: [SHARE_IMAGE.url] },
+  };
+}
+
+/**
+ * Metadata for /unirse/[token]: chooses only the theme's generic preview artwork
+ * and never exposes people, group name, dates, budget, or token.
+ */
+export function invitationPageMetadata(theme: ThemeKey): Metadata {
+  const image = themeShareImage(theme);
+  return {
+    title: INVITATION_PAGE_TITLE,
+    description: INVITATION_PAGE_DESCRIPTION,
+    robots: { index: false, follow: false },
+    openGraph: {
+      type: 'website',
+      locale: 'es_CR',
+      siteName: SITE_NAME,
+      title: INVITATION_PAGE_TITLE,
+      description: INVITATION_PAGE_DESCRIPTION,
+      images: [image],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: INVITATION_PAGE_TITLE,
+      description: INVITATION_PAGE_DESCRIPTION,
+      images: [image.url],
+    },
   };
 }

@@ -28,7 +28,7 @@ export function ThemePicker({
 }: ThemePickerProps) {
   const keys = availableThemeKeys(extraThemesEnabled);
   return (
-    <fieldset className={`theme-picker${labelMode === "full" ? " theme-picker--full" : ""}`}>
+    <fieldset className={`theme-picker${labelMode === "full" ? " theme-picker--full" : " theme-picker--compact"}`}>
       <legend>{legend}</legend>
       <div className="theme-picker-grid">
         {keys.map((key) => {

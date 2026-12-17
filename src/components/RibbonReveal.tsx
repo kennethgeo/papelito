@@ -13,8 +13,12 @@ import "@/app/themes-tokens.css";
 import "@/app/themes-reveal.css";
 import { PaperIdeas } from "./PaperIdeas";
 import {
+  prefersReducedMotion,
+  REVEAL_ANIMATION_MS,
+  SealedPapelitoEnvelope,
+} from "./SealedPapelitoEnvelope";
+import {
   ThemeHeaderBand,
-  ThemeRevealObject,
   ThemeSealEmblem,
   ThemeSecretOrnament,
 } from "./themes";
@@ -85,12 +89,11 @@ export function RibbonReveal({
         setError(
           "No se pudo abrir el papelito. Revisá tu conexión e intentá de nuevo.",
         );
+      } else if (prefersReducedMotion()) {
+        setShowReveal(true);
       } else {
         setAnimating(true);
-        const reduce =
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-          document.documentElement.dataset.reducedMotion === "true";
-        if (!reduce) await new Promise((resolve) => setTimeout(resolve, 320));
+        await new Promise((resolve) => setTimeout(resolve, REVEAL_ANIMATION_MS));
         setShowReveal(true);
       }
     } catch {
@@ -110,8 +113,8 @@ export function RibbonReveal({
       data-theme={key}
       data-theme-variant={resolvedVariant}
     >
-      <button className="paper-back" onClick={onBack}>
-        Volver al intercambio
+      <button className="paper-text-button back-link paper-back" onClick={onBack}>
+        <span aria-hidden="true">←</span> Volver al intercambio
       </button>
       {error && (
         <p className="workshop-error" role="alert">
@@ -155,35 +158,16 @@ export function RibbonReveal({
             </button>
           </div>
           <div className="reveal-letter-stage">
-            <div className={`reveal-letter letter-${style}`} aria-hidden="true">
-              {style === "envelope" && (
-                <svg
-                  className="reveal-flap"
-                  viewBox="0 0 286 84"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <polygon points="0,0 143,74 286,0" className="reveal-flap-fill" />
-                  <polyline
-                    points="0,0 143,74 286,0"
-                    fill="none"
-                    className="reveal-flap-stroke"
-                  />
-                </svg>
-              )}
-              <div className="reveal-ribbon-v" />
-              <div className="reveal-ribbon-h" />
-              <div className="reveal-theme-object">
-                <ThemeRevealObject
-                  theme={key}
-                  variant={resolvedVariant}
-                  exchangeId={exchangeId}
-                />
-              </div>
-              <div className="reveal-seal">
-                <ThemeSealEmblem theme={key} ink={spec.sealInk} />
-              </div>
-            </div>
+            <SealedPapelitoEnvelope
+              theme={key}
+              variant={resolvedVariant}
+              exchangeId={exchangeId}
+              style={style}
+              opening={animating}
+              onOpen={() => {
+                if (!opening) void openPaper();
+              }}
+            />
             <p className="reveal-letter-text">Un pequeño gran secreto.</p>
           </div>
           <p className="paper-reveal-hint">{meta.phrases.revealClosedLead}</p>

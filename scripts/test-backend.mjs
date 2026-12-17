@@ -1248,8 +1248,95 @@ async function runTests() {
     'Tras revocar el consentimiento, la cuenta debe volver a requerir aceptación explícita'
   );
 
+  // 13. Verificar metadatos OG por tema en /unirse/[token] sin exponer nombres, montos ni tokens
+  process.env.INVITATION_TOKEN_SECRET = 'test-only-invitation-secret-key-with-at-least-32-chars-v1';
+  const { resolveInvitationMetadata } = await import('../src/lib/invitations/preview.ts');
+  const { inviteToken: ogNavidadToken } = await createExchangeWithInvitation(userA, {
+    name: 'Navidad Privada De La Oficina',
+    description: 'Cena de diciembre secreta.',
+    eventDate: '2027-12-24',
+    registrationDeadline: '2027-12-10',
+    budgetAmount: 15000,
+    currency: 'CRC',
+    suggestedTheme: 'navidad',
+    selectedTheme: 'navidad',
+    requiresApproval: false,
+  });
+  const { exchangeId: ogCumpleId, inviteToken: ogCumpleToken } = await createExchangeWithInvitation(userA, {
+    name: 'Cumpleaños Privado De Mariana',
+    description: 'Cena en Heredia con presupuesto especial.',
+    eventDate: '2027-09-18',
+    registrationDeadline: '2027-09-10',
+    budgetAmount: 35000,
+    currency: 'CRC',
+    suggestedTheme: 'cumpleanos',
+    selectedTheme: 'cumpleanos',
+    requiresApproval: false,
+  });
+
+  const metaNavidad = await resolveInvitationMetadata(ogNavidadToken);
+  const jsonNavidad = JSON.stringify(metaNavidad);
+  assert(
+    metaNavidad.openGraph?.images?.[0]?.url === '/og-theme-navidad.png',
+    'Token válido de Navidad debe producir /og-theme-navidad.png en OG'
+  );
+  assert(
+    !jsonNavidad.includes('Navidad Privada De La Oficina') &&
+      !jsonNavidad.includes(ogNavidadToken) &&
+      !jsonNavidad.includes('15000') &&
+      !jsonNavidad.includes('2027-12-24'),
+    'Metadatos OG nunca deben exponer nombre del grupo, token, presupuesto ni fecha'
+  );
+
+  const metaCumple = await resolveInvitationMetadata(ogCumpleToken);
+  const jsonCumple = JSON.stringify(metaCumple);
+  assert(
+    metaCumple.openGraph?.images?.[0]?.url === '/og-theme-cumpleanos.png',
+    'Token válido de Cumpleaños debe producir /og-theme-cumpleanos.png en OG'
+  );
+  assert(
+    !jsonCumple.includes('Cumpleaños Privado De Mariana') &&
+      !jsonCumple.includes(ogCumpleToken) &&
+      !jsonCumple.includes('35000'),
+    'Metadatos OG de Cumpleaños tampoco deben exponer datos privados'
+  );
+
+  const metaRevoked = await resolveInvitationMetadata(firstToken);
+  assert(
+    metaRevoked.openGraph?.images?.[0]?.url === '/og-theme-general.png',
+    'Token revocado debe hacer fallback a /og-theme-general.png'
+  );
+
+  const metaInvalid = await resolveInvitationMetadata('token-invalido-inexistente-xyz');
+  assert(
+    metaInvalid.openGraph?.images?.[0]?.url === '/og-theme-general.png',
+    'Token inválido debe hacer fallback a /og-theme-general.png'
+  );
+
+  await pg.query(
+    `UPDATE invitations SET expires_at = now() - interval '1 hour' WHERE exchange_id = $1`,
+    [ogCumpleId]
+  );
+  const metaExpired = await resolveInvitationMetadata(ogCumpleToken);
+  assert(
+    metaExpired.openGraph?.images?.[0]?.url === '/og-theme-general.png',
+    'Token vencido debe hacer fallback a /og-theme-general.png'
+  );
+
+  setTestDbAdapter({
+    async query() {
+      throw new Error('Neon offline simulated');
+    },
+  });
+  const metaDbDown = await resolveInvitationMetadata(ogNavidadToken);
+  assert(
+    metaDbDown.openGraph?.images?.[0]?.url === '/og-theme-general.png',
+    'Error de base de datos en generateMetadata no debe lanzar error y debe usar /og-theme-general.png'
+  );
+
   await pg.close();
   console.log('✓ 12. Acceso con correo/contraseña, errores en español, destinos seguros y consentimiento por cuenta (v' + LEGAL_CONSTANTS.VERSION + ') verificados');
+  console.log('✓ 13. Metadatos OG por tema (/og-theme-*.png), fallback seguro y privacidad verificados en PostgreSQL');
 
   console.log('=== Todas las pruebas de integración de backend pasaron con éxito ===');
 }
