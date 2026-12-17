@@ -483,9 +483,18 @@ test('la vista previa de tiendas solo se ofrece donde el servidor puede consulta
   else await expect(button).toBeVisible();
 });
 
-test('la navegación inferior se oculta solo con teclado en pantalla y no tapa campos', async ({ page }) => {
+test('la navegación inferior se oculta solo con teclado en pantalla y no tapa campos', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Mis deseos', exact: true }).click();
-  const nav = page.getByRole('navigation', { name: 'Navegación principal' });
+  if (!testInfo.project.name.startsWith('mobile')) {
+    await expect(page.locator('.paper-navigation')).toBeHidden();
+    const headerNav = page.locator('.paper-header-nav');
+    await expect(headerNav).toBeVisible();
+    const navBox = await headerNav.boundingBox();
+    const fieldBox = await page.getByLabel('Idea de regalo', { exact: true }).boundingBox();
+    expect(navBox && fieldBox && navBox.y + navBox.height <= fieldBox.y).toBe(true);
+    return;
+  }
+  const nav = page.locator('.paper-navigation');
   const field = page.getByLabel('Idea de regalo', { exact: true });
   await field.focus();
   await expect(nav).toBeVisible(); // focusing a field without a keyboard (desktop, emulation) keeps it
@@ -547,11 +556,20 @@ async function openBoard(page: import("@playwright/test").Page) {
   await page.reload();
   await expect(page.getByRole("heading", { name: "Mis intercambios", level: 1 })).toBeVisible();
 }
-// `margin`: aire mínimo (px) entre el borde inferior del control y la barra de navegación.
+// `margin`: aire mínimo (px) entre el borde inferior del control y la barra de navegación (o borde inferior en escritorio).
 const aboveNav = async (page: import("@playwright/test").Page, locator: import("@playwright/test").Locator, margin = 0) => {
-  const navTop = (await page.locator(".paper-navigation").boundingBox())!.y;
+  const navBox = await page.locator(".paper-navigation").boundingBox();
   const box = (await locator.boundingBox())!;
-  return box.y >= 0 && box.y + box.height + margin <= navTop;
+  if (navBox) return box.y >= 0 && box.y + box.height + margin <= navBox.y;
+  const headerBox = await page.locator(".paper-header").boundingBox();
+  const headerBottom = headerBox ? headerBox.y + headerBox.height : 0;
+  const viewportHeight = page.viewportSize()!.height;
+  const clear = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return Boolean(hit && (el === hit || el.contains(hit) || hit.contains(el)));
+  });
+  return box.y >= headerBottom - 1 && box.y + box.height + margin <= viewportHeight && clear;
 };
 
 test("tablero: qué hacer primero, orden por vencimiento y sobre solo con papelito propio", async ({ page }) => {
@@ -627,17 +645,18 @@ test("tablero: primera pantalla por tamaño, sin desbordes", async ({ page }, te
   expect(small).toEqual([]);
 });
 
-test("tablero: teclado, foco visible y movimiento reducido", async ({ page }) => {
+test("tablero: teclado, foco visible y movimiento reducido", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openBoard(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const open = page.getByRole("region", { name: "Tu papelito sin abrir" }).getByRole("button", { name: "Abrir mi papelito", exact: true });
+  const maxTabs = testInfo.project.name.startsWith("mobile") ? 4 : 8;
   let reached = false;
-  for (let i = 0; i < 4 && !reached; i++) {
+  for (let i = 0; i < maxTabs && !reached; i++) {
     await page.keyboard.press("Tab");
     reached = await open.evaluate((el) => el === document.activeElement);
   }
-  expect(reached, "la primera tarea se alcanza en 4 tabulaciones o menos").toBe(true);
+  expect(reached, `la primera tarea se alcanza en ${maxTabs} tabulaciones o menos`).toBe(true);
   const outline = await open.evaluate((el) => { const s = getComputedStyle(el); return { width: parseFloat(s.outlineWidth), style: s.outlineStyle }; });
   expect(outline.width).toBeGreaterThanOrEqual(3);
   expect(outline.style).toBe("solid");
@@ -645,8 +664,9 @@ test("tablero: teclado, foco visible y movimiento reducido", async ({ page }) =>
   const card = page.locator(".paper-invitation").filter({ hasText: "Las primas de San Ramón" });
   await expect(card).toHaveAttribute("aria-label", /Las primas de San Ramón.*22 de diciembre.*Organizás.*Invitar: falta 1 persona/);
   await card.focus();
-  const nav = (await page.locator(".paper-navigation").boundingBox())!.y;
-  expect((await card.boundingBox())!.y + (await card.boundingBox())!.height).toBeLessThanOrEqual(nav);
+  const navBox = await page.locator(".paper-navigation").boundingBox();
+  const limit = navBox ? navBox.y : page.viewportSize()!.height;
+  expect((await card.boundingBox())!.y + (await card.boundingBox())!.height).toBeLessThanOrEqual(limit);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Las primas de San Ramón", level: 1 })).toBeFocused();
@@ -844,11 +864,23 @@ test("intercambio: una acción destacada por etapa lleva al control correcto", a
   await noOverflow(page);
 });
 
-test("intercambio: ideas de todo el grupo cerca del resumen y el interruptor a mano para quien organiza", async ({ page }) => {
+test("intercambio: ideas de todo el grupo cerca del resumen y el interruptor a mano para quien organiza", async ({ page }, testInfo) => {
   await openDemoExchange(page, "Equipo de Soporte");
   const ideas = page.getByRole("region", { name: "Ideas de todo el grupo" });
   await expect(ideas).toBeVisible();
-  expect((await ideas.boundingBox())!.y).toBeLessThan((await page.getByRole("heading", { name: "La gente del intercambio" }).boundingBox())!.y);
+  const peopleHeading = page.getByRole("heading", { name: "La gente del intercambio" });
+  if (testInfo.project.name.startsWith("mobile")) {
+    expect((await ideas.boundingBox())!.y).toBeLessThan((await peopleHeading.boundingBox())!.y);
+  } else {
+    const ideasBox = (await ideas.boundingBox())!;
+    const peopleBox = (await peopleHeading.boundingBox())!;
+    expect(ideasBox.x + ideasBox.width).toBeLessThanOrEqual(peopleBox.x);
+    const followsInDom = await ideas.evaluate((el) => {
+      const heading = document.querySelector("#la-gente-titulo");
+      return Boolean(heading && (el.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING));
+    });
+    expect(followsInDom).toBe(true);
+  }
   await ideas.locator("summary").click();
   await expect(ideas.getByRole("heading", { name: "Mónica A." })).toBeVisible();
   await expect(ideas).toContainText("Planta suculenta en maceta de barro");

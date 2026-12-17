@@ -70,6 +70,22 @@ function makeAssignment(targetTheme: ThemeKey, reveal = false): Assignment {
         priority: "alta",
         createdAt: "2026-10-01",
       },
+      {
+        id: "w-2",
+        title: "Taza de cerámica pintada a mano",
+        description: "Cualquier tono cálido.",
+        currency: "CRC",
+        priority: "media",
+        createdAt: "2026-10-02",
+      },
+      {
+        id: "w-3",
+        title: "Medias divertidas para diciembre",
+        description: "Talla estándar.",
+        currency: "CRC",
+        priority: "baja",
+        createdAt: "2026-10-03",
+      },
     ],
   };
 }

@@ -41,6 +41,7 @@ export function RealAppShell() {
           >
             <RibbonLogo size="sm" />
           </button>
+          <NavigationBottom placement="header" activeTab={data.activeTab} onTabChange={switchTab} />
           <button
             className="account-chip"
             onClick={() => switchTab("cuenta")}

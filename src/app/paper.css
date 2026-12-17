@@ -52,6 +52,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .paper-navigation button { border: 0; border-radius: 9px; padding: 8px 5px; min-height: 51px; display: flex; align-items: center; justify-content: center; gap: 8px; background: none; color: var(--text-secondary); font-size: 13px; cursor: pointer; }
 .paper-navigation button[aria-current=page] { background: var(--paper-lilac); color: var(--paper-ink); font-weight: 650; }
 .paper-navigation svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.paper-header-nav { display: none; }
 .paper-welcome { max-width: 1100px; margin: auto; padding: 30px 40px 20px; }
 .paper-welcome-header { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 60px; }
 .paper-welcome-header > span { color: var(--text-secondary); font-size: 14px; }
@@ -526,6 +527,49 @@ html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .paper-archive summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 650; font-size: 15px; }
 .paper-dashboard .paper-closing-note { font-size: 14px; }
 .paper-dashboard-install { margin-top: 16px; }
+@media (min-width: 900px) {
+  .paper-navigation { display: none; }
+  .paper-header-nav { display: inline-flex; align-items: center; gap: 6px; }
+  .paper-header-nav button {
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1.5px solid transparent;
+    border-radius: 9px 9px 2px 2px;
+    background: none;
+    color: var(--text-secondary);
+    font: 600 15px/1.2 var(--font-body);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+  }
+  .paper-header-nav button:hover { background: #F5EFF9; color: var(--paper-ink); }
+  .paper-header-nav button[aria-current="page"] {
+    background: var(--paper-lilac);
+    color: var(--paper-ink);
+    border-color: #CBB9D7;
+    border-bottom: 3px solid var(--paper-ink);
+    font-weight: 700;
+    box-shadow: 0 2px 0 #E3D9EC;
+  }
+  .paper-header-nav svg {
+    width: 19px;
+    height: 19px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+  .paper-dashboard { padding-bottom: 48px; }
+  html[data-high-contrast="true"] .paper-header-nav button[aria-current="page"] {
+    background: #FFFFFF;
+    color: #140B1A;
+    border: 2px solid #140B1A;
+    box-shadow: none;
+  }
+}
 @media (min-width: 1000px) {
   .paper-board { grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: start; }
   .paper-exchanges .paper-invitation-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

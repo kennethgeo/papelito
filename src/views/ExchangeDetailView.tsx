@@ -199,131 +199,141 @@ export function ExchangeDetailView() {
           {ex.settingsNotice}
         </p>
       )}
-      <div className="detail-single">
-        <ExchangeStageCard
-          stage={shownStage}
-          facts={stageFacts}
-          busy={stage.action?.kind === "check_access" && !!real?.isRefreshing}
-          onAction={stageAction}
-          onAdminister={owner && canEnter ? () => administer() : undefined}
-        />
-        {/* The organizer's note follows the stage, so the next step is on the first screen of a phone. */}
-        {ex.description && (
-          <section className="exchange-note" aria-label="Nota de quien organiza">
-            <p className="handwritten-message">{ex.description}</p>
-          </section>
-        )}
-        {canEnter && (
-          <>
-            {canAddWish ? (
-              <section className="workshop-sheet wish-entry" aria-labelledby="mis-deseos-aqui">
-                <h2 id="mis-deseos-aqui">Tus deseos para este intercambio</h2>
-                <p>
-                  {myShared
-                    ? `Compartiste ${myShared} ${myShared === 1 ? "idea" : "ideas"} acá. `
-                    : "Todavía no compartiste ideas acá. "}
-                  {settings.ideasPublic ? "Las ve todo el grupo." : "Las ve quien te regala."}
-                </p>
-                <div className="workshop-actions">
-                  <button className="paper-text-button" onClick={() => navigate?.("deseos_lista")}>
-                    Ver Mis deseos
+      <div className="detail-layout">
+        <div className="detail-main">
+          <ExchangeStageCard
+            stage={shownStage}
+            facts={stageFacts}
+            busy={stage.action?.kind === "check_access" && !!real?.isRefreshing}
+            onAction={stageAction}
+            onAdminister={owner && canEnter ? () => administer() : undefined}
+          />
+          {canEnter && (
+            <>
+              {canAddWish ? (
+                <section className="workshop-sheet wish-entry" aria-labelledby="mis-deseos-aqui">
+                  <h2 id="mis-deseos-aqui">Tus deseos para este intercambio</h2>
+                  <p>
+                    {myShared
+                      ? `Compartiste ${myShared} ${myShared === 1 ? "idea" : "ideas"} acá. `
+                      : "Todavía no compartiste ideas acá. "}
+                    {settings.ideasPublic ? "Las ve todo el grupo." : "Las ve quien te regala."}
+                  </p>
+                  <div className="workshop-actions">
+                    <button className="paper-text-button" onClick={() => navigate?.("deseos_lista")}>
+                      Ver Mis deseos
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                !settings.ideas && (
+                  <p className="field-help wish-entry-note">
+                    {settings.ideasNote ? ideasElsewhere(settings.ideasNote) : "En este intercambio no hace falta preparar ideas de regalo en Papelito."}
+                  </p>
+                )
+              )}
+              {/* Once opened, the ideas are one tap away here; closed by default so the name is not on screen at a glance. */}
+              {drawn && ex.assignment?.revealed && (settings.ideas || ex.assignment.receiverPreferences) && (
+                <details className="workshop-sheet paper-ideas-shortcut">
+                  <summary>
+                    {settings.ideas
+                      ? `Ideas de tu papelito · ${ex.assignment.wishes.length} ${ex.assignment.wishes.length === 1 ? "idea" : "ideas"}`
+                      : "Gustos de tu papelito"}
+                  </summary>
+                  <PaperIdeas assignment={ex.assignment} onTogglePurchased={togglePurchased} />
+                </details>
+              )}
+              {settings.ideas && settings.ideasPublic && !closed && (
+                <GroupIdeas
+                  key={`group-ideas:${ex.id}`}
+                  exchange={ex}
+                  onShareIdeas={canAddWish ? () => navigate?.("intercambio_deseo", ex.id) : undefined}
+                  onChangeVisibility={owner && !closed ? () => administer("funciones", IDEAS_PUBLIC_CONTROL_ID) : undefined}
+                />
+              )}
+              {/* Whoever organizes finds the switch from the same place the group's ideas would be. */}
+              {owner && !closed && settings.ideas && !settings.ideasPublic && (
+                <section className="workshop-sheet group-ideas group-ideas-off" aria-labelledby="ideas-grupo-titulo">
+                  <h2 id="ideas-grupo-titulo">Ideas de todo el grupo</h2>
+                  <p>Por ahora, cada idea la ve solo quien le regala a esa persona.</p>
+                  <button className="paper-text-button" onClick={() => administer("funciones", IDEAS_PUBLIC_CONTROL_ID)}>
+                    Elegir si todo el grupo ve las ideas
                   </button>
+                </section>
+              )}
+              {drawn && settings.messages && (
+                <AnonymousMessages key={`${ex.id}:${ex.currentDrawVersion}`} exchangeId={ex.id} version={ex.currentDrawVersion || 1} />
+              )}
+            </>
+          )}
+        </div>
+        {(ex.description || canEnter || ex.currentUserMemberStatus === "pending") && (
+          <aside className="detail-aside">
+            {/* The organizer's note follows the stage on mobile, and anchors the side column on desktop. */}
+            {ex.description && (
+              <section className="exchange-note" aria-label="Nota de quien organiza">
+                <p className="handwritten-message">{ex.description}</p>
+              </section>
+            )}
+            {(canEnter || ex.currentUserMemberStatus === "pending") && (
+              <section className="exchange-more" aria-labelledby="mas-titulo">
+                <h2 id="mas-titulo">Más del intercambio</h2>
+                <div className="exchange-more-list">
+                  {canEnter && (
+                    <>
+                      <ExchangeCalendar exchange={ex} />
+                      {settings.gathering && <BudgetPoll key={`poll:${ex.id}`} exchange={ex} state={budgetPoll} />}
+                      <RepresentedParticipants key={`represented:${ex.id}`} exchange={ex} />
+                      <ExchangeSettingsPanel key={`settings:${ex.id}`} exchange={ex} readOnly />
+                    </>
+                  )}
+                  <OrganizationTools key={`organization:${ex.id}`} exchange={ex} />
                 </div>
               </section>
-            ) : (
-              !settings.ideas && (
-                <p className="field-help wish-entry-note">
-                  {settings.ideasNote ? ideasElsewhere(settings.ideasNote) : "En este intercambio no hace falta preparar ideas de regalo en Papelito."}
-                </p>
-              )
             )}
-            {/* Once opened, the ideas are one tap away here; closed by default so the name is not on screen at a glance. */}
-            {drawn && ex.assignment?.revealed && (settings.ideas || ex.assignment.receiverPreferences) && (
-              <details className="workshop-sheet paper-ideas-shortcut">
-                <summary>
-                  {settings.ideas
-                    ? `Ideas de tu papelito · ${ex.assignment.wishes.length} ${ex.assignment.wishes.length === 1 ? "idea" : "ideas"}`
-                    : "Gustos de tu papelito"}
-                </summary>
-                <PaperIdeas assignment={ex.assignment} onTogglePurchased={togglePurchased} />
-              </details>
-            )}
-            {settings.ideas && settings.ideasPublic && !closed && (
-              <GroupIdeas
-                key={`group-ideas:${ex.id}`}
-                exchange={ex}
-                onShareIdeas={canAddWish ? () => navigate?.("intercambio_deseo", ex.id) : undefined}
-                onChangeVisibility={owner && !closed ? () => administer("funciones", IDEAS_PUBLIC_CONTROL_ID) : undefined}
-              />
-            )}
-            {/* Whoever organizes finds the switch from the same place the group's ideas would be. */}
-            {owner && !closed && settings.ideas && !settings.ideasPublic && (
-              <section className="workshop-sheet group-ideas group-ideas-off" aria-labelledby="ideas-grupo-titulo">
-                <h2 id="ideas-grupo-titulo">Ideas de todo el grupo</h2>
-                <p>Por ahora, cada idea la ve solo quien le regala a esa persona.</p>
-                <button className="paper-text-button" onClick={() => administer("funciones", IDEAS_PUBLIC_CONTROL_ID)}>
-                  Elegir si todo el grupo ve las ideas
-                </button>
+            {canEnter && (
+              <section className="workshop-sheet detail-people" aria-labelledby="la-gente-titulo">
+                <div className="section-heading">
+                  <h2 id="la-gente-titulo">La gente del intercambio</h2>
+                  <span className="count-stamp" aria-label={`${approved.length} personas aprobadas`}>
+                    {approved.length}
+                  </span>
+                </div>
+                <ul className="participant-list">
+                  {approved.map((p) => (
+                    <li key={p.id}>
+                      <span className="participant-avatar" style={{ background: p.avatarColor }} aria-hidden="true">
+                        {p.alias.slice(0, 1).toUpperCase()}
+                      </span>
+                      <div>
+                        <strong>
+                          {p.alias}
+                          {p.isOrganizer && <small> · Organiza</small>}
+                          {p.represented && <small> · A cargo de un adulto</small>}
+                        </strong>
+                        {settings.ideas && (
+                          <span>{p.wishCount ? `${p.wishCount} ${p.wishCount === 1 ? "idea compartida" : "ideas compartidas"}` : "Todavía sin ideas de regalo"}</span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {owner && !closed && (
+                  <p className="field-help people-admin">
+                    {pending.length > 0 && ex.status === "inscripcion_abierta"
+                      ? `${pending.length} ${pending.length === 1 ? "persona espera" : "personas esperan"} tu aprobación. `
+                      : ""}
+                    <button
+                      className="paper-text-button"
+                      onClick={() => (pending.length > 0 && ex.status === "inscripcion_abierta" ? administer("personas", "primera-solicitud") : administer("personas"))}
+                    >
+                      {pending.length > 0 && ex.status === "inscripcion_abierta" ? "Revisar solicitudes" : "Gestionar personas e invitaciones"}
+                    </button>
+                  </p>
+                )}
               </section>
             )}
-            {drawn && settings.messages && (
-              <AnonymousMessages key={`${ex.id}:${ex.currentDrawVersion}`} exchangeId={ex.id} version={ex.currentDrawVersion || 1} />
-            )}
-            <section className="workshop-sheet" aria-labelledby="la-gente-titulo">
-              <div className="section-heading">
-                <h2 id="la-gente-titulo">La gente del intercambio</h2>
-                <span className="count-stamp" aria-label={`${approved.length} personas aprobadas`}>
-                  {approved.length}
-                </span>
-              </div>
-              <ul className="participant-list">
-                {approved.map((p) => (
-                  <li key={p.id}>
-                    <span className="participant-avatar" style={{ background: p.avatarColor }} aria-hidden="true">
-                      {p.alias.slice(0, 1).toUpperCase()}
-                    </span>
-                    <div>
-                      <strong>
-                        {p.alias}
-                        {p.isOrganizer && <small> · Organiza</small>}
-                        {p.represented && <small> · A cargo de un adulto</small>}
-                      </strong>
-                      {settings.ideas && (
-                        <span>{p.wishCount ? `${p.wishCount} ${p.wishCount === 1 ? "idea compartida" : "ideas compartidas"}` : "Todavía sin ideas de regalo"}</span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              {owner && !closed && (
-                <p className="field-help people-admin">
-                  {pending.length > 0 && ex.status === "inscripcion_abierta"
-                    ? `${pending.length} ${pending.length === 1 ? "persona espera" : "personas esperan"} tu aprobación. `
-                    : ""}
-                  <button
-                    className="paper-text-button"
-                    onClick={() => (pending.length > 0 && ex.status === "inscripcion_abierta" ? administer("personas", "primera-solicitud") : administer("personas"))}
-                  >
-                    {pending.length > 0 && ex.status === "inscripcion_abierta" ? "Revisar solicitudes" : "Gestionar personas e invitaciones"}
-                  </button>
-                </p>
-              )}
-            </section>
-          </>
-        )}
-        {(canEnter || ex.currentUserMemberStatus === "pending") && (
-          <section className="exchange-more" aria-labelledby="mas-titulo">
-            <h2 id="mas-titulo">Más del intercambio</h2>
-            {canEnter && (
-              <>
-                <ExchangeCalendar exchange={ex} />
-                {settings.gathering && <BudgetPoll key={`poll:${ex.id}`} exchange={ex} state={budgetPoll} />}
-                <RepresentedParticipants key={`represented:${ex.id}`} exchange={ex} />
-                <ExchangeSettingsPanel key={`settings:${ex.id}`} exchange={ex} readOnly />
-              </>
-            )}
-            <OrganizationTools key={`organization:${ex.id}`} exchange={ex} />
-          </section>
+          </aside>
         )}
       </div>
     </div>

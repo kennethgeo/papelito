@@ -41,7 +41,7 @@ export function DemoAppShell() {
   if (!isHydrated) {
     return (
       <div style={{ minHeight: "100vh", backgroundColor: "var(--bg-app)" }}>
-        <DemoHeader onLogoClick={() => undefined} />
+        <DemoHeader onLogoClick={() => undefined} showNav={false} />
         <LoadingSkeleton kind="list" label="Cargando la demostración…" />
       </div>
     );
