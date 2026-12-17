@@ -107,7 +107,7 @@ COMMIT;
 | Cambios | Amplía las tres restricciones `CHECK` de `exchanges` (`suggested_theme`, `selected_theme` y `manual_theme_override`) para aceptar `'dia_madre'`, `'fiestas_patrias'`, `'oficina'` y `'ano_nuevo'` además de los cuatro temas originales |
 | Datos existentes | No se modifican ni se reescriben filas existentes |
 | Para qué | Permitir guardar e intercambiar celebraciones típicas de Costa Rica (`Día de la Madre`, `Fiestas Patrias`, `Oficina y Equipo`, `Año Nuevo`) con integridad referencial en PostgreSQL |
-| Interruptor | `PAPELITO_EXTRA_THEMES=1` en el servidor (apagado por defecto). Mientras siga apagado, solo se ofrecen y aceptan los 4 temas originales y las sugerencias por fecha mantienen Navidad del 20 de noviembre al 31 de diciembre |
+| Interruptor | `PAPELITO_EXTRA_THEMES` declarado en `cloudflare.config.ts` (`"0"`, apagado por defecto; `"1"` lo enciende). Mientras siga apagado, solo se ofrecen y aceptan los 4 temas originales y las sugerencias por fecha mantienen Navidad del 20 de noviembre al 31 de diciembre |
 | Esquema | Sin tablas ni columnas nuevas; solo reemplaza los `CHECK` de tema en `exchanges` |
 
 ### Orden obligatorio de activación
@@ -116,4 +116,4 @@ Como fusionar a `main` publica producción automáticamente sin correr migracion
 
 1. **Aplicar la migración:** crear un punto de recuperación en Neon y ejecutar `npm run db:migrate` contra producción (registra `20261216_exchange_themes.sql` en `papelito_schema_migrations`).
 2. **Verificarla:** volver a correr `npm run db:migrate` para confirmar que informa las migraciones al día y validar las tres restricciones `CHECK` actualizadas en `exchanges`.
-3. **Activar el interruptor:** definir `PAPELITO_EXTRA_THEMES=1` en el entorno del Worker web de producción. Si luego se apaga el interruptor, cualquier intercambio ya guardado con uno de los 4 temas nuevos sigue viéndose con su tema sin fallar, y solo se impide seleccionarlos en creaciones o cambios nuevos. En modo demo siempre están disponibles porque no dependen de PostgreSQL.
+3. **Activar el interruptor:** abrir un PR que cambie `PAPELITO_EXTRA_THEMES: bindings.text("0")` a `bindings.text("1")` en `cloudflare.config.ts` y fusionarlo; la publicación automática de `main` lo lleva al Worker web. No definirlo a mano en el panel de Cloudflare: el despliegue no usa `--keep-vars`, así que Wrangler borra las variables del panel y deja solo las declaradas en `cloudflare.config.ts` (seguiría apagado en la siguiente publicación). Si luego se apaga el interruptor, cualquier intercambio ya guardado con uno de los 4 temas nuevos sigue viéndose con su tema sin fallar, y solo se impide seleccionarlos en creaciones o cambios nuevos. En modo demo siempre están disponibles porque no dependen de PostgreSQL.

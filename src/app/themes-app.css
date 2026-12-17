@@ -117,6 +117,9 @@
 [data-surface="header"] .exchange-invitation {
   position: relative;
   padding-top: 44px;
+  /* La franja suma 16 px arriba; se compensan abajo para que la acción de la
+     etapa no quede pegada a la barra flotante con títulos de dos líneas. */
+  margin-bottom: 20px;
   background-color: var(--occasion-paper, var(--paper-white));
   background-image: var(--occasion-pattern);
   background-size: var(--occasion-pattern-size, auto);
@@ -321,7 +324,16 @@
   .workshop-page[class*="occasion-"] .exchange-invitation,
   [data-surface="header"] .exchange-invitation {
     margin: 4px 0 12px;
-    padding: 40px 16px 12px;
+    padding: 30px 16px 10px;
+  }
+  /* En celulares la franja del tema baja a 28 px (misma proporción 640:36) para
+     dejar «Abrir mi papelito» en el primer pantallazo con aire sobre la barra. */
+  .exchange-invitation .theme-motifs--header-band {
+    height: 28px;
+  }
+  .exchange-invitation .theme-header-band-svg {
+    width: 498px;
+    height: 28px;
   }
   .workshop-page[class*="occasion-"] .exchange-invitation.has-wish {
     margin-bottom: 10px;

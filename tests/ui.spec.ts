@@ -547,10 +547,11 @@ async function openBoard(page: import("@playwright/test").Page) {
   await page.reload();
   await expect(page.getByRole("heading", { name: "Mis intercambios", level: 1 })).toBeVisible();
 }
-const aboveNav = async (page: import("@playwright/test").Page, locator: import("@playwright/test").Locator) => {
+// `margin`: aire mínimo (px) entre el borde inferior del control y la barra de navegación.
+const aboveNav = async (page: import("@playwright/test").Page, locator: import("@playwright/test").Locator, margin = 0) => {
   const navTop = (await page.locator(".paper-navigation").boundingBox())!.y;
   const box = (await locator.boundingBox())!;
-  return box.y >= 0 && box.y + box.height <= navTop;
+  return box.y >= 0 && box.y + box.height + margin <= navTop;
 };
 
 test("tablero: qué hacer primero, orden por vencimiento y sobre solo con papelito propio", async ({ page }) => {
@@ -1813,7 +1814,12 @@ test("intercambio: «Agregar un deseo» a la vista al abrir el grupo, aunque la 
   await expect(page.locator(".stage-card .paper-button")).toHaveCount(1);
   await expect(wish).toHaveCount(1);
   if (phone) expect(await aboveNav(page, wish)).toBe(true);
-  if (testInfo.project.name !== "mobile-320") expect(await aboveNav(page, paper), "«Abrir mi papelito» sin desplazar").toBe(true);
+  if (testInfo.project.name !== "mobile-320") expect(await aboveNav(page, paper, 8), "«Abrir mi papelito» sin desplazar y con al menos 8 px sobre la barra").toBe(true);
+  // Año Nuevo tiene el título más largo de la demo: también debe dejar el botón con aire.
+  await openDemoExchange(page, "Brindis de Año Nuevo — Vecinos Curridabat");
+  await atTop();
+  await expect(paper).toBeVisible();
+  if (testInfo.project.name !== "mobile-320") expect(await aboveNav(page, paper, 8), "«Abrir mi papelito» en Año Nuevo con al menos 8 px sobre la barra").toBe(true);
 
   // Si la etapa ya ofrece agregar un deseo, ese es el único botón.
   await page.evaluate(() => {
