@@ -396,7 +396,10 @@ async function runTests() {
     'Miembro rechazado que reabre invitación no debe consumir cupo adicional'
   );
 
-  // Cambio de tema real (Hallazgo 13)
+  // Cambio de tema real (Hallazgo 13) + interruptor PAPELITO_EXTRA_THEMES
+  const prevExtraThemes = process.env.PAPELITO_EXTRA_THEMES;
+  delete process.env.PAPELITO_EXTRA_THEMES;
+
   await assertThrows(
     () => updateExchangeTheme(exchangeId, userB, 'amistad'),
     'Solo el organizador',
@@ -406,6 +409,82 @@ async function runTests() {
   const detailsAfterTheme = await getExchangeDetails(exchangeId, userB);
   assert(detailsAfterTheme.exchange.selectedTheme === 'amistad', 'El cambio de tema debe persistir en PostgreSQL');
   assert(detailsAfterTheme.invitationToken === null, 'Participante no organizador no debe recibir invitationToken');
+
+  // Con interruptor apagado, rechazar creación o cambio a temas nuevos con mensaje claro
+  await assertThrows(
+    () =>
+      createExchangeWithInvitation(userF, {
+        name: 'Brindis rechazado sin interruptor',
+        description: 'Debe fallar cuando PAPELITO_EXTRA_THEMES está apagado',
+        eventDate: '2027-01-03',
+        registrationDeadline: '2026-12-27',
+        budgetAmount: 10000,
+        currency: 'CRC',
+        suggestedTheme: 'ano_nuevo',
+        selectedTheme: 'ano_nuevo',
+        requiresApproval: false,
+      }),
+    'todavía no está habilitado',
+    'Creación con tema nuevo debe rechazarse si PAPELITO_EXTRA_THEMES está apagado'
+  );
+  await assertThrows(
+    () => updateExchangeTheme(exchangeId, userA, 'dia_madre'),
+    'todavía no está habilitado',
+    'Cambio a tema nuevo debe rechazarse si PAPELITO_EXTRA_THEMES está apagado'
+  );
+
+  // Con interruptor encendido, crear y actualizar a temas nuevos persiste en PostgreSQL
+  process.env.PAPELITO_EXTRA_THEMES = '1';
+  const { exchangeId: extraSavedId } = await createExchangeWithInvitation(userF, {
+    name: 'Brindis de Año Nuevo Guardado',
+    description: 'Grupo creado con el interruptor activo',
+    eventDate: '2027-01-03',
+    registrationDeadline: '2026-12-27',
+    budgetAmount: 12000,
+    currency: 'CRC',
+    suggestedTheme: 'ano_nuevo',
+    selectedTheme: 'ano_nuevo',
+    requiresApproval: false,
+  });
+  for (const crTheme of ['dia_madre', 'fiestas_patrias', 'oficina', 'ano_nuevo']) {
+    await updateExchangeTheme(exchangeId, userA, crTheme);
+    const updated = await getExchangeDetails(exchangeId, userB);
+    assert(updated.exchange.selectedTheme === crTheme, `Tema CR ${crTheme} debe persistir en PostgreSQL`);
+  }
+
+  // Si el interruptor se vuelve a apagar, el intercambio guardado sigue leyéndose con su tema
+  delete process.env.PAPELITO_EXTRA_THEMES;
+  const savedExtraDetails = await getExchangeDetails(extraSavedId, userF);
+  assert(
+    savedExtraDetails?.exchange.selectedTheme === 'ano_nuevo',
+    'Un intercambio ya guardado con tema nuevo debe seguir mostrándose aunque el interruptor se apague'
+  );
+  const userFExchanges = await getMyExchanges(userF);
+  assert(
+    userFExchanges.some((e) => e.id === extraSavedId && e.theme === 'ano_nuevo'),
+    'El tablero debe conservar el tema nuevo guardado aunque el interruptor se apague'
+  );
+  await assertThrows(
+    () => updateExchangeTheme(extraSavedId, userF, 'fiestas_patrias'),
+    'todavía no está habilitado',
+    'Al apagar el interruptor no se debe permitir cambiar a otro tema nuevo'
+  );
+
+  if (prevExtraThemes === undefined) delete process.env.PAPELITO_EXTRA_THEMES;
+  else process.env.PAPELITO_EXTRA_THEMES = prevExtraThemes;
+  await assertThrows(
+    () => updateExchangeTheme(exchangeId, userA, 'tema_desconocido'),
+    'Tema visual inválido',
+    'Validación debe rechazar temas fuera del catálogo'
+  );
+  let checkFailed = false;
+  try {
+    await dbQuery(`UPDATE exchanges SET selected_theme = 'tema_desconocido' WHERE id = $1`, [exchangeId]);
+  } catch {
+    checkFailed = true;
+  }
+  assert(checkFailed, 'La restricción CHECK en PostgreSQL debe rechazar temas desconocidos');
+  await updateExchangeTheme(exchangeId, userA, 'amistad');
 
   // Verificar conteo real de participantes aprobados en getMyExchanges (Hallazgo 13)
   const myExchangesB = await getMyExchanges(userB);

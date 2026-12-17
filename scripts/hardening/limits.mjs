@@ -105,7 +105,7 @@ test('migraciones versionadas: se registran con SHA-256, no se repiten y no acep
   const fresh = new PGlite();
   const migrationSql = fs.readFileSync('neon/migrations/20261016_init_papelito_neon.sql', 'utf8');
   await inspectAndMigratePublicSchema(fresh, migrationSql);
-  assert.deepEqual(await applyVersionedMigrations(fresh), ['20261102_idempotency_and_limits.sql','20261106_organization.sql','20261113_represented_personal_links.sql','20261211_exchange_settings.sql']);
+  assert.deepEqual(await applyVersionedMigrations(fresh), ['20261102_idempotency_and_limits.sql','20261106_organization.sql','20261113_represented_personal_links.sql','20261211_exchange_settings.sql','20261216_exchange_themes.sql']);
   assert.deepEqual(await applyVersionedMigrations(fresh), [], 'second run is a no-op');
   const noop = await inspectAndMigratePublicSchema(fresh, migrationSql);
   assert.equal(noop.status, 'noop', 'the ledger table is not treated as a foreign table');

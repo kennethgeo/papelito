@@ -119,6 +119,8 @@ export function RealAppShell() {
                   <RibbonReveal
                     assignment={currentExchange.assignment}
                     exchangeName={currentExchange.name}
+                    theme={currentExchange.selectedTheme}
+                    exchangeId={currentExchange.id}
                     onReveal={() => data.revealAssignment(currentExchange.id)}
                     onTogglePurchased={(id) =>
                       data.toggleWishPurchased(currentExchange.id, id)

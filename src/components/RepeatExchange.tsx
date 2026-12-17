@@ -7,7 +7,7 @@ import { callServerAction } from '@/lib/client-actions';
 import { newRequestId } from '@/lib/request-id';
 import { getCostaRicaTodayDate } from '@/lib/date/costa-rica';
 import { suggestedEventDates, validateExchangeDraft } from '@/lib/event-dates';
-import { inferThemeFromDate } from '@/lib/theme';
+import { inferThemeFromDate, isAllowedThemeKey } from '@/lib/theme';
 import type { Exchange } from '@/types';
 
 /** A new edition of this exchange. `embedded`: open inside its own administration section. */
@@ -29,7 +29,13 @@ export function RepeatExchange({ exchange, embedded = false }: { exchange: Excha
         currency: exchange.currency, requiresApproval: exchange.requiresApproval };
       if (real) {
         attempt.current ??= newRequestId() ?? null;
-        const result = await callServerAction(() => createExchangeAction({ ...data, clientRequestId: attempt.current ?? undefined, previousExchangeId: exchange.id, suggestedTheme: inferThemeFromDate(date).theme, selectedTheme: exchange.manualThemeOverride || inferThemeFromDate(date).theme }));
+        const extraEnabled = real.extraThemesEnabled;
+        const inferredTheme = inferThemeFromDate(date, { extraThemesEnabled: extraEnabled }).theme;
+        const selectedTheme =
+          exchange.manualThemeOverride && isAllowedThemeKey(exchange.manualThemeOverride, extraEnabled)
+            ? exchange.manualThemeOverride
+            : inferredTheme;
+        const result = await callServerAction(() => createExchangeAction({ ...data, clientRequestId: attempt.current ?? undefined, previousExchangeId: exchange.id, suggestedTheme: inferredTheme, selectedTheme }));
         if (!result.success || !result.data) { setError(result.error || 'No pudimos crear la nueva edición.'); return; }
         real.navigateTo('intercambio_detalle', result.data.exchangeId); await real.reloadExchanges();
       } else if (demo) { const id = demo.createExchange(data); demo.navigateTo('intercambio_detalle', id); }

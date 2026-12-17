@@ -1,5 +1,7 @@
 import React, { Suspense } from 'react';
 import { unstable_rethrow } from 'next/navigation';
+import './themes-tokens.css';
+import './themes-app.css';
 import { isNeonAuthConfigured } from '@/lib/auth/config';
 import { getSessionState } from '@/lib/auth/server';
 import { isDatabaseConfigured } from '@/lib/db/client';
@@ -11,6 +13,7 @@ import { DemoDataProvider } from '@/context/DemoDataContext';
 import { DemoAppShell } from '@/components/DemoAppShell';
 import { SessionUnavailable } from '@/components/SessionUnavailable';
 import { WelcomeView } from '@/views/WelcomeView';
+import { areExtraThemesEnabled } from '@/lib/theme';
 import { publicPageMetadata, SITE_DESCRIPTION, SITE_TITLE } from '@/lib/site';
 
 export const metadata = publicPageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: '/' });
@@ -67,7 +70,7 @@ async function HomeContent({ searchParams }: PageProps) {
       }
     }
     return (
-      <RealDataProvider initialUser={realUser}>
+      <RealDataProvider initialUser={realUser} extraThemesEnabled={areExtraThemesEnabled()}>
         <RealAppShell />
       </RealDataProvider>
     );

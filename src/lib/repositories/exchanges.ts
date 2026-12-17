@@ -8,7 +8,13 @@ import { getCostaRicaTodayDate } from '@/lib/date/costa-rica';
 import { toIsoTimestamp } from '@/lib/date/timestamps';
 import { replaceDrawRestrictions, type DrawRestriction } from './draw-restrictions';
 import { detailsChangeNotice, validateExchangeDetails, type ExchangeDetails } from '@/lib/exchange-details';
-import type { OwnPaperState } from '@/types';
+import type { OwnPaperState, ThemeKey } from '@/types';
+import {
+  areExtraThemesEnabled,
+  EXTRA_THEME_DISABLED_MESSAGE,
+  isAllowedThemeKey,
+  isThemeKey,
+} from '@/lib/theme';
 import {
   purgeExpiredClosedExchangesWithClient,
   type PurgeExpiredExchangesOptions,
@@ -22,8 +28,8 @@ export interface CreateExchangeInput {
   registrationDeadline: string; // YYYY-MM-DD
   budgetAmount: number;
   currency: 'CRC' | 'USD';
-  suggestedTheme: 'navidad' | 'amistad' | 'cumpleanos' | 'general';
-  selectedTheme: 'navidad' | 'amistad' | 'cumpleanos' | 'general';
+  suggestedTheme: ThemeKey;
+  selectedTheme: ThemeKey;
   requiresApproval: boolean;
   previousExchangeId?: string;
   /** Client-generated id of this creation attempt; retries return the same exchange. */
@@ -175,6 +181,16 @@ export async function createExchangeWithInvitation(
   }
   if (!input.eventDate || !input.registrationDeadline) {
     throw new PublicError('Las fechas del evento y cierre de inscripción son obligatorias.');
+  }
+  if (!isThemeKey(input.suggestedTheme) || !isThemeKey(input.selectedTheme)) {
+    throw new PublicError('Tema visual inválido.');
+  }
+  const extraThemesEnabled = areExtraThemesEnabled();
+  if (
+    !isAllowedThemeKey(input.suggestedTheme, extraThemesEnabled) ||
+    !isAllowedThemeKey(input.selectedTheme, extraThemesEnabled)
+  ) {
+    throw new PublicError(EXTRA_THEME_DISABLED_MESSAGE);
   }
 
   return await dbTransaction(async (client) => {
@@ -679,10 +695,13 @@ export async function manageMemberStatus(
 export async function updateExchangeTheme(
   exchangeId: string,
   actorUserId: string,
-  newTheme: 'navidad' | 'amistad' | 'cumpleanos' | 'general'
+  newTheme: ThemeKey
 ): Promise<boolean> {
-  if (!['navidad', 'amistad', 'cumpleanos', 'general'].includes(newTheme)) {
+  if (!isThemeKey(newTheme)) {
     throw new PublicError('Tema visual inválido.');
+  }
+  if (!isAllowedThemeKey(newTheme, areExtraThemesEnabled())) {
+    throw new PublicError(EXTRA_THEME_DISABLED_MESSAGE);
   }
 
   return await dbTransaction(async (client) => {

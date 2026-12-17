@@ -1,13 +1,12 @@
 import React, { Suspense } from "react";
-import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
-import { RibbonLogo } from "@/components/RibbonLogo";
-import { PaperIllustration } from "@/components/PaperIllustration";
+import { JoinInvitationCard } from "@/components/JoinInvitationCard";
 import { isDatabaseConfigured } from "@/lib/db/client";
 import { getSessionState } from "@/lib/auth/server";
 import { isNeonAuthConfigured } from "@/lib/auth/config";
 import { getInvitationPreview } from "@/lib/repositories/exchanges";
+import { normalizeThemeKey } from "@/lib/theme";
 import { logError } from "@/lib/observability/log";
 import { SessionUnavailable } from "@/components/SessionUnavailable";
 import {
@@ -16,7 +15,6 @@ import {
 } from "@/lib/repositories/profiles";
 import { GoogleJoinButton } from "@/components/GoogleJoinButton";
 import { JoinExchangeClientAction } from "@/components/JoinExchangeClientAction";
-import { formatEventDate, formatMoney } from "@/lib/event-dates";
 import { privatePageMetadata } from "@/lib/site";
 
 // The same words for every invitation: a link preview must not reveal the
@@ -104,62 +102,36 @@ async function UnirseContent({
     }
   }
 
-  const theme = (["navidad", "amistad", "cumpleanos", "general"] as const).find((t) => t === preview.theme) ?? "general";
+  const theme = normalizeThemeKey(preview.theme);
   return (
-    <article className={`join-invitation occasion-${theme}`}>
-      <RibbonLogo size="sm" />
-      {!preview.valid ? (
-        <div className="join-body">
-          <p className="workshop-step">Invitación</p>
-          <h1>Invitación no disponible</h1>
-          <p>{preview.reason}</p>
-          <p className="field-help">
-            Pedile a quien organiza una invitación nueva. Si ya formás parte
-            del intercambio, lo encontrás en tus intercambios.
-          </p>
-          <Link className="paper-button" href="/">Ir a mis intercambios</Link>
-        </div>
-      ) : (
-        <div className="join-body">
-          <p className="workshop-step">Te invitaron a un intercambio</p>
-          <h1>{preview.name}</h1>
-          <p className="occasion-label">Organiza {preview.organizerAlias}</p>
-          <dl className="event-facts">
-            <div>
-              <dt>Entrega</dt>
-              <dd>{formatEventDate(preview.eventDate || "")}</dd>
-            </div>
-            <div>
-              <dt>Por regalo</dt>
-              <dd>{formatMoney(preview.budgetAmount || 0, preview.currency || "CRC")}</dd>
-            </div>
-          </dl>
-          {preview.description && <p className="handwritten-message">{preview.description}</p>}
-          <div className="join-art" aria-hidden="true"><PaperIllustration theme={theme} /></div>
-          <ol className="join-steps" aria-label="Cómo unirte">
-            <li className={currentUser ? "done" : undefined}>Entrá con tu cuenta.</li>
-            <li className={initialHasConsented ? "done" : undefined}>Confirmá los documentos de Papelito (una sola vez).</li>
-            <li>{preview.requiresApproval ? "Pedí tu lugar: quien organiza lo confirma." : "Unite al intercambio."}</li>
-          </ol>
-          <p className="join-privacy">
-            El grupo ve tu nombre visible. Tus ideas de regalo solo las ve la
-            persona a la que le toque regalarte.
-          </p>
-          {currentUser ? (
-            <JoinExchangeClientAction
-              token={token}
-              userEmail={currentUser.email || currentUser.name || "tu cuenta"}
-              visibleName={visibleName}
-              requiresApproval={!!preview.requiresApproval}
-              initialHasConsented={initialHasConsented}
-            />
-          ) : (
-            <GoogleJoinButton nextUrl={`/unirse/${token}`} />
-          )}
-          <p className="join-footer"><Link href="/">Volver al inicio</Link></p>
-        </div>
-      )}
-    </article>
+    <JoinInvitationCard
+      theme={theme}
+      exchangeId={preview.exchangeId}
+      valid={preview.valid}
+      reason={preview.reason}
+      name={preview.name}
+      organizerAlias={preview.organizerAlias}
+      eventDate={preview.eventDate}
+      budgetAmount={preview.budgetAmount}
+      currency={preview.currency}
+      description={preview.description}
+      requiresApproval={preview.requiresApproval}
+      isLoggedIn={Boolean(currentUser)}
+      hasConsented={initialHasConsented}
+      actionSlot={
+        currentUser ? (
+          <JoinExchangeClientAction
+            token={token}
+            userEmail={currentUser.email || currentUser.name || "tu cuenta"}
+            visibleName={visibleName}
+            requiresApproval={!!preview.requiresApproval}
+            initialHasConsented={initialHasConsented}
+          />
+        ) : (
+          <GoogleJoinButton nextUrl={`/unirse/${token}`} />
+        )
+      }
+    />
   );
 }
 

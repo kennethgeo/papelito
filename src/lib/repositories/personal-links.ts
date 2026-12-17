@@ -6,7 +6,8 @@ import { toIsoTimestamp } from '@/lib/date/timestamps';
 import { EMPTY_GIFT_PREFERENCES, type GiftPreferences } from '@/lib/gift-preferences';
 import { getMyAssignment } from './assignments';
 import { IDEAS_OFF_MESSAGE, settingsNoticeColumn } from './exchange-settings';
-import type { Currency } from '@/types';
+import type { Currency, ThemeKey } from '@/types';
+import { normalizeThemeKey, themeVariantForId, type ThemeVariant } from '@/lib/theme';
 
 /**
  * Who opens a represented person's papelito, chosen by their representative:
@@ -125,6 +126,7 @@ type LinkTarget = {
   exchange_id: string;
   exchange_name: string;
   exchange_status: string;
+  selected_theme: string;
   event_date: string;
   budget_amount: string;
   currency: Currency;
@@ -138,7 +140,7 @@ type LinkTarget = {
 async function findTarget(client: DbClient, tokenHash: string, lock = false): Promise<LinkTarget | null> {
   const res = await client.query<LinkTarget>(
     `SELECT l.id AS link_id, p.user_id AS represented_id, p.alias, e.id AS exchange_id, e.name AS exchange_name,
-            e.status AS exchange_status, e.event_date::text, e.budget_amount::text, e.currency, e.current_draw_version,
+            e.status AS exchange_status, e.selected_theme, e.event_date::text, e.budget_amount::text, e.currency, e.current_draw_version,
             m.status AS membership_status,
             (SELECT dv.invalidation_reason FROM draw_versions dv
              WHERE dv.exchange_id = e.id AND dv.version_number = e.current_draw_version) AS draw_notice,
@@ -156,14 +158,26 @@ async function findTarget(client: DbClient, tokenHash: string, lock = false): Pr
 
 export type PersonalLinkPreview =
   | { state: 'invalid' }
-  | { state: 'closed'; alias: string; exchangeName: string }
-  | { state: 'waiting'; alias: string; exchangeName: string; reason: 'approval' | 'draw'; eventDate: string; budgetAmount: number; currency: Currency }
-  | { state: 'ready'; alias: string; exchangeName: string; eventDate: string; budgetAmount: number; currency: Currency };
+  | { state: 'closed'; alias: string; exchangeName: string; theme: ThemeKey; themeVariant: ThemeVariant }
+  | { state: 'waiting'; alias: string; exchangeName: string; theme: ThemeKey; themeVariant: ThemeVariant; reason: 'approval' | 'draw'; eventDate: string; budgetAmount: number; currency: Currency }
+  | { state: 'ready'; alias: string; exchangeName: string; theme: ThemeKey; themeVariant: ThemeVariant; eventDate: string; budgetAmount: number; currency: Currency };
 
 function describe(target: LinkTarget | null): PersonalLinkPreview {
   if (!target) return { state: 'invalid' };
-  const facts = { alias: target.alias, exchangeName: target.exchange_name, eventDate: target.event_date, budgetAmount: Number(target.budget_amount), currency: target.currency };
-  if (CLOSED.includes(target.exchange_status)) return { state: 'closed', alias: target.alias, exchangeName: target.exchange_name };
+  const theme = normalizeThemeKey(target.selected_theme);
+  const themeVariant = themeVariantForId(target.exchange_id);
+  const facts = {
+    alias: target.alias,
+    exchangeName: target.exchange_name,
+    theme,
+    themeVariant,
+    eventDate: target.event_date,
+    budgetAmount: Number(target.budget_amount),
+    currency: target.currency,
+  };
+  if (CLOSED.includes(target.exchange_status)) {
+    return { state: 'closed', alias: target.alias, exchangeName: target.exchange_name, theme, themeVariant };
+  }
   if (target.membership_status !== 'approved') return { state: 'waiting', reason: 'approval', ...facts };
   if (target.exchange_status !== 'sorteado' || target.current_draw_version === 0) return { state: 'waiting', reason: 'draw', ...facts };
   return { state: 'ready', ...facts };
@@ -182,6 +196,8 @@ export type PersonalPapelito = {
   assignmentId: string;
   alias: string;
   exchangeName: string;
+  theme: ThemeKey;
+  themeVariant: ThemeVariant;
   eventDate: string;
   receiverAlias: string;
   receiverName: string;
@@ -245,6 +261,8 @@ export async function openPersonalLink(token: unknown): Promise<{ preview: Perso
         assignmentId: assignment.id,
         alias: target.alias,
         exchangeName: target.exchange_name,
+        theme: preview.theme,
+        themeVariant: preview.themeVariant,
         eventDate: target.event_date,
         receiverAlias: assignment.receiverAlias,
         receiverName: assignment.receiverName,

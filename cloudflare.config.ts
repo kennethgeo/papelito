@@ -29,6 +29,11 @@ export default defineConfig({
       PUSH_VAPID_PUBLIC_KEY: bindings.secret(),
       PUSH_VAPID_PRIVATE_KEY: bindings.secret(),
       PAPELITO_APP_URL: bindings.text("https://papelitocr.pages.dev"),
+      // Temas Día de la Madre, Fiestas Patrias, Oficina y Año Nuevo. Queda en "0"
+      // hasta aplicar y verificar 20261216_exchange_themes.sql en producción;
+      // se activa con un PR que lo cambie a "1" (ver docs/MIGRACIONES.md). Cada
+      // publicación reemplaza las variables del panel de Cloudflare con las de aquí.
+      PAPELITO_EXTRA_THEMES: bindings.text("0"),
     },
   }),
 });

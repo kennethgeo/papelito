@@ -1,68 +1,27 @@
 import type { ThemeKey } from "@/types";
 import { isCalendarDate } from "./event-dates";
+import { getThemeMeta } from "./themes";
 
-export interface ThemeMeta {
-  key: ThemeKey;
-  label: string;
-  tagline: string;
-  accentColor: string;
-  bgSubtle: string;
-  badgeBg: string;
-  badgeText: string;
-  description: string;
-}
-
-export const THEME_CONFIG: Record<ThemeKey, ThemeMeta> = {
-  navidad: {
-    key: "navidad",
-    label: "Navidad y Fin de Año",
-    tagline: "Un secreto para compartir en Navidad",
-    accentColor: "#285444",
-    bgSubtle: "#F0F5EA",
-    badgeBg: "#D8E5C5",
-    badgeText: "#285444",
-    description:
-      "Papel amarillo, ramas verdes y un sobre con una sorpresa navideña.",
-  },
-  amistad: {
-    key: "amistad",
-    label: "Amistad y Compañerismo",
-    tagline: "Un buen detalle entre amigos",
-    accentColor: "#7043A2",
-    bgSubtle: "#F5F0F9",
-    badgeBg: "#EDE5F5",
-    badgeText: "#46245D",
-    description:
-      "Lila y ciruela para las celebraciones entre amigos y compañeros.",
-  },
-  cumpleanos: {
-    key: "cumpleanos",
-    label: "Cumpleaños",
-    tagline: "Una vuelta más, una sorpresa más",
-    accentColor: "#806019",
-    bgSubtle: "#FFFDF5",
-    badgeBg: "#FEF3D6",
-    badgeText: "#7A5200",
-    description:
-      "Papel amarillo y detalles de fiesta para celebrar un año más.",
-  },
-  general: {
-    key: "general",
-    label: "General / Cualquier ocasión",
-    tagline: "Siempre hay algo que celebrar",
-    accentColor: "#46245D",
-    bgSubtle: "#F8F5FB",
-    badgeBg: "#EDE5F5",
-    badgeText: "#46245D",
-    description: "Sobres, papelitos y la ilusión de preparar un buen regalo.",
-  },
-};
+export * from "./themes";
 
 /**
- * Infers an initial suggested theme based strictly on the event's calendar date,
- * NEVER relying on the client's current date (new Date()).
+ * Infers an initial theme suggestion based on the event date (Costa Rica calendar).
+ * When `extraThemesEnabled` is false (default before SQL migration & flag rollout):
+ * - Nov 20 - Dec 31: Navidad y Fin de Año
+ * - Feb 1 - Feb 29: Amistad y Compañerismo
+ * - Remainder: General
+ *
+ * When `extraThemesEnabled` is true:
+ * - Nov 20 - Dec 25: Navidad y Fin de Año
+ * - Dec 26 - Jan 10: Año Nuevo
+ * - Feb 1 - Feb 29: Amistad y Compañerismo
+ * - Aug 1 - Aug 15: Día de la Madre (CR holiday Aug 15)
+ * - Sep 10 - Sep 16: Fiestas Patrias (CR Independence Sep 15)
  */
-export function inferThemeFromDate(dateString: string): {
+export function inferThemeFromDate(
+  dateString: string,
+  options?: { extraThemesEnabled?: boolean }
+): {
   theme: ThemeKey;
   reason: string;
 } {
@@ -73,7 +32,6 @@ export function inferThemeFromDate(dateString: string): {
     };
   }
 
-  // Expecting YYYY-MM-DD or similar date format
   const parts = dateString.split("-");
   if (parts.length < 2) {
     return {
@@ -82,14 +40,47 @@ export function inferThemeFromDate(dateString: string): {
     };
   }
 
+  const extra = options?.extraThemesEnabled ?? false;
   const month = parseInt(parts[1], 10);
   const day = parts[2] ? parseInt(parts[2], 10) : 1;
 
-  if (month === 12 || (month === 11 && day >= 20)) {
+  if (!extra) {
+    if ((month === 11 && day >= 20) || month === 12) {
+      return {
+        theme: "navidad",
+        reason:
+          "Fecha de época navideña (20 nov – 31 dic): sugerimos Navidad.",
+      };
+    }
+
+    if (month === 2) {
+      return {
+        theme: "amistad",
+        reason:
+          "Fecha en febrero (mes de la amistad): sugerimos el tema Amistad.",
+      };
+    }
+
+    return {
+      theme: "general",
+      reason:
+        "Fecha en calendario regular: sugerimos el tema General (o elegí Cumpleaños si aplica).",
+    };
+  }
+
+  if ((month === 11 && day >= 20) || (month === 12 && day <= 25)) {
     return {
       theme: "navidad",
       reason:
-        "Fecha en época navideña / fin de año: sugerimos el tema Navidad.",
+        "Fecha de época navideña (20 nov – 25 dic): sugerimos Navidad.",
+    };
+  }
+
+  if ((month === 12 && day >= 26) || (month === 1 && day <= 10)) {
+    return {
+      theme: "ano_nuevo",
+      reason:
+        "Fecha entre despedida y arranque de año (26 dic – 10 ene): sugerimos Año Nuevo.",
     };
   }
 
@@ -101,10 +92,26 @@ export function inferThemeFromDate(dateString: string): {
     };
   }
 
+  if (month === 8 && day <= 15) {
+    return {
+      theme: "dia_madre",
+      reason:
+        "Fecha cercana al 15 de agosto en Costa Rica: sugerimos Día de la Madre.",
+    };
+  }
+
+  if (month === 9 && day >= 10 && day <= 16) {
+    return {
+      theme: "fiestas_patrias",
+      reason:
+        "Semana de Independencia en Costa Rica (10 – 16 set): sugerimos Fiestas Patrias.",
+    };
+  }
+
   return {
     theme: "general",
     reason:
-      "Fecha en calendario regular: sugerimos el tema General (o elige Cumpleaños si aplica).",
+      "Fecha en calendario regular: sugerimos el tema General (o elegí Cumpleaños u Oficina si aplica).",
   };
 }
 
@@ -115,9 +122,10 @@ export function inferThemeFromDate(dateString: string): {
 export function resolveExchangeTheme(
   eventDate: string,
   manualOverride?: ThemeKey,
+  options?: { extraThemesEnabled?: boolean }
 ): ThemeKey {
-  if (manualOverride) {
+  if (manualOverride && getThemeMeta(manualOverride).key === manualOverride) {
     return manualOverride;
   }
-  return inferThemeFromDate(eventDate).theme;
+  return inferThemeFromDate(eventDate, options).theme;
 }

@@ -87,6 +87,7 @@ interface RealDataContextType {
   user: RealUser | null;
   hasConsented: boolean;
   consentVersion: string | null;
+  extraThemesEnabled: boolean;
   exchanges: Exchange[];
   currentExchange: Exchange | null;
   currentAssignment: Assignment | null;
@@ -110,8 +111,8 @@ interface RealDataContextType {
     registrationDeadline: string;
     budgetAmount: number;
     currency: "CRC" | "USD";
-    suggestedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
-    selectedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
+    suggestedTheme: ThemeKey;
+    selectedTheme: ThemeKey;
     requiresApproval: boolean;
     clientRequestId?: string;
     level?: "solo_sorteo" | "con_ideas" | "completo";
@@ -123,7 +124,7 @@ interface RealDataContextType {
   updateExchangeTheme: (
     exchangeId: string,
     newTheme: ThemeKey,
-  ) => Promise<boolean>;
+  ) => Promise<{ success: boolean; error?: string }>;
   updateExchangeLifecycle: (
     exchangeId: string,
     nextStatus: "finalizado" | "cancelado",
@@ -212,9 +213,11 @@ const RealDataContext = createContext<RealDataContextType | null>(null);
 
 export function RealDataProvider({
   initialUser,
+  extraThemesEnabled: initialExtraThemesEnabled = false,
   children,
 }: {
   initialUser: RealUser;
+  extraThemesEnabled?: boolean;
   children: ReactNode;
 }) {
   const [user, setUser] = useState<RealUser>(initialUser);
@@ -223,6 +226,9 @@ export function RealDataProvider({
   );
   const [consentVersion, setConsentVersion] = useState<string | null>(
     initialUser.consentVersion ?? null,
+  );
+  const [extraThemesEnabled, setExtraThemesEnabled] = useState<boolean>(
+    initialExtraThemesEnabled,
   );
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [selectedExchangeId, setSelectedExchangeId] = useState<string | null>(
@@ -260,6 +266,7 @@ export function RealDataProvider({
   const applySnapshot = useCallback((data: AppSnapshot, readStartedAt = Date.now()) => {
     setHasConsented(data.consent.hasCurrentConsent);
     setConsentVersion(data.consent.latestVersion);
+    setExtraThemesEnabled(data.extraThemesEnabled ?? false);
     clearClientPendingConsentCookie();
     setExchanges(
       data.exchanges.map((item) => ({
@@ -486,8 +493,8 @@ export function RealDataProvider({
     registrationDeadline: string;
     budgetAmount: number;
     currency: "CRC" | "USD";
-    suggestedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
-    selectedTheme: "navidad" | "amistad" | "cumpleanos" | "general";
+    suggestedTheme: ThemeKey;
+    selectedTheme: ThemeKey;
     requiresApproval: boolean;
     clientRequestId?: string;
     level?: "solo_sorteo" | "con_ideas" | "completo";
@@ -544,10 +551,11 @@ export function RealDataProvider({
     );
     if (res.success) {
       await loadExchangeDetails(exchangeId);
-      return true;
+      return { success: true };
     }
-    setErrorMessage(res.error || "Error al cambiar el tema del intercambio.");
-    return false;
+    const err = res.error || "Error al cambiar el tema del intercambio.";
+    setErrorMessage(err);
+    return { success: false, error: err };
   };
 
   const updateExchangeLifecycleHandler = async (
@@ -929,6 +937,7 @@ export function RealDataProvider({
         user,
         hasConsented,
         consentVersion,
+        extraThemesEnabled,
         exchanges,
         currentExchange,
         currentAssignment,

@@ -1,5 +1,6 @@
 import "server-only";
 import { PublicError } from "@/lib/data/errors";
+import { areExtraThemesEnabled } from "@/lib/theme";
 import { getMyExchanges, getExchangeDetails } from "./exchanges";
 import { getMyWishes } from "./wishes";
 import { getMyAssignment } from "./assignments";
@@ -9,9 +10,11 @@ export async function readAppSnapshot(
   consent: { hasCurrentConsent: boolean; latestVersion: string | null },
   exchangeId?: string,
 ) {
+  const extraThemesEnabled = areExtraThemesEnabled();
   if (!consent.hasCurrentConsent)
     return {
       consent,
+      extraThemesEnabled,
       exchanges: [],
       wishes: [],
       selected: null,
@@ -42,7 +45,7 @@ export async function readAppSnapshot(
     getMyWishes(userId),
     selectedWork,
   ]);
-  return { consent, exchanges, wishes, ...detail };
+  return { consent, extraThemesEnabled, exchanges, wishes, ...detail };
 }
 
 export type AppSnapshot = Awaited<ReturnType<typeof readAppSnapshot>>;

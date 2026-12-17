@@ -83,6 +83,8 @@ export function DemoAppShell() {
               <RibbonReveal
                 assignment={currentExchange.assignment}
                 exchangeName={currentExchange.name}
+                theme={currentExchange.selectedTheme}
+                exchangeId={currentExchange.id}
                 onReveal={() => revealAssignment(currentExchange.id)}
                 onTogglePurchased={(wishId) =>
                   toggleWishPurchased(currentExchange.id, wishId)

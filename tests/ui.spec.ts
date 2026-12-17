@@ -547,10 +547,11 @@ async function openBoard(page: import("@playwright/test").Page) {
   await page.reload();
   await expect(page.getByRole("heading", { name: "Mis intercambios", level: 1 })).toBeVisible();
 }
-const aboveNav = async (page: import("@playwright/test").Page, locator: import("@playwright/test").Locator) => {
+// `margin`: aire mínimo (px) entre el borde inferior del control y la barra de navegación.
+const aboveNav = async (page: import("@playwright/test").Page, locator: import("@playwright/test").Locator, margin = 0) => {
   const navTop = (await page.locator(".paper-navigation").boundingBox())!.y;
   const box = (await locator.boundingBox())!;
-  return box.y >= 0 && box.y + box.height <= navTop;
+  return box.y >= 0 && box.y + box.height + margin <= navTop;
 };
 
 test("tablero: qué hacer primero, orden por vencimiento y sobre solo con papelito propio", async ({ page }) => {
@@ -563,9 +564,10 @@ test("tablero: qué hacer primero, orden por vencimiento y sobre solo con papeli
   await expect(tasks.first()).toContainText("Fútbol de los jueves");
   await expect(tasks.first()).toContainText("Cierra mañana");
   await expect(tasks.nth(1)).toContainText("Revisar 3 solicitudes");
-  await expect(page.locator(".paper-invitation")).toHaveCount(7);
-  await expect(page.locator(".paper-invitation").first()).toContainText("Fútbol de los jueves");
-  await expect(page.locator(".paper-invitation").filter({ hasText: "Cumpleaños de Sofi" })).toContainText("En preparación");
+  await expect(page.locator(".paper-invitation:visible")).toHaveCount(8);
+  await expect(page.locator(".paper-invitation:visible").first()).toContainText("Fútbol de los jueves");
+  await expect(page.locator(".paper-invitation:visible").filter({ hasText: "Cumpleaños de Sofi" })).toContainText("En preparación");
+  await expect(page.locator(".paper-archive summary")).toContainText("Terminados (3)");
   // El tablero no recibe destinatarios: el nombre real solo existe tras abrir.
   await expect(page.locator("#app-content")).not.toContainText("María Eugenia");
   await noOverflow(page);
@@ -574,20 +576,27 @@ test("tablero: qué hacer primero, orden por vencimiento y sobre solo con papeli
   await page.locator(".paper-reveal-closed").getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
   await expect(page.locator(".paper-secret-card")).toBeVisible();
   await page.getByRole("button", { name: "Intercambios", exact: true }).click();
+  // Tras abrir Navidad, sigue pendiente el sobre de Brindis de Año Nuevo (sorteado sin abrir).
+  const secondEnvelope = page.getByRole("region", { name: "Tu papelito sin abrir" });
+  await expect(secondEnvelope.getByRole("heading", { name: "Brindis de Año Nuevo — Vecinos Curridabat" })).toBeVisible();
+  await secondEnvelope.getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  await page.locator(".paper-reveal-closed").getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  await expect(page.locator(".paper-secret-card")).toBeVisible();
+  await page.getByRole("button", { name: "Intercambios", exact: true }).click();
   await expect(page.getByRole("region", { name: "Tu papelito sin abrir" })).toHaveCount(0);
-  await expect(page.locator(".paper-invitation").filter({ hasText: "Navidad en Familia Carvajal" })).toContainText("Papelito abierto");
+  await expect(page.locator(".paper-invitation:visible").filter({ hasText: "Navidad en Familia Carvajal" })).toContainText("Papelito abierto");
 });
 
 test("tablero: filtro de rol y tareas adicionales", async ({ page }) => {
   await openBoard(page);
   const filters = page.getByRole("group", { name: "Filtrar intercambios" });
   await filters.getByRole("button", { name: "Organizo", exact: true }).click();
-  await expect(page.locator(".paper-invitation")).toHaveCount(5);
-  await expect(page.locator(".paper-invitation").filter({ hasText: "Navidad en Familia Carvajal" })).toHaveCount(0);
+  await expect(page.locator(".paper-invitation:visible")).toHaveCount(6);
+  await expect(page.locator(".paper-invitation:visible").filter({ hasText: "Navidad en Familia Carvajal" })).toHaveCount(0);
   await filters.getByRole("button", { name: "Me invitaron", exact: true }).click();
-  await expect(page.locator(".paper-invitation")).toHaveCount(2);
+  await expect(page.locator(".paper-invitation:visible")).toHaveCount(2);
   await filters.getByRole("button", { name: "Todos", exact: true }).click();
-  await expect(page.locator(".paper-invitation")).toHaveCount(7);
+  await expect(page.locator(".paper-invitation:visible")).toHaveCount(8);
 });
 
 test("tablero: primera pantalla por tamaño, sin desbordes", async ({ page }, testInfo) => {
@@ -596,20 +605,20 @@ test("tablero: primera pantalla por tamaño, sin desbordes", async ({ page }, te
     await page.setViewportSize({ width: 320, height: 640 });
     await openBoard(page);
     expect(await aboveNav(page, page.getByRole("region", { name: "Tu papelito sin abrir" }).getByRole("button", { name: "Abrir mi papelito", exact: true }))).toBe(true);
-    expect(await aboveNav(page, page.locator(".paper-invitation").first())).toBe(true);
-    await tasks().filter({ hasText: "Ver 3 más" }).click();
+    expect(await aboveNav(page, page.locator(".paper-invitation:visible").first())).toBe(true);
+    await tasks().filter({ hasText: "Ver 4 más" }).click();
     await expect(tasks().filter({ hasText: "Revisar 3 solicitudes" })).toBeVisible();
   } else if (testInfo.project.name === "mobile-390") {
     await openBoard(page);
     expect(await aboveNav(page, tasks().nth(1))).toBe(true);
-    expect(await aboveNav(page, page.locator(".paper-invitation").nth(1))).toBe(true);
+    expect(await aboveNav(page, page.locator(".paper-invitation:visible").nth(1))).toBe(true);
   } else {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openBoard(page);
-    for (let i = 0; i < 6; i++) expect(await aboveNav(page, page.locator(".paper-invitation").nth(i))).toBe(true);
+    for (let i = 0; i < 6; i++) expect(await aboveNav(page, page.locator(".paper-invitation:visible").nth(i))).toBe(true);
   }
   await noOverflow(page);
-  for (const target of await page.locator(".paper-task, .paper-invitation, .paper-button--create").all()) {
+  for (const target of await page.locator(".paper-task:visible, .paper-invitation:visible, .paper-button--create:visible").all()) {
     expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
   const small = await page.locator(".paper-dashboard").evaluate((root) =>
@@ -693,6 +702,11 @@ async function untickAll(form: import("@playwright/test").Locator) {
 type GroupChange = { status?: string; ideas?: boolean; ideasPublic?: boolean };
 /** Changes demo groups before the visit (closed, ideas off or shown to everyone), by name. */
 async function changeGroups(page: import("@playwright/test").Page, changes: Record<string, GroupChange>) {
+  await page.evaluate(() => {
+    try {
+      localStorage.removeItem("el_lazo_demo_exchanges_v1");
+    } catch {}
+  });
   await page.goto("/?mode=demo");
   await page.waitForFunction(() => !!localStorage.getItem("el_lazo_demo_exchanges_v1"));
   await page.evaluate((all) => {
@@ -720,13 +734,15 @@ const OTHER_GROUPS_OFF: Record<string, GroupChange> = {
   "Generación 2015 del colegio": { ideas: false },
   "Las primas de San Ramón": { ideas: false },
   "Equipo de Soporte": { ideas: false },
+  "Brindis de Año Nuevo — Vecinos Curridabat": { ideas: false },
 };
-/** Three groups take ideas (one shows them to everyone); two closed and two with ideas off are not offered. */
+/** Three groups take ideas (one shows them to everyone); three closed/off groups and Navidad are not offered. */
 const THREE_GROUPS: Record<string, GroupChange> = {
   "Navidad en Familia Carvajal": { status: "finalizado" },
   "Las primas de San Ramón": { status: "cancelado" },
   "Cumpleaños de Sofi (Intercambio temático)": { ideas: false },
   "Generación 2015 del colegio": { ideas: false },
+  "Brindis de Año Nuevo — Vecinos Curridabat": { ideas: false },
 };
 
 async function openDemoExchange(page: import("@playwright/test").Page, name: string) {
@@ -1798,7 +1814,12 @@ test("intercambio: «Agregar un deseo» a la vista al abrir el grupo, aunque la 
   await expect(page.locator(".stage-card .paper-button")).toHaveCount(1);
   await expect(wish).toHaveCount(1);
   if (phone) expect(await aboveNav(page, wish)).toBe(true);
-  if (testInfo.project.name !== "mobile-320") expect(await aboveNav(page, paper), "«Abrir mi papelito» sin desplazar").toBe(true);
+  if (testInfo.project.name !== "mobile-320") expect(await aboveNav(page, paper, 8), "«Abrir mi papelito» sin desplazar y con al menos 8 px sobre la barra").toBe(true);
+  // Año Nuevo tiene el título más largo de la demo: también debe dejar el botón con aire.
+  await openDemoExchange(page, "Brindis de Año Nuevo — Vecinos Curridabat");
+  await atTop();
+  await expect(paper).toBeVisible();
+  if (testInfo.project.name !== "mobile-320") expect(await aboveNav(page, paper, 8), "«Abrir mi papelito» en Año Nuevo con al menos 8 px sobre la barra").toBe(true);
 
   // Si la etapa ya ofrece agregar un deseo, ese es el único botón.
   await page.evaluate(() => {
@@ -1817,3 +1838,343 @@ test("intercambio: «Agregar un deseo» a la vista al abrir el grupo, aunque la 
   await expect(page.locator(".exchange-invitation").getByRole("button", { name: "Agregar un deseo" })).toHaveCount(0);
   await noOverflow(page);
 });
+
+let cachedThemeHarness: Promise<{ js: string; css: string }> | null = null;
+
+async function themeSurfacesHarness() {
+  if (cachedThemeHarness) return cachedThemeHarness;
+  cachedThemeHarness = (async () => {
+    const root = process.cwd();
+    const result = await viteBuild({
+      configFile: false,
+      logLevel: "error",
+      root: path.join(root, "tests/harness"),
+      resolve: {
+        alias: [
+          { find: "next/link", replacement: path.join(root, "tests/harness/fake-next-link.tsx") },
+          { find: "@/context/RealDataContext", replacement: path.join(root, "tests/harness/fake-real-data.ts") },
+          { find: "@/lib/data/personal-link-actions", replacement: path.join(root, "tests/harness/fake-personal-link-actions.ts") },
+          { find: "@/lib/data/photo-actions", replacement: path.join(root, "tests/harness/fake-personal-link-actions.ts") },
+          { find: /^@\//, replacement: `${path.join(root, "src")}/` },
+        ],
+      },
+      define: { "process.env.NODE_ENV": JSON.stringify("production") },
+      build: {
+        write: false,
+        minify: false,
+        cssCodeSplit: false,
+        lib: {
+          entry: path.join(root, "tests/harness/theme-surfaces.tsx"),
+          formats: ["es"],
+          fileName: "harness",
+        },
+      },
+    });
+    const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => ("output" in r ? r.output : []));
+    const chunk = outputs.find((o) => o.type === "chunk");
+    const cssAsset = outputs.find((o) => o.type === "asset" && o.fileName.endsWith(".css"));
+    if (!chunk || chunk.type !== "chunk") throw new Error("No se armó el harness de temas.");
+    const css = cssAsset && cssAsset.type === "asset" ? String(cssAsset.source) : "";
+    return { js: chunk.code, css };
+  })();
+  return cachedThemeHarness;
+}
+
+test("temas visuales: variante estable, motivos accesibles y aplicación en todas las superficies", async ({ page }, testInfo) => {
+  // 1. Tablero real de la demo: cada tarjeta aplica ocasión, variante determinista, sello en fecha y motivo sin <text>.
+  const cards = page.locator(".paper-invitation:visible");
+  await expect(cards).toHaveCount(8);
+  const cardVariants = await cards.evaluateAll((els) =>
+    els.map((el) => ({
+      name: el.querySelector(".paper-invitation-body > strong")?.textContent?.trim() ?? "",
+      theme: el.getAttribute("data-theme"),
+      variant: el.getAttribute("data-theme-variant"),
+      hasOccasionClass: Array.from(el.classList).some((c) => c.startsWith("occasion-")),
+      hasVariantClass: Array.from(el.classList).some((c) => c.startsWith("theme-variant-")),
+      motifAriaHidden: el.querySelector(".theme-card-motif")?.getAttribute("aria-hidden"),
+      hasDateEmblem: !!el.querySelector(".paper-date-stamp .paper-date-emblem svg"),
+      svgTexts: el.querySelectorAll("svg text").length,
+    })),
+  );
+  expect(cardVariants.length).toBe(8);
+  for (const card of cardVariants) {
+    expect(card.hasOccasionClass, `${card.name} clase de tema`).toBe(true);
+    expect(card.hasVariantClass, `${card.name} clase de variante`).toBe(true);
+    expect(["0", "1", "2"]).toContain(card.variant);
+    expect(card.motifAriaHidden).toBe("true");
+    expect(card.hasDateEmblem, `${card.name} sello temático en fecha`).toBe(true);
+    expect(card.svgTexts, `${card.name} no debe tener <text> en SVGs`).toBe(0);
+  }
+  const distinctVariants = new Set(cardVariants.map((c) => c.variant));
+  expect(distinctVariants.size, "La variante debe variar entre intercambios").toBeGreaterThanOrEqual(2);
+
+  // Recargar mantiene exactamente las mismas variantes deterministas.
+  await page.reload();
+  await expect(cards).toHaveCount(8);
+  const cardVariantsReload = await cards.evaluateAll((els) =>
+    els.map((el) => [el.querySelector(".paper-invitation-body > strong")?.textContent?.trim() ?? "", el.getAttribute("data-theme-variant")]),
+  );
+  expect(cardVariantsReload).toEqual(cardVariants.map((c) => [c.name, c.variant]));
+
+  // 2. Detalle del intercambio, franja >= 28px, margen en móvil y RibbonReveal (cerrado y abierto) en Navidad.
+  await openDemoExchange(page, "Navidad en Familia Carvajal");
+  const header = page.locator(".exchange-invitation");
+  await expect(header.locator(".theme-motifs")).toHaveAttribute("aria-hidden", "true");
+  const bandBox = await header.locator(".theme-header-band-svg").boundingBox();
+  expect(bandBox).not.toBeNull();
+  expect(bandBox!.height).toBeGreaterThanOrEqual(28);
+  expect(bandBox!.height).toBeLessThanOrEqual(38);
+  expect(await header.locator("svg text").count()).toBe(0);
+  await expect(page.locator(".stage-stamp")).toBeVisible();
+
+  const detailPaperButton = page.locator(".stage-card").getByRole("button", { name: "Abrir mi papelito", exact: true });
+  if (testInfo.project.name === "mobile-390") {
+    const paperBox = await detailPaperButton.boundingBox();
+    const navBox = await page.locator(".paper-navigation").boundingBox();
+    expect(paperBox && navBox ? navBox.y - (paperBox.y + paperBox.height) : 0).toBeGreaterThanOrEqual(9);
+  }
+
+  await detailPaperButton.click();
+  const closedReveal = page.locator(".paper-reveal.occasion-navidad");
+  await expect(closedReveal).toBeVisible();
+  await expect(closedReveal.locator(".reveal-seal")).toBeVisible();
+  await expect(closedReveal.locator(".reveal-ribbon-v")).toBeVisible();
+  await expect(closedReveal.locator(".reveal-ribbon-h")).toBeVisible();
+  await expect(closedReveal.locator(".reveal-flap")).toBeVisible();
+  await expect(closedReveal.locator(".reveal-object-svg")).toBeVisible();
+  await expect(closedReveal.locator(".reveal-letter-text")).toBeVisible();
+  await closedReveal.getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  const openReveal = page.locator(".paper-reveal.occasion-navidad .paper-name-note");
+  await expect(openReveal).toBeVisible();
+  await expect(openReveal.locator(".paper-secret-seal")).toBeVisible();
+  await expect(openReveal.locator(".paper-secret-ribbon")).toBeVisible();
+  await expect(openReveal.locator(".paper-secret-ornament-svg")).toBeVisible();
+
+  // 3. Brindis de Año Nuevo activo + «Terminados (3)» exponen los 4 temas nuevos de Costa Rica con sus motivos.
+  await page.getByRole("button", { name: "Intercambios", exact: true }).click();
+  const activeAnoNuevo = page.locator(".paper-exchanges .paper-invitation.occasion-ano_nuevo");
+  await expect(activeAnoNuevo).toHaveCount(1);
+  await expect(activeAnoNuevo.locator(".theme-card-motif")).toHaveAttribute("aria-hidden", "true");
+  await expect(activeAnoNuevo.locator(".paper-date-emblem")).toBeVisible();
+
+  await page.locator(".paper-archive summary").click();
+  for (const crTheme of ["dia_madre", "fiestas_patrias", "oficina"]) {
+    const crCard = page.locator(`.paper-archive .paper-invitation.occasion-${crTheme}`);
+    await expect(crCard).toHaveCount(1);
+    await expect(crCard.locator(".theme-card-motif")).toHaveAttribute("aria-hidden", "true");
+    await expect(crCard.locator(".paper-date-emblem")).toBeVisible();
+  }
+
+  // 4. Administrar › Datos mantiene el nombre del tema en >= 14 px también en teléfono.
+  await openDemoExchange(page, "Fútbol de los jueves");
+  await page.locator(".stage-card").getByRole("button", { name: "Administrar intercambio", exact: true }).click();
+  await page.getByRole("button", { name: "Datos" }).click();
+  await expect(page.locator(".theme-picker--full [data-theme-option]").first()).toBeVisible();
+  const adminPickerSizes = await page.locator(".theme-picker--full .theme-choice-text").evaluateAll((els) =>
+    els.map((el) => parseFloat(getComputedStyle(el).fontSize)),
+  );
+  expect(adminPickerSizes.length).toBeGreaterThanOrEqual(4);
+  for (const sz of adminPickerSizes) {
+    expect(sz).toBeGreaterThanOrEqual(14);
+  }
+});
+
+test("accesibilidad: contraste >= 4.5:1, cero superposición y papelito/enlace en todos los temas y variantes", async ({ page }) => {
+  test.slow();
+  const { js, css } = await themeSurfacesHarness();
+  const origin = "http://temas.papelito.test";
+  await page.route(`${origin}/**`, (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === "/harness.js") return route.fulfill({ contentType: "text/javascript", body: js });
+    if (pathname === "/harness.css") return route.fulfill({ contentType: "text/css", body: css });
+    return route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/harness.css"><body><div id="root"></div><script type="module" src="/harness.js"></script></body></html>',
+    });
+  });
+
+  const pageErrors: string[] = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+
+  // Interruptor apagado en selector: muestra 4 temas originales, pero conserva un intercambio ya guardado con tema nuevo.
+  await page.goto(`${origin}/?theme=ano_nuevo&variant=0&extraThemes=0`);
+  await expect(page.locator("[data-theme-option]").first(), `Errores de página: ${pageErrors.join("; ")}`).toBeVisible();
+  const limitedThemes = await page.locator("[data-theme-option]").evaluateAll((els) =>
+    els.map((el) => el.getAttribute("data-theme-option")!).filter(Boolean),
+  );
+  expect(limitedThemes).toEqual(["navidad", "amistad", "cumpleanos", "general"]);
+  await expect(page.locator("[data-surface='header']")).toHaveAttribute("data-theme", "ano_nuevo");
+  await expect(page.locator("[data-surface='reveal-closed'] .paper-reveal")).toHaveAttribute("data-theme", "ano_nuevo");
+
+  // Selector con interruptor encendido (demo/entorno habilitado): descubre los 8 temas con miniaturas accesibles y >= 14 px.
+  await page.goto(`${origin}/?theme=general&variant=0`);
+  await expect(page.locator("[data-theme-option]").first(), `Errores de página: ${pageErrors.join("; ")}`).toBeVisible();
+  const themes = await page.locator("[data-theme-option]").evaluateAll((els) =>
+    els.map((el) => el.getAttribute("data-theme-option")!).filter(Boolean),
+  );
+  expect(themes.length).toBe(8);
+  await expect(page.locator(".theme-mini-svg").first()).toHaveAttribute("aria-hidden", "true");
+  expect(await page.locator("[data-surface='picker'] svg text").count()).toBe(0);
+  const pickerFontSizes = await page.locator("[data-surface='picker'] .theme-choice-text").evaluateAll((els) =>
+    els.map((el) => parseFloat(getComputedStyle(el).fontSize)),
+  );
+  for (const sz of pickerFontSizes) expect(sz).toBeGreaterThanOrEqual(14);
+
+  async function assertZeroDecorTextOverlap(surfaceSelector: string, decorSelector: string, textContainerSelector: string, ctxLabel: string) {
+    const overlaps = await page.locator(surfaceSelector).evaluate((root, args) => {
+      const decorNodes = Array.from(root.querySelectorAll<HTMLElement | SVGElement>(args.decorSelector));
+      const textContainers = Array.from(root.querySelectorAll<HTMLElement>(args.textContainerSelector));
+      const decorBoxes = decorNodes
+        .map((node) => {
+          const r = node.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 ? r : null;
+        })
+        .filter((r): r is DOMRect => r !== null);
+
+      const textBoxes: Array<{ label: string; rect: DOMRect }> = [];
+      for (const el of textContainers) {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let textNode: Node | null;
+        while ((textNode = walker.nextNode())) {
+          if (!textNode.nodeValue || !textNode.nodeValue.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(textNode);
+          for (const rect of Array.from(range.getClientRects())) {
+            if (rect.width > 0.5 && rect.height > 0.5) {
+              textBoxes.push({ label: textNode.nodeValue.trim().slice(0, 32), rect });
+            }
+          }
+        }
+      }
+
+      const hits: string[] = [];
+      for (const d of decorBoxes) {
+        for (const t of textBoxes) {
+          const xOverlap = Math.min(d.right, t.rect.right) - Math.max(d.left, t.rect.left);
+          const yOverlap = Math.min(d.bottom, t.rect.bottom) - Math.max(d.top, t.rect.top);
+          if (xOverlap > 1 && yOverlap > 1) {
+            hits.push(`text "${t.label}" (${t.rect.left.toFixed(1)},${t.rect.top.toFixed(1)}..${t.rect.right.toFixed(1)},${t.rect.bottom.toFixed(1)}) x decor (${d.left.toFixed(1)},${d.top.toFixed(1)}..${d.right.toFixed(1)},${d.bottom.toFixed(1)})`);
+          }
+        }
+      }
+      return hits;
+    }, { decorSelector, textContainerSelector });
+    expect(overlaps, `${ctxLabel} superposición adorno/texto`).toEqual([]);
+  }
+
+  for (const theme of themes) {
+    for (const variant of [0, 1, 2] as const) {
+      await page.goto(`${origin}/?theme=${theme}&variant=${variant}`);
+      await expect(page.locator("[data-surface='header'] h1")).toBeVisible();
+      const checks = [
+        "[data-surface='header'] .occasion-label",
+        "[data-surface='header'] .workshop-step",
+        "[data-surface='header'] h1",
+        "[data-surface='header'] .stage-stamp",
+        "[data-surface='header'] .stage-card h2",
+        "[data-surface='header'] .stage-card .paper-button",
+        "[data-surface='join'] .join-theme-badge",
+        "[data-surface='join'] h1",
+        "[data-surface='join'] .paper-button",
+        "[data-surface='join'] .join-footer a",
+        "[data-surface='reveal-closed'] .reveal-theme-pill",
+        "[data-surface='reveal-closed'] .reveal-exchange-name",
+        "[data-surface='reveal-closed'] .paper-reveal-closed .paper-button",
+        "[data-surface='reveal-open'] .paper-name-tab",
+        "[data-surface='reveal-open'] h1",
+        "[data-surface='reveal-open'] .paper-secret-theme-lead",
+        "[data-surface='personal-closed'] .join-theme-badge",
+        "[data-surface='personal-closed'] .paper-button",
+        "[data-surface='personal-open'] .personal-receiver",
+        "[data-surface='picker'] .theme-choice-text",
+      ];
+      for (const sel of checks) {
+        expect(await contrastOf(page.locator(sel).first()), `${theme} v${variant} -> ${sel}`).toBeGreaterThanOrEqual(4.5);
+      }
+
+      // Franja de encabezado visible (28..38 px) y sin superposición geométrica en encabezado ni papelito abierto.
+      const bandBox = await page.locator("[data-surface='header'] .theme-header-band-svg").boundingBox();
+      expect(bandBox, `${theme} v${variant} franja`).not.toBeNull();
+      expect(bandBox!.height).toBeGreaterThanOrEqual(28);
+      expect(bandBox!.height).toBeLessThanOrEqual(38);
+      await assertZeroDecorTextOverlap(
+        "[data-surface='header'] .exchange-invitation",
+        ".theme-motifs--header-band",
+        ".workshop-step, h1, .occasion-label, .event-facts dt, .event-facts dd",
+        `${theme} v${variant} header`,
+      );
+      await assertZeroDecorTextOverlap(
+        "[data-surface='reveal-open'] .paper-secret-card",
+        ".paper-secret-face, .paper-secret-ornament-svg, .paper-secret-ribbon, .paper-secret-seal",
+        ".paper-name-tab, p, h1, .paper-person-name, .paper-name-footer span",
+        `${theme} v${variant} reveal-open`,
+      );
+
+      // Papelito cerrado: listones completos, solapa, objeto propio, etiqueta separada y sello sin tapar.
+      const closed = page.locator("[data-surface='reveal-closed']");
+      await expect(closed.locator(".reveal-flap")).toBeVisible();
+      await expect(closed.locator(".reveal-object-svg")).toBeVisible();
+      const sealLocator = closed.locator(".reveal-seal");
+      await sealLocator.scrollIntoViewIfNeeded();
+      const closedMetrics = await closed.evaluate((root) => {
+        const letterEl = root.querySelector<HTMLElement>(".reveal-letter")!;
+        const vRibbonEl = root.querySelector<HTMLElement>(".reveal-ribbon-v")!;
+        const hRibbonEl = root.querySelector<HTMLElement>(".reveal-ribbon-h")!;
+        const sealEl = root.querySelector<HTMLElement>(".reveal-seal")!;
+        const seal = sealEl.getBoundingClientRect();
+        const caption = root.querySelector<HTMLElement>(".reveal-letter-text")!.getBoundingClientRect();
+        const hit = document.elementFromPoint(seal.left + seal.width / 2, seal.top + seal.height / 2);
+        const captionOverSeal =
+          Math.min(seal.right, caption.right) > Math.max(seal.left, caption.left) + 1 &&
+          Math.min(seal.bottom, caption.bottom) > Math.max(seal.top, caption.top) + 1;
+        return {
+          vRatio: vRibbonEl.offsetHeight / letterEl.clientHeight,
+          hRatio: hRibbonEl.offsetWidth / letterEl.clientWidth,
+          captionOverSeal,
+          sealHit: !!hit && (hit === sealEl || sealEl.contains(hit)),
+        };
+      });
+      expect(closedMetrics.vRatio, `${theme} v${variant} listón vertical`).toBeGreaterThanOrEqual(0.98);
+      expect(closedMetrics.hRatio, `${theme} v${variant} listón horizontal`).toBeGreaterThanOrEqual(0.98);
+      expect(closedMetrics.captionOverSeal, `${theme} v${variant} etiqueta no tapa sello`).toBe(false);
+      expect(closedMetrics.sealHit, `${theme} v${variant} centro del sello visible`).toBe(true);
+
+      // Enlace de invitación con color de tema (no azul navegador) y foco visible.
+      if (variant === 0) {
+        const footerLink = page.locator("[data-surface='join'] .join-footer a");
+        await footerLink.focus();
+        const linkStyle = await footerLink.evaluate((el) => {
+          const cs = getComputedStyle(el);
+          return {
+            color: cs.color,
+            outlineStyle: cs.outlineStyle,
+            outlineWidth: parseFloat(cs.outlineWidth) || 0,
+          };
+        });
+        expect(linkStyle.color, `${theme} .join-footer a color`).not.toBe("rgb(0, 0, 238)");
+        expect(linkStyle.outlineStyle, `${theme} .join-footer a foco visible`).not.toBe("none");
+        expect(linkStyle.outlineWidth, `${theme} .join-footer a grosor foco`).toBeGreaterThanOrEqual(2);
+      }
+
+      expect(await page.locator("svg text").count(), `${theme} v${variant} SVG text`).toBe(0);
+      await noOverflow(page);
+    }
+
+    // Alto contraste + texto grande por tema (variante 0)
+    await page.goto(`${origin}/?theme=${theme}&variant=0&highContrast=true&largeText=true`);
+    await expect(page.locator("[data-surface='header'] h1")).toBeVisible();
+    for (const sel of [
+      "[data-surface='header'] .occasion-label",
+      "[data-surface='header'] .stage-stamp",
+      "[data-surface='header'] .stage-card .paper-button",
+      "[data-surface='join'] .paper-button",
+      "[data-surface='join'] .join-footer a",
+      "[data-surface='reveal-closed'] .paper-reveal-closed .paper-button",
+      "[data-surface='personal-closed'] .paper-button",
+    ]) {
+      expect(await contrastOf(page.locator(sel).first()), `HC ${theme} -> ${sel}`).toBeGreaterThanOrEqual(4.5);
+    }
+    await noOverflow(page);
+  }
+});
+

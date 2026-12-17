@@ -1,0 +1,422 @@
+/* ==========================================================================
+   Papelito — App Workspace Theme Styles (Dashboard, Header, Stage, Picker)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Dashboard Invitation Cards & Pending Envelope
+   -------------------------------------------------------------------------- */
+
+.paper-invitation[class*="occasion-"] {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 1.5px solid var(--occasion-border, #DED3E5);
+  border-left: 6px solid var(--occasion-ribbon, #7043A2);
+}
+
+.paper-invitation[class*="occasion-"]:hover {
+  border-color: var(--occasion, #A88BBC);
+  background-color: var(--occasion-paper, #FEFCFF);
+}
+
+.paper-invitation[class*="occasion-"].paper-invitation--unopened {
+  box-shadow: 0 0 0 1px var(--occasion-detail, var(--paper-yellow)),
+    3px 3px 0 var(--occasion-paper-alt, #F7D85B);
+}
+
+.paper-invitation[class*="occasion-"] > *:not(.theme-card-motif) {
+  position: relative;
+  z-index: 1;
+}
+
+.paper-invitation[class*="occasion-"] .paper-date-stamp {
+  position: relative;
+  overflow: visible;
+  background-color: var(--occasion-paper-alt, #FFFEFC);
+  border: 1.5px solid var(--occasion, #8A74A0);
+  border-top: 4px solid var(--occasion-ribbon, #7043A2);
+  color: var(--occasion, var(--paper-ink));
+  box-shadow: 2px 2px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.paper-date-emblem {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background-color: var(--occasion-seal, #46245D);
+  border: 1.5px solid #46245D;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.paper-date-emblem svg {
+  width: 11px;
+  height: 11px;
+  display: block;
+}
+
+.theme-card-motif {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 32px;
+  height: 28px;
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.paper-invitation[class*="occasion-"] .paper-invitation-arrow {
+  stroke: var(--occasion, var(--paper-purple));
+}
+
+.paper-envelope[class*="occasion-"] {
+  position: relative;
+  overflow: hidden;
+  padding-top: 40px;
+  padding-bottom: 10px;
+  background-color: var(--occasion-paper, #FFF3B7);
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 1.5px solid var(--occasion-border, var(--paper-ink));
+  border-left: 6px solid var(--occasion-ribbon, var(--paper-ink));
+}
+
+.paper-envelope[class*="occasion-"] .theme-motifs--header-band {
+  height: 32px;
+}
+
+.paper-envelope[class*="occasion-"] .theme-header-band-svg {
+  height: 32px;
+}
+
+.paper-envelope-art,
+.paper-envelope-text,
+.paper-envelope-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.paper-envelope[class*="occasion-"] .paper-button {
+  background-color: var(--occasion, var(--paper-ink));
+  border-color: var(--occasion, var(--paper-ink));
+  color: #FFFEFC;
+}
+
+/* --------------------------------------------------------------------------
+   Exchange Detail Header, Stage Stamps & Separators
+   -------------------------------------------------------------------------- */
+
+.workshop-page[class*="occasion-"] .exchange-invitation,
+[data-surface="header"] .exchange-invitation {
+  position: relative;
+  padding-top: 44px;
+  /* La franja suma 16 px arriba; se compensan abajo para que la acción de la
+     etapa no quede pegada a la barra flotante con títulos de dos líneas. */
+  margin-bottom: 20px;
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border: 1.5px solid var(--occasion-border, #CEBED9);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+  box-shadow: 5px 6px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.exchange-invitation > div:not(.theme-motifs) {
+  position: relative;
+  z-index: 1;
+}
+
+.exchange-invitation > svg {
+  z-index: 1;
+}
+
+.exchange-invitation .workshop-step {
+  color: var(--occasion, var(--paper-ink));
+}
+
+.exchange-invitation .event-facts {
+  border-color: var(--occasion-border, #D9CCE4);
+}
+
+.workshop-page[class*="occasion-"] .stage-card {
+  background-color: #FFFEFC;
+  border: 1.5px solid var(--occasion-border, #CEBED9);
+  border-left: 5px solid var(--occasion-ribbon, #7043A2);
+  box-shadow: 4px 4px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.workshop-page[class*="occasion-"] .stage-card .paper-button {
+  background-color: var(--occasion, var(--paper-ink));
+  border-color: var(--occasion, var(--paper-ink));
+  color: #FFFEFC;
+}
+
+.workshop-page[class*="occasion-"] .stage-card .paper-text-button {
+  color: var(--occasion, var(--paper-ink));
+  border-bottom-color: var(--occasion, var(--paper-ink));
+}
+
+.workshop-page[class*="occasion-"] .stage-stamp {
+  background-color: var(--occasion-badge-bg, #EDE5F5);
+  color: var(--occasion-badge-ink, #46245D);
+  padding: 3px 11px;
+  font-weight: 700;
+  width: fit-content;
+}
+
+.workshop-page.occasion-navidad .stage-stamp {
+  border-radius: 999px;
+  border: 1.5px solid var(--occasion);
+}
+
+.workshop-page.occasion-amistad .stage-stamp {
+  border-radius: 4px;
+  border: 1.5px dashed var(--occasion);
+}
+
+.workshop-page.occasion-cumpleanos .stage-stamp {
+  border-radius: 6px;
+  border: 2px solid var(--occasion);
+}
+
+.workshop-page.occasion-general .stage-stamp {
+  border-radius: 2px 10px 10px 2px;
+  border: 1px solid var(--occasion-border);
+  border-left: 4px solid var(--occasion);
+}
+
+.workshop-page.occasion-dia_madre .stage-stamp {
+  border-radius: 12px 4px 12px 4px;
+  border: 1.5px solid var(--occasion);
+}
+
+.workshop-page.occasion-fiestas_patrias .stage-stamp {
+  border-radius: 4px;
+  border: 1.5px solid var(--occasion-ribbon-alt);
+  border-left: 5px solid var(--occasion-ribbon);
+}
+
+.workshop-page.occasion-oficina .stage-stamp {
+  border-radius: 3px;
+  border: 1.5px dashed var(--occasion);
+}
+
+.workshop-page.occasion-ano_nuevo .stage-stamp {
+  border-radius: 999px;
+  border: 1.5px solid var(--occasion-ribbon-alt);
+}
+
+.workshop-page[class*="occasion-"] .handwritten-message,
+.workshop-page[class*="occasion-"] .next-note {
+  background-color: var(--occasion-paper, #FAF6FE);
+  border-left: 4px solid var(--occasion-ribbon, #7043A2);
+}
+
+.workshop-page[class*="occasion-"] .paper-section-head {
+  border-bottom: 1.5px dashed var(--occasion-border, #D9CCE4);
+}
+
+/* --------------------------------------------------------------------------
+   ThemePicker, Creation Preview & Variant Tiles
+   -------------------------------------------------------------------------- */
+
+.theme-picker .theme-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-choice--rich {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px;
+  background-color: var(--paper-white);
+  color: var(--paper-ink);
+  border: 1.5px solid #C6B7D0;
+  border-radius: 8px;
+}
+
+.theme-choice--rich[aria-pressed="true"] {
+  background-color: var(--occasion-paper, var(--paper-white));
+  border: 2px solid var(--occasion, #46245D);
+  box-shadow: 0 2px 0 var(--occasion-shadow, #EDE5F5);
+  padding: 7px 9px;
+}
+
+.theme-mini {
+  width: 58px;
+  height: 36px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.theme-mini-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.theme-choice-text {
+  font-weight: 650;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--paper-ink);
+  text-align: left;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.invitation-preview[class*="occasion-"] {
+  padding-top: 42px;
+  background-color: var(--occasion-paper, var(--paper-white));
+  background-image: var(--occasion-pattern);
+  background-size: var(--occasion-pattern-size, auto);
+  border-color: var(--occasion-border, #CEBED9);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+}
+
+.invitation-preview[class*="occasion-"] > *:not(.theme-motifs):not(.preview-pin) {
+  position: relative;
+  z-index: 1;
+}
+
+.invitation-preview .preview-pin {
+  z-index: 2;
+}
+
+/* Form screens keep calm accent only */
+.admin-page[class*="occasion-"],
+.add-wish-page[class*="occasion-"],
+.compact-page[class*="occasion-"] {
+  background-image: none;
+}
+
+.admin-page .admin-header,
+.admin-page .admin-menu {
+  border-left: 4px solid var(--occasion, #7043A2);
+}
+
+/* --------------------------------------------------------------------------
+   Mobile & Responsive Safeguards (320 / 390 px)
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 700px) {
+  .paper-envelope[class*="occasion-"] {
+    padding-top: 16px;
+    padding-bottom: 8px;
+  }
+  .paper-envelope[class*="occasion-"] .theme-motifs--header-band {
+    height: 16px;
+  }
+  .paper-envelope[class*="occasion-"] .theme-header-band-svg {
+    height: 22px;
+    margin-top: -3px;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation,
+  [data-surface="header"] .exchange-invitation {
+    margin: 4px 0 12px;
+    padding: 30px 16px 10px;
+  }
+  /* En celulares la franja del tema baja a 28 px (misma proporción 640:36) para
+     dejar «Abrir mi papelito» en el primer pantallazo con aire sobre la barra. */
+  .exchange-invitation .theme-motifs--header-band {
+    height: 28px;
+  }
+  .exchange-invitation .theme-header-band-svg {
+    width: 498px;
+    height: 28px;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation.has-wish {
+    margin-bottom: 10px;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .occasion-label {
+    margin-bottom: 6px;
+  }
+  .workshop-page[class*="occasion-"] .exchange-invitation .paper-illustration,
+  [data-surface="header"] .exchange-invitation .paper-illustration {
+    display: none;
+  }
+  .workshop-page[class*="occasion-"] .stage-card {
+    padding-top: 16px;
+    padding-bottom: 18px;
+  }
+  .theme-card-motif {
+    top: 4px;
+    right: 5px;
+    width: 28px;
+    height: 24px;
+  }
+}
+
+@media (max-width: 640px) {
+  .theme-picker--full .theme-picker-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 380px) {
+  .theme-picker .theme-picker-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 350px) {
+  .theme-card-motif {
+    width: 24px;
+    height: 22px;
+  }
+}
+
+html[data-large-text="true"] .theme-picker .theme-picker-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-high-contrast="true"] .paper-invitation,
+html[data-high-contrast="true"] .paper-envelope,
+html[data-high-contrast="true"] .exchange-invitation,
+html[data-high-contrast="true"] .stage-card,
+html[data-high-contrast="true"] .invitation-preview,
+html[data-high-contrast="true"] .theme-choice--rich {
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+  color: #140B1A !important;
+  border-color: #140B1A !important;
+  box-shadow: none !important;
+}
+
+html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .stage-stamp,
+html[data-high-contrast="true"] .paper-invitation .paper-date-stamp,
+html[data-high-contrast="true"] .paper-invitation-meta,
+html[data-high-contrast="true"] .paper-invitation-action,
+html[data-high-contrast="true"] .exchange-invitation .workshop-step,
+html[data-high-contrast="true"] .theme-choice-text {
+  background-color: #FFFFFF !important;
+  color: #140B1A !important;
+  border-color: #140B1A !important;
+}
+
+html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .stage-card .paper-button,
+html[data-high-contrast="true"] .paper-envelope .paper-button {
+  background-color: #140B1A !important;
+  border-color: #140B1A !important;
+  color: #FFFFFF !important;
+}
+
+html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .stage-card .paper-text-button {
+  color: #140B1A !important;
+  border-bottom-color: #140B1A !important;
+}
+
+html[data-high-contrast="true"] .theme-card-motif,
+html[data-high-contrast="true"] .paper-date-emblem {
+  opacity: 0.16;
+}
