@@ -12,7 +12,11 @@ import {
 import "@/app/themes-tokens.css";
 import "@/app/themes-reveal.css";
 import { PaperIdeas } from "./PaperIdeas";
-import { SealedPapelitoEnvelope } from "./SealedPapelitoEnvelope";
+import {
+  prefersReducedMotion,
+  REVEAL_ANIMATION_MS,
+  SealedPapelitoEnvelope,
+} from "./SealedPapelitoEnvelope";
 import {
   ThemeHeaderBand,
   ThemeSealEmblem,
@@ -85,12 +89,11 @@ export function RibbonReveal({
         setError(
           "No se pudo abrir el papelito. Revisá tu conexión e intentá de nuevo.",
         );
+      } else if (prefersReducedMotion()) {
+        setShowReveal(true);
       } else {
         setAnimating(true);
-        const reduce =
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-          document.documentElement.dataset.reducedMotion === "true";
-        if (!reduce) await new Promise((resolve) => setTimeout(resolve, 320));
+        await new Promise((resolve) => setTimeout(resolve, REVEAL_ANIMATION_MS));
         setShowReveal(true);
       }
     } catch {

@@ -57,24 +57,146 @@
   margin: 6px auto 4px;
 }
 
-/* Disable legacy clip-path ::before flap so our inline SVG flap renders across all themes */
-:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope::before {
+/* Disable legacy clip-path ::before flap and center divider so inline artwork renders cleanly */
+:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope::before,
+:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-fold::after {
   content: none;
   display: none;
 }
 
+:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope.is-opening {
+  overflow: visible;
+}
+
+.reveal-inner-card {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 22px;
+  bottom: 14px;
+  border-radius: 6px;
+  background-color: var(--occasion-paper, #FFFEFC);
+  border: 1.5px solid var(--occasion, #7043A2);
+  border-top: 6px solid var(--occasion-ribbon, #7043A2);
+  box-shadow: 0 4px 12px rgba(70, 36, 93, 0.14);
+  opacity: 0;
+  transform: translateY(18px) scale(0.94);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.reveal-inner-card::before {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 34%;
+  height: 18px;
+  border-top: 2px dashed var(--occasion-border, #CEBED9);
+  border-bottom: 2px dashed var(--occasion-border, #CEBED9);
+  opacity: 0.7;
+}
+
 :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-fold {
+  border-color: var(--occasion-border, #CEBED9);
+  border-radius: 4px 2px 6px 4px;
+  background-color: var(--occasion-paper, #FFFEFC);
+  background-image:
+    linear-gradient(90deg, rgba(255, 254, 252, 0.6) 0 50%, rgba(255, 254, 252, 0.15) 50% 100%),
+    linear-gradient(180deg, rgba(255, 254, 252, 0.55) 0 50%, var(--occasion-paper-alt, #FEF3D6) 50% 100%);
+  transform: rotate(2.5deg);
+}
+
+.reveal-fold-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 26px;
+  height: 26px;
+  background: linear-gradient(225deg, var(--occasion-paper, #F8F5FB) 0 49%, var(--occasion-badge-bg, #EDE5F5) 50% 100%);
+  border-left: 1px solid var(--occasion-border, #CEBED9);
+  border-bottom: 1px solid var(--occasion-border, #CEBED9);
+  box-shadow: -2px 2px 0 rgba(70, 36, 93, 0.08);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.reveal-fold-crease-h,
+.reveal-fold-crease-v {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.reveal-fold-crease-h {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
   background: linear-gradient(
     90deg,
-    #FFFEFC 0 49.5%,
-    var(--occasion-border, #CEBED9) 49.5% 50.5%,
-    var(--occasion-paper-alt, #FEF3D6) 50.5%
+    transparent 3%,
+    var(--occasion-border, #CEBED9) 20%,
+    rgba(70, 36, 93, 0.16) 50%,
+    var(--occasion-border, #CEBED9) 80%,
+    transparent 97%
   );
 }
 
-:is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-fold::after {
-  z-index: 0;
-  opacity: 0.6;
+.reveal-fold-crease-v {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    180deg,
+    transparent 3%,
+    var(--occasion-border, #CEBED9) 20%,
+    rgba(70, 36, 93, 0.16) 50%,
+    var(--occasion-border, #CEBED9) 80%,
+    transparent 97%
+  );
+}
+
+.reveal-fold-motif {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  width: 42px;
+  height: 36px;
+  opacity: 0.78;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.reveal-fold-motif svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.reveal-fold-stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: var(--occasion-seal, #46245D);
+  border: 2px dashed rgba(255, 254, 252, 0.82);
+  outline: 2px solid var(--occasion-seal, #46245D);
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  box-shadow: 0 2px 5px rgba(70, 36, 93, 0.22);
+}
+
+.personal-themed-card .reveal-fold-stamp {
+  width: 34px;
+  height: 34px;
 }
 
 .reveal-flap {
@@ -85,7 +207,7 @@
   height: 84px;
   z-index: 1;
   transform-origin: top center;
-  transition: transform 0.45s ease;
+  transition: transform 0.34s ease-out;
   pointer-events: none;
 }
 
@@ -281,15 +403,83 @@
   border-top-color: var(--occasion-border, #D9CCE4);
 }
 
+@keyframes reveal-seal-separate {
+  0% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+  45% { transform: translate(-50%, -62%) scale(1.16) rotate(-14deg); opacity: 1; }
+  100% { transform: translate(-50%, -78%) scale(0.82) rotate(-22deg); opacity: 0; }
+}
+
+@keyframes reveal-ribbon-slide-h {
+  0% { transform: translateY(-50%) translateX(0); opacity: 0.95; }
+  100% { transform: translateY(-50%) translateX(36%); opacity: 0; }
+}
+
+@keyframes reveal-ribbon-slide-v {
+  0% { transform: translateX(-50%) translateY(0); opacity: 0.92; }
+  100% { transform: translateX(-50%) translateY(34%); opacity: 0; }
+}
+
+@keyframes reveal-card-emerge {
+  0% { opacity: 0; transform: translateY(18px) scale(0.94); }
+  40% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(-20px) scale(1); }
+}
+
+@keyframes reveal-paper-unfold {
+  0% { transform: rotate(2.5deg) scale(1); }
+  45% { transform: rotate(0deg) scale(1.04) scaleY(1.03); }
+  100% { transform: rotate(0deg) scale(1.08); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduced-motion="true"]) .paper-reveal-closed.is-opening .reveal-seal {
-    transform: translate(-50%, -50%) scale(1.18) rotate(-12deg);
-    transition: transform 0.28s ease;
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope.is-opening .reveal-seal {
+    animation: reveal-seal-separate 0.24s ease-out forwards;
   }
-  html:not([data-reduced-motion="true"]) .paper-reveal-closed.is-opening .reveal-ribbon-h {
-    opacity: 0.25;
-    transition: opacity 0.28s ease;
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope.is-opening .reveal-flap {
+    transform: rotateX(155deg);
+    transition: transform 0.34s ease-out 0.08s;
   }
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope.is-opening .reveal-ribbon-h {
+    animation: reveal-ribbon-slide-h 0.28s ease-in 0.16s forwards;
+  }
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope.is-opening .reveal-ribbon-v {
+    animation: reveal-ribbon-slide-v 0.28s ease-in 0.18s forwards;
+  }
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope.is-opening .reveal-theme-object {
+    opacity: 0.2;
+    transition: opacity 0.24s ease 0.16s;
+  }
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-envelope.is-opening .reveal-inner-card {
+    animation: reveal-card-emerge 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.32s forwards;
+  }
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-fold.is-opening {
+    animation: reveal-paper-unfold 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-fold.is-opening :is(.reveal-fold-crease-h, .reveal-fold-crease-v) {
+    opacity: 0.2;
+    transition: opacity 0.36s ease 0.14s;
+  }
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-fold.is-opening .reveal-fold-corner {
+    transform: scale(0.2);
+    opacity: 0.15;
+    transform-origin: top right;
+    transition: transform 0.36s ease 0.12s, opacity 0.3s ease 0.12s;
+  }
+  html:not([data-reduced-motion="true"]) :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .letter-fold.is-opening .reveal-fold-stamp {
+    animation: reveal-seal-separate 0.28s ease-out 0.08s forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.reveal-seal, .reveal-flap, .reveal-ribbon-h, .reveal-ribbon-v, .reveal-theme-object, .reveal-inner-card, .letter-fold, .reveal-fold-corner, .reveal-fold-stamp) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+html[data-reduced-motion="true"] :is(.reveal-seal, .reveal-flap, .reveal-ribbon-h, .reveal-ribbon-v, .reveal-theme-object, .reveal-inner-card, .letter-fold, .reveal-fold-corner, .reveal-fold-stamp) {
+  animation: none !important;
+  transition: none !important;
 }
 
 @media (max-width: 520px) {
@@ -348,9 +538,16 @@
   :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-flap {
     height: 58px;
   }
-  :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-seal {
+  :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-seal,
+  :is(.paper-reveal, .personal-themed-card)[class*="occasion-"] .reveal-fold-stamp {
     width: 34px;
     height: 34px;
+  }
+  .reveal-fold-motif {
+    width: 34px;
+    height: 28px;
+    left: 8px;
+    bottom: 6px;
   }
   .personal-themed-card[class*="occasion-"] .reveal-letter {
     width: min(214px, 82%);
@@ -404,9 +601,18 @@
   .paper-reveal[class*="occasion-"] .reveal-flap {
     height: 46px;
   }
-  .paper-reveal[class*="occasion-"] .reveal-seal {
+  .paper-reveal[class*="occasion-"] .reveal-seal,
+  .paper-reveal[class*="occasion-"] .reveal-fold-stamp {
     width: 30px;
     height: 30px;
+  }
+  .reveal-fold-corner {
+    width: 22px;
+    height: 22px;
+  }
+  .reveal-fold-motif {
+    width: 28px;
+    height: 24px;
   }
   .personal-themed-card[class*="occasion-"] .reveal-letter {
     width: min(198px, 82%);
@@ -426,7 +632,9 @@
 }
 
 html[data-high-contrast="true"] .paper-reveal-closed,
-html[data-high-contrast="true"] .paper-name-note {
+html[data-high-contrast="true"] .paper-name-note,
+html[data-high-contrast="true"] .letter-fold,
+html[data-high-contrast="true"] .reveal-inner-card {
   background-color: #FFFFFF !important;
   background-image: none !important;
   color: #140B1A !important;

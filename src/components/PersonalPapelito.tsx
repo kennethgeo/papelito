@@ -10,7 +10,11 @@ import type { PersonalLinkPreview, PersonalPapelito as Papelito } from "@/lib/re
 import "@/app/themes-tokens.css";
 import "@/app/themes-reveal.css";
 import "@/app/themes-public.css";
-import { SealedPapelitoEnvelope } from "./SealedPapelitoEnvelope";
+import {
+  prefersReducedMotion,
+  REVEAL_ANIMATION_MS,
+  SealedPapelitoEnvelope,
+} from "./SealedPapelitoEnvelope";
 import { ThemeHeaderBand, ThemeSealEmblem, ThemeSecretOrnament } from "./themes";
 
 const TOKEN = /^[0-9a-f]{64}$/;
@@ -91,6 +95,7 @@ export function PersonalPapelito({
   );
   const [papelito, setPapelito] = useState<Papelito | null>(initialPapelito);
   const [busy, setBusy] = useState(false);
+  const [animating, setAnimating] = useState(false);
   const [error, setError] = useState("");
   const [choiceMessage, setChoiceMessage] = useState("");
   const inFlight = useRef(false);
@@ -123,12 +128,17 @@ export function PersonalPapelito({
     try {
       const result = await callServerAction(() => openPersonalPapelitoAction(token));
       if (!result.success || !result.data) { setError("No pudimos abrir tu papelito. Revisá la conexión y probá de nuevo."); return; }
+      if (!prefersReducedMotion()) {
+        setAnimating(true);
+        await new Promise((resolve) => setTimeout(resolve, REVEAL_ANIMATION_MS));
+      }
       // The state may have changed since the page loaded (new link, new draw).
       setView({ phase: "ready", token, preview: result.data.preview });
       setPapelito(result.data.papelito);
     } finally {
       inFlight.current = false;
       setBusy(false);
+      setAnimating(false);
     }
   }
 
@@ -257,6 +267,7 @@ export function PersonalPapelito({
               theme={themeKey}
               variant={variant}
               style="envelope"
+              opening={animating}
               onOpen={() => { if (!busy) void open(token); }}
             />
           </div>
