@@ -696,8 +696,41 @@ html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .group-ideas,
 html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .detail-people,
 html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .group-rules-paper,
 html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .count-stamp,
+html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .message-bubble,
 html[data-high-contrast="true"] .exchange-more-list .workshop-sheet {
   background-color: #FFFFFF !important;
   color: #140B1A !important;
   border-color: #140B1A !important;
+}
+
+.workshop-page[class*="occasion-"] .message-bubble {
+  border-color: var(--occasion-border, #CBB9D7);
+  border-left: 4px solid var(--occasion-ribbon, #7043A2);
+  box-shadow: 3px 4px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.workshop-page[class*="occasion-"] .message-bubble::after {
+  background: linear-gradient(225deg, #FFFEFC 0 49%, var(--occasion-badge-bg, #EDE5F5) 50% 100%);
+  border-left-color: var(--occasion-border, #CBB9D7);
+  border-bottom-color: var(--occasion-border, #CBB9D7);
+}
+
+.workshop-page[class*="occasion-"] .message-bubble.mine {
+  background-color: var(--occasion-paper, #FAF6FE);
+  border-left: 1px solid var(--occasion-border, #CBB9D7);
+  border-right: 4px solid var(--occasion, #46245D);
+  box-shadow: -3px 4px 0 var(--occasion-shadow, #EDE5F5);
+}
+
+.workshop-page[class*="occasion-"] .message-letterhead {
+  border-bottom-color: var(--occasion-border, #CEBED9);
+}
+
+.workshop-page[class*="occasion-"] .message-kicker {
+  color: var(--occasion, var(--paper-purple));
+}
+
+html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .message-kicker,
+html[data-high-contrast="true"] .workshop-page[class*="occasion-"] .message-bubble time {
+  color: #140B1A !important;
 }

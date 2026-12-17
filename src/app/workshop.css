@@ -982,11 +982,14 @@
 .message-tabs button { flex: 1; }
 .message-tabs button[aria-pressed="true"] { background: #46245D; color: #FFFEFC; }
 .message-list { display: flex; flex-direction: column; gap: .75rem; max-height: 380px; overflow: auto; padding: .75rem 0 1.5rem; }
-.message-bubble { align-self: flex-start; max-width: 88%; background: #EDE5F5; padding: .9rem 1rem; border-radius: 3px 16px 16px 16px; overflow-wrap: anywhere; }
-.message-bubble.mine { align-self: flex-end; background: #FEF3D6; border-radius: 16px 3px 16px 16px; }
-.message-bubble p { white-space: pre-wrap; margin: .45rem 0; }
-.message-bubble time { font-size: .75rem; }
-.message-bubble strong { font-size: .85rem; }
+.message-bubble { position: relative; align-self: flex-start; max-width: 88%; background: #FFFEFC; color: var(--paper-ink); padding: 12px 20px 10px 15px; border: 1px solid #CBB9D7; border-left: 4px solid #7043A2; border-radius: 3px 2px 6px 3px; box-shadow: 3px 4px 0 #EDE5F5; overflow-wrap: anywhere; }
+.message-bubble::after { content: ""; position: absolute; top: 0; right: 0; width: 14px; height: 14px; background: linear-gradient(225deg, #FFFEFC 0 49%, #EDE5F5 50% 100%); border-left: 1px solid #CBB9D7; border-bottom: 1px solid #CBB9D7; pointer-events: none; }
+.message-bubble.mine { align-self: flex-end; background: #FAF6FE; border-left: 1px solid #CBB9D7; border-right: 4px solid var(--paper-ink); box-shadow: -3px 4px 0 #EDE5F5; }
+.message-letterhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; padding-bottom: 5px; margin-bottom: 7px; border-bottom: 1px dashed #CEBED9; }
+.message-kicker { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .45px; color: #5D3487; }
+.message-bubble p { white-space: pre-wrap; margin: 0 0 6px; }
+.message-bubble time { display: block; font-size: 12px; color: #5A4668; }
+.message-bubble strong { font-size: 14px; color: var(--paper-ink); }
 .message-empty { border-left: 3px solid #F7D85B; padding: .75rem 1rem; }
 .anonymous-sheet { margin-top: 1.5rem; }
 .invitation-qr { margin: 1rem 0; }

@@ -203,7 +203,7 @@ function SurfaceShowcase({ targetTheme, targetVariant }: { targetTheme: ThemeKey
             exchangeName={`Celebración ${meta.shortLabel}`}
             theme={targetTheme}
             variant={targetVariant}
-            onReveal={async () => true}
+            onReveal={async () => params.get("failReveal") !== "1"}
             onTogglePurchased={async () => true}
             onBack={() => undefined}
           />
