@@ -8,7 +8,7 @@ import { formatEventDate, formatMoney } from "@/lib/event-dates";
 import { getCostaRicaTodayDate } from "@/lib/date/costa-rica";
 import { shortCountdownText } from "@/lib/calendar";
 import { PaperIllustration } from "@/components/PaperIllustration";
-import { ThemeHeaderBand } from "@/components/themes";
+import { ThemeHeaderBand, ThemeSealEmblem } from "@/components/themes";
 import { AnonymousMessages } from "@/components/AnonymousMessages";
 import { ExchangeCalendar } from "@/components/ExchangeCalendar";
 import { BudgetPoll, POLL_CONTROL_ID, POLL_SECTION_ID, RepresentedParticipants, useBudgetPoll } from "@/components/SelectedExchangeTools";
@@ -21,6 +21,7 @@ import { ExchangeStageCard } from "@/components/ExchangeStageCard";
 import { ExchangeNotLoaded } from "@/components/ExchangeNotLoaded";
 import { DEFAULT_EXCHANGE_SETTINGS, ideasElsewhere } from "@/lib/exchange-settings";
 import { exchangeStage, type StageActionKind } from "@/lib/dashboard/exchange-stage";
+import { drawNoticeText } from "@/lib/dashboard/draw-notice";
 import { revealControl } from "@/lib/reveal-control";
 import { requestFocus, revealSoon, takeFocus } from "@/lib/pending-focus";
 import type { AdminSection } from "@/lib/view-history";
@@ -126,6 +127,14 @@ export function ExchangeDetailView() {
   const shownStage = stage.action?.kind === "check_access" && !real ? { ...stage, action: null } : stage;
   const stageOffersWish = stage.action?.kind === "add_wishes";
   const showWishShortcut = canAddWish && !stageOffersWish;
+  const drawNotice = drawNoticeText({
+    status: ex.status,
+    currentDrawVersion: ex.currentDrawVersion,
+    drawNotice: ex.drawNotice,
+    paper: ex.assignment ? (ex.assignment.revealed ? "abierto" : "sin_abrir") : "sin_asignacion",
+  });
+  // Once opened, the papelito keeps its own way back, unless the stage's button already is that.
+  const showPaperAgain = canEnter && drawn && !!ex.assignment?.revealed && stage.action?.kind !== "view_paper";
 
   const variant = themeVariantForId(ex.id);
   const themeMeta = getThemeMeta(ex.selectedTheme);
@@ -189,9 +198,9 @@ export function ExchangeDetailView() {
         </div>
         <PaperIllustration theme={ex.selectedTheme} exchangeId={ex.id} />
       </header>
-      {canEnter && ex.drawNotice && (
+      {canEnter && drawNotice && (
         <p className="next-note" role="status">
-          {ex.drawNotice}
+          {drawNotice}
         </p>
       )}
       {canEnter && ex.settingsNotice && (
@@ -208,6 +217,26 @@ export function ExchangeDetailView() {
             onAction={stageAction}
             onAdminister={owner && canEnter ? () => administer() : undefined}
           />
+          {/* The name never shows here: the whole card is the way back to the papelito. */}
+          {showPaperAgain && (
+            <button className="paper-again" aria-label="Volver a ver mi papelito" onClick={() => navigate?.("asignacion_revelar", ex.id)}>
+              <span className="paper-again-art" aria-hidden="true">
+                <span className="paper-again-seal">
+                  <ThemeSealEmblem theme={ex.selectedTheme} />
+                </span>
+              </span>
+              <span className="paper-again-text">
+                <span className="paper-again-kicker">Tu papelito</span>
+                <span className="paper-again-title">Volver a ver mi papelito</span>
+                <span className="paper-again-hint">Lo abriste y sigue guardado acá.</span>
+              </span>
+              <span className="paper-again-go" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M5 12h13M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </button>
+          )}
           {canEnter && (
             <>
               {canAddWish ? (

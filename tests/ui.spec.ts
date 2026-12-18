@@ -1859,6 +1859,14 @@ test("intercambio: «Agregar un deseo» a la vista al abrir el grupo, aunque la 
   await expect(paper).toBeVisible();
   if (testInfo.project.name !== "mobile-320") expect(await aboveNav(page, paper, 8), "«Abrir mi papelito» en Año Nuevo con al menos 8 px sobre la barra").toBe(true);
 
+  // Papelito sin abrir: todavía no hay un «Volver a ver».
+  await expect(page.getByRole("button", { name: "Volver a ver mi papelito" })).toHaveCount(0);
+
+  // Papelito abierto con deseos: la etapa misma ofrece volver a verlo, una sola vez.
+  await openDemoExchange(page, "Equipo de Soporte");
+  await expect(page.locator(".stage-card .paper-button")).toHaveText("Volver a ver mi papelito");
+  await expect(page.getByRole("button", { name: "Volver a ver mi papelito" })).toHaveCount(1);
+
   // Si la etapa ya ofrece agregar un deseo, ese es el único botón.
   await page.evaluate(() => {
     const key = "el_lazo_demo_wishes_v1";
@@ -1874,7 +1882,18 @@ test("intercambio: «Agregar un deseo» a la vista al abrir el grupo, aunque la 
   await expect(page.locator(".stage-card .paper-button")).toHaveText("Agregar un deseo");
   await expect(wish).toHaveCount(1);
   await expect(page.locator(".exchange-invitation").getByRole("button", { name: "Agregar un deseo" })).toHaveCount(0);
+  // …y el papelito ya abierto no se pierde: su tarjeta, con el tema, lleva de vuelta sin mostrar el nombre.
+  const again = page.getByRole("button", { name: "Volver a ver mi papelito", exact: true });
+  await expect(again).toHaveCount(1);
+  await expect(again).toHaveClass(/paper-again/);
+  await expect(again).toContainText("Tu papelito");
+  await expect(again).not.toContainText("Raquel");
+  if (testInfo.project.name !== "mobile-320") expect(await aboveNav(page, again), "«Volver a ver mi papelito» sin desplazar").toBe(true);
   await noOverflow(page);
+  await again.click();
+  await expect(page.locator(".paper-secret-card")).toBeVisible();
+  await page.getByRole("button", { name: "Volver al intercambio" }).click();
+  await expect(page.getByRole("heading", { name: "Equipo de Soporte", level: 1 })).toBeVisible();
 });
 
 let cachedThemeHarness: Promise<{ js: string; css: string }> | null = null;
