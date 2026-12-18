@@ -424,3 +424,15 @@ for (const status of ["finalizado", "cancelado"]) {
   assert.match(st.detail, /12 meses/);
 }
 console.log("PASS etapa del intercambio: una acción destacada por etapa, coherente con el tablero.");
+
+// Aviso del sorteo: si quien organiza lo repitió, se dice con claridad y se pide abrir de nuevo el papelito.
+const { drawNoticeText } = await import("../src/lib/dashboard/draw-notice.ts");
+const repeated = { status: "sorteado", currentDrawVersion: 3, drawNotice: "  Ahora sí con restricciones " };
+assert.equal(drawNoticeText({ ...repeated, paper: "sin_abrir" }), "Quien organiza repitió el sorteo («Ahora sí con restricciones»), así que tu papelito puede haber cambiado: abrilo de nuevo.");
+assert.equal(drawNoticeText({ ...repeated, paper: "abierto" }), "Quien organiza repitió el sorteo («Ahora sí con restricciones»). Tu papelito es el que abriste después de ese cambio.");
+assert.equal(drawNoticeText({ ...repeated, paper: "sin_asignacion" }), "Quien organiza repitió el sorteo («Ahora sí con restricciones»).");
+const deleted = "Un participante eliminó su cuenta; el sorteo anterior quedó invalidado y debe repetirse con los participantes activos.";
+assert.equal(drawNoticeText({ status: "inscripcion_abierta", currentDrawVersion: 1, drawNotice: deleted, paper: "sin_asignacion" }), deleted, "otros avisos se muestran tal cual");
+assert.equal(drawNoticeText({ status: "sorteado", currentDrawVersion: 1, drawNotice: null, paper: "abierto" }), null);
+assert.equal(drawNoticeText({ status: "sorteado", currentDrawVersion: 2, drawNotice: "   ", paper: "abierto" }), null);
+console.log("PASS aviso del sorteo repetido: claro y con el paso a seguir.");

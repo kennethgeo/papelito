@@ -1166,6 +1166,7 @@ html:has(.install-welcome[open]) { overflow:hidden; }
 @media (max-width: 959px) {
   .detail-main,.detail-aside { display:contents; }
   .detail-layout .stage-card { order:1;margin:0; }
+  .detail-layout .paper-again { order:1;margin:0; }
   .detail-layout .exchange-note { order:2; }
   .detail-layout .exchange-note p { margin:0; }
   .detail-layout .wish-entry,.detail-layout .wish-entry-note { order:3;margin:0; }
@@ -1195,6 +1196,27 @@ html:has(.install-welcome[open]) { overflow:hidden; }
 .stage-facts dt { font-size:14px;color:var(--text-secondary); }
 .stage-facts dd { margin:2px 0 0;font:700 20px/1.2 var(--font-heading);overflow-wrap:anywhere; }
 .stage-actions { display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px; }
+/* «Tu papelito»: once opened, a card that looks like the papelito itself leads back to it. */
+.paper-again { display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;padding:14px 16px;text-align:left;color:var(--paper-ink);background-color:var(--occasion-paper,#FAF6FE);background-image:var(--occasion-pattern,none);background-size:var(--occasion-pattern-size,auto);border:2px dashed var(--occasion-border,#CEBED9);border-radius:14px;box-shadow:4px 4px 0 var(--occasion-shadow,#EDE5F5);font:inherit;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease; }
+.paper-again:hover { border-style:solid;box-shadow:5px 5px 0 var(--occasion-shadow,#EDE5F5); }
+.paper-again:active { transform:translate(2px,2px);box-shadow:2px 2px 0 var(--occasion-shadow,#EDE5F5); }
+.paper-again:focus-visible { outline:3px solid var(--paper-purple);outline-offset:3px; }
+.paper-again-art { position:relative;display:grid;place-items:center;width:56px;height:56px;background:#FFFEFC;border:1.5px solid var(--occasion-border,#CEBED9);border-radius:4px;box-shadow:2px 3px 0 var(--occasion-shadow,#EDE5F5);transform:rotate(-5deg); }
+.paper-again-art::before { content:"";position:absolute;inset:50% 6px auto;border-top:1px dashed var(--occasion-border,#CEBED9); }
+.paper-again-art::after { content:"";position:absolute;top:-1.5px;right:-1.5px;width:15px;height:15px;background:linear-gradient(225deg,var(--occasion-paper,#FAF6FE) 50%,var(--occasion-paper-alt,#EDE5F5) 50%);border-left:1.5px solid var(--occasion-border,#CEBED9);border-bottom:1.5px solid var(--occasion-border,#CEBED9);border-bottom-left-radius:3px; }
+.paper-again-seal { position:relative;z-index:1;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--occasion-seal,var(--paper-ink));box-shadow:0 0 0 3px #FFFEFC,0 0 0 4.5px var(--occasion-seal,var(--paper-ink)); }
+.paper-again-text { display:grid;gap:2px;min-width:0; }
+.paper-again-kicker { color:var(--occasion,var(--paper-purple));font:700 12.5px/1.3 var(--font-body);letter-spacing:.6px;text-transform:uppercase; }
+.paper-again-title { font:700 19px/1.2 var(--font-heading);color:var(--paper-ink); }
+.paper-again-hint { color:var(--text-secondary);font-size:14.5px;line-height:1.35; }
+.paper-again-go { display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--occasion,var(--paper-ink));color:#FFFEFC;box-shadow:2px 2px 0 var(--occasion-shadow,#EDE5F5); }
+.paper-again-go svg { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round; }
+@media (prefers-reduced-motion: reduce) { .paper-again { transition:none; } .paper-again:active { transform:none; } }
+html[data-reduced-motion="true"] .paper-again { transition:none; }
+html[data-reduced-motion="true"] .paper-again:active { transform:none; }
+html[data-high-contrast="true"] .paper-again { background:#FFFFFF;border-color:#140B1A;box-shadow:none; }
+html[data-high-contrast="true"] .paper-again-kicker,html[data-high-contrast="true"] .paper-again-hint { color:#140B1A; }
+html[data-high-contrast="true"] .paper-again-go { background:#140B1A;box-shadow:none; }
 .stage-action { min-width:min(100%,260px); }
 .stage-card .confirmation-note { margin-top:20px; }
 .stage-card .confirmation-note h3:focus,.exchange-admin .confirmation-note h3:focus { outline:none; }
