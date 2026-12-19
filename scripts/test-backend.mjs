@@ -698,9 +698,25 @@ async function runTests() {
   );
   console.log('✓ 7. Defensa en profundidad de membresía approved (Punto 3), revelación (Hallazgo 9) y reservas (Hallazgo 10) verificadas');
 
+  // Antes de repetir, quien organiza ve cuántos papelitos del sorteo actual se abrieron (solo el número).
+  const openedForOrganizer = await getExchangeDetails(exchangeId, userA);
+  assert(openedForOrganizer.exchange.openedPapers === 1, 'Quien organiza ve que 1 papelito del sorteo actual ya se abrió');
+  const openedForParticipant = await getExchangeDetails(exchangeId, userB);
+  assert(!('openedPapers' in openedForParticipant.exchange), 'Quien participa no recibe el conteo de papelitos abiertos');
+  // Todo el grupo ve quién ya abrió su papelito: solo abierto o no, nunca a quién le tocó.
+  for (const details of [openedForOrganizer, openedForParticipant]) {
+    const states = Object.fromEntries(details.participants.filter((p) => p.status === 'approved').map((p) => [p.userId, p.paperOpened]));
+    assert(states[userA] === true, 'Ana aparece con su papelito abierto');
+    assert(Object.entries(states).every(([id, opened]) => id === userA || opened === false), 'El resto aparece con el papelito sin abrir');
+    assert(details.participants.every((p) => !('receiverId' in p) && !('receiver_id' in p)), 'La lista nunca dice a quién le tocó cada papelito');
+  }
+
   // 10. Re-sorteo auditado (v2) preservando historial v1
   const drawRes2 = await executeAndCommitDraw(exchangeId, userA, 1, 'Ajuste auditado de prueba para verificar versión 2');
   assert(drawRes2.version === 2, 'El re-sorteo debe avanzar a versión 2');
+  const afterRedraw = await getExchangeDetails(exchangeId, userA);
+  assert(afterRedraw.exchange.openedPapers === 0, 'Con el sorteo nuevo, el conteo vuelve a cero');
+  assert(afterRedraw.participants.filter((p) => p.status === 'approved').every((p) => p.paperOpened === false), 'Con el sorteo nuevo, todos vuelven a «sin abrir»');
   const runsHistory = await dbQuery(
     `SELECT version_number, invalidation_reason FROM draw_versions WHERE exchange_id = $1 ORDER BY version_number ASC`,
     [exchangeId]

@@ -842,6 +842,11 @@ test("intercambio: una acción destacada por etapa lleva al control correcto", a
   await stage.getByRole("button", { name: "Preparar sorteo", exact: true }).click();
   await expect(page.getByRole("heading", { name: "¿Repartimos los papelitos?" })).toBeFocused();
   await expect(page.locator(".admin-section")).toContainText("3 solicitudes pendientes quedarán fuera");
+  // Antes del primer sorteo, la confirmación avisa que no hay restricciones y lleva a agregarlas.
+  await expect(page.locator(".draw-check")).toContainText("Sin restricciones: a cualquier persona le puede tocar cualquier otra");
+  await page.getByRole("button", { name: "Agregar restricciones antes de sortear", exact: true }).click();
+  await expect(page.locator("#restricciones-sorteo")).toBeFocused();
+  await expect(page.locator("#restricciones-sorteo").getByRole("heading", { name: "Quiénes no se pueden tocar" })).toBeInViewport();
   await page.getByRole("button", { name: "Todavía no", exact: true }).click();
   await expect(page.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeFocused();
 
@@ -930,6 +935,32 @@ test("intercambio: ideas de todo el grupo cerca del resumen y el interruptor a m
   await noOverflow(page);
 });
 
+test("intercambio: el grupo ve quién ya abrió su papelito, nunca a quién le tocó", async ({ page }) => {
+  // Participante, con su propio papelito todavía sin abrir.
+  await openDemoExchange(page, "Navidad en Familia Carvajal");
+  const people = page.getByRole("region", { name: "La gente del intercambio" });
+  const stateOf = (alias: string) => people.locator("li").filter({ hasText: alias }).locator(".paper-status");
+  await expect(people.locator(".people-paper-summary")).toHaveText("5 de 8 ya abrieron su papelito.");
+  await expect(stateOf("Valeria M.")).toHaveText("Papelito sin abrir");
+  await expect(stateOf("Tía Maruja")).toHaveText("Abrió su papelito");
+  await expect(people.locator(".paper-status")).toHaveCount(8);
+  // Al abrir el propio papelito, el estado cambia; la lista nunca dice a quién le tocó.
+  await page.locator(".stage-card").getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  await page.locator(".paper-reveal-closed").getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  await expect(page.locator(".paper-secret-card")).toBeVisible();
+  await page.getByRole("button", { name: "Volver al intercambio" }).click();
+  await expect(people.locator(".people-paper-summary")).toHaveText("6 de 8 ya abrieron su papelito.");
+  await expect(stateOf("Valeria M.")).toHaveText("Abrió su papelito");
+  await expect(people).not.toContainText("Le regal");
+  // Quien organiza ve lo mismo.
+  await openDemoExchange(page, "Equipo de Soporte");
+  await expect(page.getByRole("region", { name: "La gente del intercambio" }).locator(".people-paper-summary")).toHaveText("3 de 5 ya abrieron su papelito.");
+  // Antes del sorteo no hay estados de papelito.
+  await openDemoExchange(page, "Fútbol de los jueves");
+  await expect(page.locator(".paper-status, .people-paper-summary")).toHaveCount(0);
+  await noOverflow(page);
+});
+
 test("administrar: pantalla propia, menú corto, una sección a la vez y el cierre al fondo", async ({ page }, testInfo) => {
   await openDemoExchange(page, "Equipo de Soporte");
   await expect(page.locator(".stage-card")).toContainText("Papelito abierto");
@@ -965,6 +996,8 @@ test("administrar: pantalla propia, menú corto, una sección a la vez y el cier
   // Repetir el sorteo con restricciones nuevas, motivo y confirmación.
   await section.getByRole("button", { name: "Preparar nuevo sorteo", exact: true }).click();
   await expect(section.getByRole("heading", { name: "Un nuevo sorteo para todos" })).toBeFocused();
+  // Quien organiza sabe a cuántas personas les cambia el papelito (sin saber a quiénes).
+  await expect(section.locator(".draw-check")).toContainText("3 personas ya abrieron su papelito: con el nuevo sorteo les puede tocar otra persona.");
   await expect(section.getByRole("heading", { name: "Editar restricciones del nuevo sorteo" })).toBeVisible();
   await section.getByLabel("Persona que regala").selectOption({ label: "Mónica A." });
   await section.getByLabel("No le puede regalar a").selectOption({ label: "Josué B." });

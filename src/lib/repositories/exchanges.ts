@@ -449,6 +449,7 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
     organizer_avatar: string;
     draw_notice: string | null;
     settings_notice: string | null;
+    opened_papers: number | null;
     member_is_organizer: boolean;
     member_status: 'approved' | 'pending' | 'rejected';
   } & SettingsRow>(
@@ -474,6 +475,12 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
        (SELECT dv.invalidation_reason FROM draw_versions dv
         WHERE dv.exchange_id = e.id AND dv.version_number = e.current_draw_version) AS draw_notice,
        ${settingsNoticeColumn('s', 'e')} AS settings_notice,
+       -- Only whoever organizes, and only a count: never who opened.
+       CASE WHEN m.is_organizer AND m.status = 'approved' THEN
+         (SELECT count(*)::int FROM assignments a
+          JOIN draw_versions dv ON dv.id = a.draw_version_id
+          WHERE dv.exchange_id = e.id AND dv.version_number = e.current_draw_version AND a.revealed_at IS NOT NULL)
+       END AS opened_papers,
        ${settingsColumns('s')},
        m.is_organizer AS member_is_organizer,
        m.status AS member_status
@@ -525,6 +532,13 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
   }
 
   // 3. For approved members, fetch approved participants (or all for organizer so they can manage pending/rejected)
+  // Whether each person opened their own papelito in the current draw: the whole
+  // group sees it, but only as opened or not, never whom the papelito names.
+  const PAPER_OPENED_COLUMN = `(SELECT a.revealed_at IS NOT NULL
+          FROM exchanges e
+          JOIN draw_versions dv ON dv.exchange_id = e.id AND dv.version_number = e.current_draw_version
+          JOIN assignments a ON a.draw_version_id = dv.id AND a.giver_id = m.user_id
+          WHERE e.id = m.exchange_id AND e.status = 'sorteado') AS paper_opened`;
   const partQuery = isOrganizer
     ? `SELECT
          m.id as membership_id,
@@ -535,7 +549,8 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
          p.alias,
          p.avatar_color,
          (p.guardian_user_id IS NOT NULL) AS represented,
-         (SELECT count(*)::int FROM wish_selections ws WHERE ws.exchange_id = m.exchange_id AND ws.user_id = m.user_id) as wish_count
+         (SELECT count(*)::int FROM wish_selections ws WHERE ws.exchange_id = m.exchange_id AND ws.user_id = m.user_id) as wish_count,
+         ${PAPER_OPENED_COLUMN}
        FROM memberships m
        JOIN profiles p ON p.user_id = m.user_id
        WHERE m.exchange_id = $1
@@ -549,7 +564,8 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
          p.alias,
          p.avatar_color,
          (p.guardian_user_id IS NOT NULL) AS represented,
-         (SELECT count(*)::int FROM wish_selections ws WHERE ws.exchange_id = m.exchange_id AND ws.user_id = m.user_id) as wish_count
+         (SELECT count(*)::int FROM wish_selections ws WHERE ws.exchange_id = m.exchange_id AND ws.user_id = m.user_id) as wish_count,
+         ${PAPER_OPENED_COLUMN}
        FROM memberships m
        JOIN profiles p ON p.user_id = m.user_id
        WHERE m.exchange_id = $1 AND m.status = 'approved'
@@ -565,6 +581,8 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
     avatar_color: string;
     represented: boolean;
     wish_count: number;
+    /** Null when the person has no papelito in the current draw. */
+    paper_opened: boolean | null;
   }>(partQuery, [exchangeId]);
 
   // 2. Participants, restrictions and the organizer's invitation in parallel.
@@ -610,6 +628,7 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
       closedAt: toIsoTimestamp(ex.closed_at),
       drawNotice: ex.draw_notice,
       settingsNotice: ex.settings_notice,
+      ...(isOrganizer ? { openedPapers: Number(ex.opened_papers ?? 0) } : {}),
       organizerAlias: ex.organizer_alias,
       isCurrentUserOrganizer: isOrganizer,
       currentUserMemberStatus: userMembership.status,
@@ -625,6 +644,7 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
       joinedAt: toIsoTimestamp(p.joined_at) ?? '',
       wishCount: p.wish_count,
       represented: p.represented,
+      ...(typeof p.paper_opened === 'boolean' ? { paperOpened: p.paper_opened } : {}),
     })),
     exclusions,
     invitationToken: inviteToken,

@@ -515,6 +515,11 @@
 .participant-list small {
   font-weight: 400;
 }
+/* After the draw: whether each person opened their papelito (never whom it names). */
+.participant-list li > div > .paper-status { display:inline-block;width:fit-content;margin-top:5px;padding:2px 9px;border-radius:999px;background:#F1EDF5;color:#5B4B6B;font-size:13px;font-weight:700; }
+.participant-list li > div > .paper-status.is-open { background:#E3F0DE;color:#2F5A23; }
+.people-paper-summary { margin:0 0 6px;font-weight:700;color:var(--paper-ink); }
+html[data-high-contrast="true"] .participant-list li > div > .paper-status { background:#FFFFFF;color:#140B1A;border:1.5px solid #140B1A; }
 .pending-members {
   margin-top: 25px;
   border-top: 2px dashed #cebed9;
@@ -1196,6 +1201,14 @@ html:has(.install-welcome[open]) { overflow:hidden; }
 .stage-facts dt { font-size:14px;color:var(--text-secondary); }
 .stage-facts dd { margin:2px 0 0;font:700 20px/1.2 var(--font-heading);overflow-wrap:anywhere; }
 .stage-actions { display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px; }
+/* Draw confirmation: restrictions before the first draw, opened papelitos before a new one. */
+.draw-check { margin:0 0 12px;padding:10px 14px;border-left:4px solid var(--occasion,var(--paper-purple));background:var(--occasion-paper,#FAF6FE);border-radius:0 8px 8px 0; }
+.draw-check p { margin:0; }
+.draw-check .paper-text-button { margin-top:4px; }
+.draw-check--none { border-left-color:#B7791F;background:#FFF7E6; }
+#restricciones-sorteo:focus { outline:none; }
+#restricciones-sorteo:focus-visible { outline:3px solid var(--paper-purple);outline-offset:4px; }
+html[data-high-contrast="true"] .draw-check { background:#FFFFFF;border-left-color:#140B1A; }
 /* «Tu papelito»: once opened, a card that looks like the papelito itself leads back to it. */
 .paper-again { display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;padding:14px 16px;text-align:left;color:var(--paper-ink);background-color:var(--occasion-paper,#FAF6FE);background-image:var(--occasion-pattern,none);background-size:var(--occasion-pattern-size,auto);border:2px dashed var(--occasion-border,#CEBED9);border-radius:14px;box-shadow:4px 4px 0 var(--occasion-shadow,#EDE5F5);font:inherit;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease; }
 .paper-again:hover { border-style:solid;box-shadow:5px 5px 0 var(--occasion-shadow,#EDE5F5); }

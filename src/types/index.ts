@@ -32,6 +32,8 @@ export interface Participant {
   status?: 'approved' | 'pending' | 'rejected';
   /** Participates through an adult's account; cannot organize. */
   represented?: boolean;
+  /** After the draw: this person opened their own papelito. The group sees it, never whom it names. */
+  paperOpened?: boolean;
 }
 
 export interface Wish {
@@ -94,6 +96,8 @@ export interface Exchange {
   currentDrawVersion?: number;
   closedAt?: string | null;
   drawNotice?: string | null;
+  /** Only for whoever organizes: how many papelitos of the current draw were opened (a count, never who). */
+  openedPapers?: number;
   currentUserMemberStatus?: 'approved' | 'pending' | 'rejected';
   assignment?: Assignment;
   /** Dashboard facts; zero for anyone who does not currently organize the group. */
