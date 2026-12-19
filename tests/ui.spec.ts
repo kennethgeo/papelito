@@ -935,6 +935,32 @@ test("intercambio: ideas de todo el grupo cerca del resumen y el interruptor a m
   await noOverflow(page);
 });
 
+test("intercambio: el grupo ve quién ya abrió su papelito, nunca a quién le tocó", async ({ page }) => {
+  // Participante, con su propio papelito todavía sin abrir.
+  await openDemoExchange(page, "Navidad en Familia Carvajal");
+  const people = page.getByRole("region", { name: "La gente del intercambio" });
+  const stateOf = (alias: string) => people.locator("li").filter({ hasText: alias }).locator(".paper-status");
+  await expect(people.locator(".people-paper-summary")).toHaveText("5 de 8 ya abrieron su papelito.");
+  await expect(stateOf("Valeria M.")).toHaveText("Papelito sin abrir");
+  await expect(stateOf("Tía Maruja")).toHaveText("Abrió su papelito");
+  await expect(people.locator(".paper-status")).toHaveCount(8);
+  // Al abrir el propio papelito, el estado cambia; la lista nunca dice a quién le tocó.
+  await page.locator(".stage-card").getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  await page.locator(".paper-reveal-closed").getByRole("button", { name: "Abrir mi papelito", exact: true }).click();
+  await expect(page.locator(".paper-secret-card")).toBeVisible();
+  await page.getByRole("button", { name: "Volver al intercambio" }).click();
+  await expect(people.locator(".people-paper-summary")).toHaveText("6 de 8 ya abrieron su papelito.");
+  await expect(stateOf("Valeria M.")).toHaveText("Abrió su papelito");
+  await expect(people).not.toContainText("Le regal");
+  // Quien organiza ve lo mismo.
+  await openDemoExchange(page, "Equipo de Soporte");
+  await expect(page.getByRole("region", { name: "La gente del intercambio" }).locator(".people-paper-summary")).toHaveText("3 de 5 ya abrieron su papelito.");
+  // Antes del sorteo no hay estados de papelito.
+  await openDemoExchange(page, "Fútbol de los jueves");
+  await expect(page.locator(".paper-status, .people-paper-summary")).toHaveCount(0);
+  await noOverflow(page);
+});
+
 test("administrar: pantalla propia, menú corto, una sección a la vez y el cierre al fondo", async ({ page }, testInfo) => {
   await openDemoExchange(page, "Equipo de Soporte");
   await expect(page.locator(".stage-card")).toContainText("Papelito abierto");

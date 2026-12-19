@@ -133,6 +133,8 @@ export function ExchangeDetailView() {
     drawNotice: ex.drawNotice,
     paper: ex.assignment ? (ex.assignment.revealed ? "abierto" : "sin_abrir") : "sin_asignacion",
   });
+  const paperStates = approved.filter((p) => typeof p.paperOpened === "boolean");
+  const openedCount = paperStates.filter((p) => p.paperOpened).length;
   // Once opened, the papelito keeps its own way back, unless the stage's button already is that.
   const showPaperAgain = canEnter && drawn && !!ex.assignment?.revealed && stage.action?.kind !== "view_paper";
 
@@ -328,6 +330,14 @@ export function ExchangeDetailView() {
                     {approved.length}
                   </span>
                 </div>
+                {/* After the draw, the group sees who already opened their papelito (never whom it names). */}
+                {drawn && paperStates.length > 0 && (
+                  <p className="people-paper-summary">
+                    {openedCount === paperStates.length
+                      ? "Todas las personas ya abrieron su papelito."
+                      : `${openedCount} de ${paperStates.length} ya ${openedCount === 1 ? "abrió" : "abrieron"} su papelito.`}
+                  </p>
+                )}
                 <ul className="participant-list">
                   {approved.map((p) => (
                     <li key={p.id}>
@@ -342,6 +352,11 @@ export function ExchangeDetailView() {
                         </strong>
                         {settings.ideas && (
                           <span>{p.wishCount ? `${p.wishCount} ${p.wishCount === 1 ? "idea compartida" : "ideas compartidas"}` : "Todavía sin ideas de regalo"}</span>
+                        )}
+                        {drawn && typeof p.paperOpened === "boolean" && (
+                          <span className={`paper-status${p.paperOpened ? " is-open" : ""}`}>
+                            {p.paperOpened ? "Abrió su papelito" : "Papelito sin abrir"}
+                          </span>
                         )}
                       </div>
                     </li>

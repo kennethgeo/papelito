@@ -32,6 +32,8 @@ export interface Participant {
   status?: 'approved' | 'pending' | 'rejected';
   /** Participates through an adult's account; cannot organize. */
   represented?: boolean;
+  /** After the draw: this person opened their own papelito. The group sees it, never whom it names. */
+  paperOpened?: boolean;
 }
 
 export interface Wish {

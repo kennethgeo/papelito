@@ -228,7 +228,9 @@ export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({
           w.selectedInExchanges ?? (w.exchangeId ? [w.exchangeId] : [])
         ).includes(ex.id),
       ).length;
-      return { ...p, wishCount: count, isReady: count > 0 };
+      // The demo person's own «opened» state follows their papelito.
+      const opened = typeof p.paperOpened === "boolean" && ex.assignment ? { paperOpened: ex.assignment.revealed } : {};
+      return { ...p, wishCount: count, isReady: count > 0, ...opened };
     }),
   }));
   const currentExchange =

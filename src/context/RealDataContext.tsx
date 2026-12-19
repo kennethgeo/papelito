@@ -311,6 +311,7 @@ export function RealDataProvider({
         wishCount: p.wishCount,
         represented: p.represented,
         status: p.status,
+        ...("paperOpened" in p && typeof p.paperOpened === "boolean" ? { paperOpened: p.paperOpened } : {}),
       }));
       setCurrentExchange({
         id: ex.id,

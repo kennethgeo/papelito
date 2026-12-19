@@ -515,6 +515,11 @@
 .participant-list small {
   font-weight: 400;
 }
+/* After the draw: whether each person opened their papelito (never whom it names). */
+.participant-list li > div > .paper-status { display:inline-block;width:fit-content;margin-top:5px;padding:2px 9px;border-radius:999px;background:#F1EDF5;color:#5B4B6B;font-size:13px;font-weight:700; }
+.participant-list li > div > .paper-status.is-open { background:#E3F0DE;color:#2F5A23; }
+.people-paper-summary { margin:0 0 6px;font-weight:700;color:var(--paper-ink); }
+html[data-high-contrast="true"] .participant-list li > div > .paper-status { background:#FFFFFF;color:#140B1A;border:1.5px solid #140B1A; }
 .pending-members {
   margin-top: 25px;
   border-top: 2px dashed #cebed9;
