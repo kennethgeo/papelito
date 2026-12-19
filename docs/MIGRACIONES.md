@@ -110,6 +110,8 @@ COMMIT;
 | Interruptor | `PAPELITO_EXTRA_THEMES` declarado en `cloudflare.config.ts` (`"0"`, apagado por defecto; `"1"` lo enciende). Mientras siga apagado, solo se ofrecen y aceptan los 4 temas originales y las sugerencias por fecha mantienen Navidad del 20 de noviembre al 31 de diciembre |
 | Esquema | Sin tablas ni columnas nuevas; solo reemplaza los `CHECK` de tema en `exchanges` |
 
+**Estado:** aplicada en producción el 19 de diciembre de 2026, con el punto de recuperación `backup-before-exchange-themes-20261219` en Neon. Se verificaron las tres restricciones `CHECK` y el registro en `papelito_schema_migrations` (SHA-256 `7052283f…`), y el interruptor quedó activado en `cloudflare.config.ts`.
+
 ### Orden obligatorio de activación
 
 Como fusionar a `main` publica producción automáticamente sin correr migraciones, los 4 temas nuevos nacen resguardados detrás de `PAPELITO_EXTRA_THEMES` (desactivado por defecto) para que fusionar antes de migrar nunca falle al crear o editar intercambios:
