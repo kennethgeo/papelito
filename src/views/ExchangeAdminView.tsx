@@ -21,10 +21,13 @@ import { NameEditor } from "@/components/NameEditor";
 import { DEFAULT_EXCHANGE_SETTINGS, LEVELS } from "@/lib/exchange-settings";
 import { NAVIGATION_EVENT, openedFromMenu, pushView, readViewFromUrl, replaceView, type AdminSection } from "@/lib/view-history";
 import { requestFocus, revealSoon, takeFocus } from "@/lib/pending-focus";
+import { revealControl } from "@/lib/reveal-control";
 import { renameExchangeAction } from "@/lib/data/name-actions";
 import { callServerAction } from "@/lib/client-actions";
 
 const DRAW_MINIMUM = 3;
+/** «Quiénes no se pueden tocar», below the first draw: the confirmation links here. */
+const RESTRICTIONS_ID = "restricciones-sorteo";
 
 const TITLES: Record<AdminSection, string> = {
   datos: "Datos del intercambio",
@@ -326,6 +329,31 @@ export function ExchangeAdminView() {
         </p>
       )}
       {approved.length === 3 && <p>Con solo 3 personas, cada quien puede deducir quién le regala. Si el secreto importa, sumá a alguien más antes de sortear.</p>}
+      {/* Restrictions are easy to forget before the first draw: say how many there are and where to add them. */}
+      {!redrawing && (
+        <div className={`draw-check${rules.length === 0 ? " draw-check--none" : ""}`}>
+          <p>
+            {rules.length === 0 ? (
+              <><strong>Sin restricciones:</strong> a cualquier persona le puede tocar cualquier otra, incluso su pareja o alguien de su casa.</>
+            ) : (
+              <><strong>{rules.length === 1 ? "1 restricción" : `${rules.length} restricciones`}</strong> {rules.length === 1 ? "se va" : "se van"} a respetar.</>
+            )}
+          </p>
+          <button type="button" className="paper-text-button" onClick={() => revealControl(RESTRICTIONS_ID)}>
+            {rules.length === 0 ? "Agregar restricciones antes de sortear" : "Revisar restricciones"}
+          </button>
+        </div>
+      )}
+      {/* Repeating changes papelitos people already opened: say how many (never who). */}
+      {drawn && typeof ex.openedPapers === "number" && (
+        <p className="draw-check">
+          {ex.openedPapers === 0 ? (
+            "Nadie abrió todavía su papelito de este sorteo."
+          ) : (
+            <><strong>{ex.openedPapers === 1 ? "1 persona ya abrió su papelito" : `${ex.openedPapers} personas ya abrieron su papelito`}</strong>: con el nuevo sorteo les puede tocar otra persona. Avisales antes y pediles que lo abran de nuevo.</>
+          )}
+        </p>
+      )}
       {redrawing && redrawDraft?.exchangeId === ex.id && (
         <DrawRestrictionsEditor
           participants={approved}
@@ -761,7 +789,7 @@ export function ExchangeAdminView() {
               )}
               {drawConfirmation}
             </div>
-            <div className="admin-block">
+            <div className="admin-block" id={RESTRICTIONS_ID} tabIndex={-1}>
               <DrawRestrictionsEditor participants={approved} rules={rules} busy={!!busy} embedded onChange={persistRules} />
               {feedbackAt("rules")}
             </div>

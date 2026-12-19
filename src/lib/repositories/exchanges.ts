@@ -449,6 +449,7 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
     organizer_avatar: string;
     draw_notice: string | null;
     settings_notice: string | null;
+    opened_papers: number | null;
     member_is_organizer: boolean;
     member_status: 'approved' | 'pending' | 'rejected';
   } & SettingsRow>(
@@ -474,6 +475,12 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
        (SELECT dv.invalidation_reason FROM draw_versions dv
         WHERE dv.exchange_id = e.id AND dv.version_number = e.current_draw_version) AS draw_notice,
        ${settingsNoticeColumn('s', 'e')} AS settings_notice,
+       -- Only whoever organizes, and only a count: never who opened.
+       CASE WHEN m.is_organizer AND m.status = 'approved' THEN
+         (SELECT count(*)::int FROM assignments a
+          JOIN draw_versions dv ON dv.id = a.draw_version_id
+          WHERE dv.exchange_id = e.id AND dv.version_number = e.current_draw_version AND a.revealed_at IS NOT NULL)
+       END AS opened_papers,
        ${settingsColumns('s')},
        m.is_organizer AS member_is_organizer,
        m.status AS member_status
@@ -610,6 +617,7 @@ export async function getExchangeDetails(exchangeId: string, userId: string) {
       closedAt: toIsoTimestamp(ex.closed_at),
       drawNotice: ex.draw_notice,
       settingsNotice: ex.settings_notice,
+      ...(isOrganizer ? { openedPapers: Number(ex.opened_papers ?? 0) } : {}),
       organizerAlias: ex.organizer_alias,
       isCurrentUserOrganizer: isOrganizer,
       currentUserMemberStatus: userMembership.status,

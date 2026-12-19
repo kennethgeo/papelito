@@ -698,9 +698,16 @@ async function runTests() {
   );
   console.log('✓ 7. Defensa en profundidad de membresía approved (Punto 3), revelación (Hallazgo 9) y reservas (Hallazgo 10) verificadas');
 
+  // Antes de repetir, quien organiza ve cuántos papelitos del sorteo actual se abrieron (solo el número).
+  const openedForOrganizer = await getExchangeDetails(exchangeId, userA);
+  assert(openedForOrganizer.exchange.openedPapers === 1, 'Quien organiza ve que 1 papelito del sorteo actual ya se abrió');
+  const openedForParticipant = await getExchangeDetails(exchangeId, userB);
+  assert(!('openedPapers' in openedForParticipant.exchange), 'Quien participa no recibe el conteo de papelitos abiertos');
+
   // 10. Re-sorteo auditado (v2) preservando historial v1
   const drawRes2 = await executeAndCommitDraw(exchangeId, userA, 1, 'Ajuste auditado de prueba para verificar versión 2');
   assert(drawRes2.version === 2, 'El re-sorteo debe avanzar a versión 2');
+  assert((await getExchangeDetails(exchangeId, userA)).exchange.openedPapers === 0, 'Con el sorteo nuevo, el conteo vuelve a cero');
   const runsHistory = await dbQuery(
     `SELECT version_number, invalidation_reason FROM draw_versions WHERE exchange_id = $1 ORDER BY version_number ASC`,
     [exchangeId]

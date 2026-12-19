@@ -333,6 +333,7 @@ export function RealDataProvider({
         currentDrawVersion: ex.currentDrawVersion,
         closedAt: ex.closedAt,
         drawNotice: "drawNotice" in ex ? ex.drawNotice : null,
+        openedPapers: "openedPapers" in ex ? ex.openedPapers : undefined,
         settings: ex.settings,
         settingsNotice: "settingsNotice" in ex ? ex.settingsNotice : null,
         currentUserMemberStatus: ex.currentUserMemberStatus,

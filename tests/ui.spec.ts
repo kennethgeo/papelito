@@ -842,6 +842,11 @@ test("intercambio: una acción destacada por etapa lleva al control correcto", a
   await stage.getByRole("button", { name: "Preparar sorteo", exact: true }).click();
   await expect(page.getByRole("heading", { name: "¿Repartimos los papelitos?" })).toBeFocused();
   await expect(page.locator(".admin-section")).toContainText("3 solicitudes pendientes quedarán fuera");
+  // Antes del primer sorteo, la confirmación avisa que no hay restricciones y lleva a agregarlas.
+  await expect(page.locator(".draw-check")).toContainText("Sin restricciones: a cualquier persona le puede tocar cualquier otra");
+  await page.getByRole("button", { name: "Agregar restricciones antes de sortear", exact: true }).click();
+  await expect(page.locator("#restricciones-sorteo")).toBeFocused();
+  await expect(page.locator("#restricciones-sorteo").getByRole("heading", { name: "Quiénes no se pueden tocar" })).toBeInViewport();
   await page.getByRole("button", { name: "Todavía no", exact: true }).click();
   await expect(page.getByRole("button", { name: "Preparar sorteo", exact: true })).toBeFocused();
 
@@ -965,6 +970,8 @@ test("administrar: pantalla propia, menú corto, una sección a la vez y el cier
   // Repetir el sorteo con restricciones nuevas, motivo y confirmación.
   await section.getByRole("button", { name: "Preparar nuevo sorteo", exact: true }).click();
   await expect(section.getByRole("heading", { name: "Un nuevo sorteo para todos" })).toBeFocused();
+  // Quien organiza sabe a cuántas personas les cambia el papelito (sin saber a quiénes).
+  await expect(section.locator(".draw-check")).toContainText("3 personas ya abrieron su papelito: con el nuevo sorteo les puede tocar otra persona.");
   await expect(section.getByRole("heading", { name: "Editar restricciones del nuevo sorteo" })).toBeVisible();
   await section.getByLabel("Persona que regala").selectOption({ label: "Mónica A." });
   await section.getByLabel("No le puede regalar a").selectOption({ label: "Josué B." });

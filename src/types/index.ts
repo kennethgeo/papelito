@@ -94,6 +94,8 @@ export interface Exchange {
   currentDrawVersion?: number;
   closedAt?: string | null;
   drawNotice?: string | null;
+  /** Only for whoever organizes: how many papelitos of the current draw were opened (a count, never who). */
+  openedPapers?: number;
   currentUserMemberStatus?: 'approved' | 'pending' | 'rejected';
   assignment?: Assignment;
   /** Dashboard facts; zero for anyone who does not currently organize the group. */

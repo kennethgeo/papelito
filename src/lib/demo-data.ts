@@ -276,6 +276,8 @@ export const INITIAL_EXCHANGES: Exchange[] = [
     requiresApproval: true,
     minParticipants: 3,
     currentDrawVersion: 1,
+    // Ficticio: cuántos papelitos del sorteo actual ya se abrieron (solo lo ve quien organiza).
+    openedPapers: 3,
     settings: { level: 'completo', ideas: true, tastes: true, messages: true, gathering: true, ideasPublic: true, ideasNote: '', revision: 1 },
     participants: [
       { id: 'usr-demo-001', alias: 'Valeria M.', avatarColor: '#46245D', isOrganizer: true, isReady: true, joinedAt: '2026-10-16', wishCount: 1 },
