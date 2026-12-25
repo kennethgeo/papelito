@@ -34,7 +34,7 @@ Abrí [la demo local](http://127.0.0.1:3040/?mode=demo). Funciona con datos de e
   - **Autorización por fila en repositorios de servidor:** cada participante aprobado solo puede consultar su propio papelito asignado en la versión activa del sorteo y los deseos que su destinatario haya vinculado explícitamente al intercambio.
   - **Protección de tokens de invitación:** la base de datos almacena únicamente el hash SHA-256 (`token_hash`) para validación pública y el texto cifrado AES-256-GCM (`encrypted_token`) con clave derivada en servidor (`INVITATION_TOKEN_SECRET` o `NEON_AUTH_COOKIE_SECRET` de al menos 32 caracteres) para que el organizador recupere su enlace activo. Si se rota el secreto de servidor, los tokens anteriores no se descifran y el organizador puede generar un enlace nuevo desde la interfaz («Renovar enlace»).
   - No se simulan credenciales ni resultados de red: cuando las variables externas no están configuradas, la aplicación informa con honestidad y mantiene disponible el modo demostración (`/?mode=demo`).
-- **Algoritmo de sorteo:** Matching bipartito máximo con caminos aumentantes (Kuhn, tiempo $O(V \cdot E)$ polinómico), verificación de imposibilidad mediante condición del matrimonio de Hall y orden aleatorio criptográfico (`crypto.randomInt`).
+- **Algoritmo de sorteo:** un solo círculo aleatorio con todo el grupo (nadie le regala a quien le regala, ni se cierran grupos más chicos), con azar criptográfico (`crypto.randomInt`). Si las restricciones no permiten ese círculo, el sorteo se rechaza con un mensaje claro; hasta 16 personas la imposibilidad es exacta y en grupos más grandes la búsqueda está acotada. Antes, un matching bipartito (Kuhn y condición de Hall) detecta si alguien queda sin pareja posible. La regla se aplica a los sorteos nuevos; los ya hechos no se modifican.
 - **PWA:** Web App Manifest (`manifest.webmanifest`), iconos propios (SVG y PNG 192/512), `apple-touch-icon`, y Service Worker (`sw.js`) con pantalla offline (`offline.html`) que protege los datos privados impidiendo su almacenamiento en cachés públicas.
 
 ---
@@ -99,7 +99,7 @@ Tablas incluidas en `neon/migrations/20261016_init_papelito_neon.sql`:
 - `invitations`: enlaces criptográficos sin texto plano (`token_hash` SHA-256 + `encrypted_token` AES-256-GCM), revocación (`revoked_at`), expiración y control atómico de cupos (`use_count` / `max_uses`).
 - `memberships`: participantes por intercambio (`pending`, `approved`, `rejected`) y bandera `is_organizer`.
 - `exclusions`: restricciones direccionales configuradas por el organizador entre miembros aprobados antes del sorteo.
-- `draw_versions` y `assignments`: historial versionado de sorteos y pares protegidos (`giver_id` $\neq$ `receiver_id`, biyección garantizada).
+- `draw_versions` y `assignments`: historial versionado de sorteos y pares protegidos (`giver_id` $\neq$ `receiver_id`, biyección garantizada; un solo círculo en los sorteos nuevos).
 - `wishes`, `wish_selections` y `gift_purchases`: deseos personales, selección explícita por evento y reserva confidencial por parte del donante asignado.
 - `privacy_requests`: solicitudes de exportación o eliminación de datos (derechos ARCO).
 

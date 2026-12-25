@@ -57,12 +57,11 @@ try {
   async function capture(id) { for (const u of users.slice(0, 4)) { const a = await getMyAssignment(id, u); assert(!pairSets.get(u).has(a.receiverId)); pairSets.get(u).add(a.receiverId); } }
   await capture(original.exchangeId);
   let previous = original;
-  for (let edition = 2; edition <= 3; edition++) {
-    const next = await createExchangeWithInvitation('a', { ...input, name: `Edición ${edition}`, previousExchangeId: previous.exchangeId });
-    assert.notEqual(next.inviteToken, previous.inviteToken);
-    assert.equal((await query('SELECT count(*) AS n FROM memberships WHERE exchange_id = $1', [next.exchangeId])).rows[0].n, 1);
-    await fill(next); await capture(next.exchangeId); previous = next;
-  }
+  // With four people only two circles share no receiver; a third edition would leave mutual pairs.
+  const next = await createExchangeWithInvitation('a', { ...input, name: 'Edición 2', previousExchangeId: previous.exchangeId });
+  assert.notEqual(next.inviteToken, previous.inviteToken);
+  assert.equal((await query('SELECT count(*) AS n FROM memberships WHERE exchange_id = $1', [next.exchangeId])).rows[0].n, 1);
+  await fill(next); await capture(next.exchangeId); previous = next;
   const impossible = await createExchangeWithInvitation('a', { ...input, previousExchangeId: previous.exchangeId });
   await assert.rejects(() => fill(impossible), /No hay una combinación/);
   await assert.rejects(() => createExchangeWithInvitation('outsider', { ...input, previousExchangeId: original.exchangeId }), /Solo podés/);
@@ -70,7 +69,7 @@ try {
   await executeAndCommitDraw(original.exchangeId, 'a', 1, 'Prueba de nueva versión');
   assert(!(await getAnonymousThreads(original.exchangeId, 'a')).some(t => t.id === giving.id));
   await assert.rejects(() => sendAnonymousMessage(original.exchangeId, giving.id, 'a', 'Mensaje viejo'), /disponible/);
-  console.log('PASS tres ediciones sin repetir destinatarios, invitaciones nuevas, imposibilidad con rollback y conversaciones anteriores inaccesibles.');
+  console.log('PASS dos ediciones sin repetir destinatarios ni regalos mutuos, invitaciones nuevas, imposibilidad con rollback y conversaciones anteriores inaccesibles.');
 
   const keys = webpush.generateVAPIDKeys(); process.env.PUSH_VAPID_PUBLIC_KEY = keys.publicKey; process.env.PUSH_VAPID_PRIVATE_KEY = keys.privateKey;
   const service = createPushService(query);

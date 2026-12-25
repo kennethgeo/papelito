@@ -1,4 +1,4 @@
-import { computeSecretSantaDraw, MAX_DRAW_PARTICIPANTS } from '../src/lib/draw/algorithm.ts';
+import { computeSecretSantaDraw, formsSingleCircle, MAX_DRAW_PARTICIPANTS } from '../src/lib/draw/algorithm.ts';
 
 function assert(condition, message) {
   if (!condition) {
@@ -96,5 +96,84 @@ const tooMany = Array.from({ length: MAX_DRAW_PARTICIPANTS + 1 }, (_, i) => `use
 const t8 = computeSecretSantaDraw(tooMany);
 assert(!t8.success, 'Debe rechazar grupos mayores al límite permitido');
 console.log('✓ 8. Límite máximo de participantes validado');
+
+// 9. Un solo círculo con todo el grupo: sin parejas mutuas ni grupos cerrados
+const ids = (n) => Array.from({ length: n }, (_, i) => `p${i}`);
+const not = (a, b) => ({ giverId: `p${a}`, excludedReceiverId: `p${b}` });
+const pair = (giverId, receiverId) => ({ giverId, receiverId });
+assert(formsSingleCircle([pair('a', 'b'), pair('b', 'c'), pair('c', 'a')]), 'Un círculo de tres es válido');
+assert(!formsSingleCircle([pair('a', 'b'), pair('b', 'a'), pair('c', 'd'), pair('d', 'c')]), 'Dos parejas mutuas no son un círculo');
+assert(!formsSingleCircle([]), 'Sin parejas no hay círculo');
+for (let n = 3; n <= 40; n++) {
+  for (let round = 0; round < 25; round++) {
+    // Mitad de las veces, con parejas de dos que no se pueden tocar.
+    const couples = round % 2 && n > 4 ? Array.from({ length: Math.floor(n / 2) }, (_, i) => [not(2 * i, 2 * i + 1), not(2 * i + 1, 2 * i)]).flat() : [];
+    const draw = computeSecretSantaDraw(ids(n), couples);
+    assert(draw.success && draw.pairs.length === n && formsSingleCircle(draw.pairs), `Un solo círculo con ${n} personas`);
+    const receiverOf = new Map(draw.pairs.map((p) => [p.giverId, p.receiverId]));
+    assert(draw.pairs.every((p) => receiverOf.get(p.receiverId) !== p.giverId), 'Nadie le regala a quien le regala');
+    assert(!couples.some((rule) => receiverOf.get(rule.giverId) === rule.excludedReceiverId), 'Se respetan las restricciones');
+  }
+}
+console.log('✓ 9. De 3 a 40 personas: siempre un solo círculo, sin regalos mutuos');
+
+// 10. Si las restricciones solo dejan parejas mutuas o grupos aislados, no se sortea
+const mutualOnly = computeSecretSantaDraw(ids(4), [not(0, 1), not(1, 0), not(1, 2), not(2, 1), not(2, 3), not(3, 2), not(3, 0), not(0, 3)]);
+assert(!mutualOnly.success && mutualOnly.code === 'NO_SINGLE_CIRCLE' && /un solo círculo/.test(mutualOnly.reason), 'Solo quedaban parejas mutuas');
+const apart = (n, size) => ids(n).flatMap((_, a) => ids(n).flatMap((__, b) => (Math.floor(a / size) !== Math.floor(b / size) ? [not(a, b)] : [])));
+for (const [n, size] of [[6, 3], [16, 8], [20, 10], [100, 50]]) {
+  const started = performance.now();
+  const split = computeSecretSantaDraw(ids(n), apart(n, size));
+  assert(!split.success && split.code === 'NO_SINGLE_CIRCLE', `${n} personas en grupos aislados no forman un círculo`);
+  assert(performance.now() - started < 5000, 'Un caso imposible termina en un tiempo acotado');
+}
+console.log('✓ 10. Parejas mutuas o grupos aislados inevitables se rechazan');
+
+// 11. Muchas restricciones que sí dejan un círculo: mitad y mitad del grupo
+for (const n of [6, 16, 20, 60]) {
+  const halves = ids(n).flatMap((_, a) => ids(n).flatMap((__, b) => (a !== b && (a < n / 2) === (b < n / 2) ? [not(a, b)] : [])));
+  const draw = computeSecretSantaDraw(ids(n), halves);
+  assert(draw.success && formsSingleCircle(draw.pairs), `Dos mitades de ${n / 2} se alternan en un solo círculo`);
+}
+console.log('✓ 11. Dos mitades que no se pueden tocar entre sí se alternan en un solo círculo');
+
+// 12. Contra fuerza bruta: se sortea si y solo si existe un círculo
+const circlesByHand = (n, banned) => {
+  const found = [];
+  const walk = (path) => {
+    const last = path.at(-1);
+    if (path.length === n) return void (banned.has(`${last}-0`) || found.push(path.join('-')));
+    for (let next = 1; next < n; next++) if (!path.includes(next) && !banned.has(`${last}-${next}`)) walk([...path, next]);
+  };
+  walk([0]);
+  return found;
+};
+const circleKey = (pairs) => {
+  const receiverOf = new Map(pairs.map((p) => [p.giverId, p.receiverId]));
+  const order = ['p0'];
+  while (order.length < pairs.length) order.push(receiverOf.get(order.at(-1)));
+  return order.map((id) => id.slice(1)).join('-');
+};
+let possible = 0;
+let refused = 0;
+for (let round = 0; round < 3000; round++) {
+  const n = 3 + (round % 5);
+  const density = Math.random() * 0.85;
+  const rules = [];
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (a !== b && Math.random() < density) rules.push([a, b]);
+  const byHand = circlesByHand(n, new Set(rules.map(([a, b]) => `${a}-${b}`)));
+  const draw = computeSecretSantaDraw(ids(n), rules.map(([a, b]) => not(a, b)));
+  assert(draw.success === byHand.length > 0, `Mismo veredicto que la fuerza bruta: ${JSON.stringify({ n, rules })}`);
+  if (draw.success) { possible++; assert(byHand.includes(circleKey(draw.pairs)), 'El círculo es uno de los válidos'); } else refused++;
+}
+assert(possible > 300 && refused > 300, 'La muestra cubre casos posibles e imposibles');
+console.log(`✓ 12. Mismo veredicto que la fuerza bruta en 3000 grupos (${possible} posibles, ${refused} imposibles)`);
+
+// 13. Azar parejo: los 24 círculos de 5 personas salen con frecuencia similar
+const seen = new Map();
+for (let i = 0; i < 24000; i++) { const key = circleKey(computeSecretSantaDraw(ids(5)).pairs); seen.set(key, (seen.get(key) ?? 0) + 1); }
+assert(seen.size === 24, 'Salen los 24 círculos posibles');
+assert([...seen.values()].every((times) => times > 750 && times < 1250), 'Ningún círculo sale mucho más que otro (esperado: 1000)');
+console.log('✓ 13. Azar parejo entre todos los círculos posibles');
 
 console.log('=== Todas las pruebas unitarias del módulo real pasaron con éxito ===');

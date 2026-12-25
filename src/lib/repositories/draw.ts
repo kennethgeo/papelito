@@ -1,7 +1,7 @@
 import 'server-only';
 import { PublicError } from '@/lib/data/errors';
 import { dbTransaction } from '@/lib/db/client';
-import { computeSecretSantaDraw, type ExclusionRule } from '@/lib/draw/algorithm';
+import { computeSecretSantaDraw, formsSingleCircle, type ExclusionRule } from '@/lib/draw/algorithm';
 import { replaceDrawRestrictions, type DrawRestriction } from './draw-restrictions';
 
 export async function executeAndCommitDraw(
@@ -117,7 +117,7 @@ export async function executeAndCommitDraw(
       JOIN assignments a ON a.draw_version_id = dv.id`, [exchangeId]);
     for (const pair of history.rows) exclusions.push({ giverId: pair.giver_id, excludedReceiverId: pair.receiver_id });
 
-    // 4. Calculate secret santa matching via polynomial Kuhn algorithm & Hall theorem
+    // 4. One random circle with the whole group (nobody gives to whoever gives to them)
     const drawResult = computeSecretSantaDraw(participantIds, exclusions);
     if (!drawResult.success) {
       // Name the person by alias (never by internal id).
@@ -128,10 +128,10 @@ export async function executeAndCommitDraw(
           ? `${alias} no puede recibir regalo de nadie con las restricciones actuales. Quitá alguna restricción donde aparece.`
           : `${alias} no tiene a quién regalar con las restricciones actuales. Quitá alguna restricción donde aparece.`);
       }
-      throw new PublicError(history.rowCount > 0 ? 'No hay una combinación que respete las restricciones y evite destinatarios de las ediciones anteriores. Revisá las restricciones o creá un intercambio independiente; no repetimos parejas sin avisar.' : drawResult.reason || 'No fue posible encontrar una combinación válida con las restricciones.');
+      throw new PublicError(history.rowCount > 0 ? 'No hay una combinación que arme un solo círculo con todo el grupo, respete las restricciones y evite destinatarios de las ediciones anteriores. Revisá las restricciones o creá un intercambio independiente; no repetimos parejas sin avisar.' : drawResult.reason || 'No fue posible encontrar una combinación válida con las restricciones.');
     }
 
-    // 5. Invariants verification: bijection and no self-assignments
+    // 5. Invariants verification: bijection, no self-assignments and one single circle
     const givers = new Set<string>();
     const receivers = new Set<string>();
     for (const pair of drawResult.pairs) {
@@ -143,6 +143,9 @@ export async function executeAndCommitDraw(
     }
     if (givers.size !== participantIds.length || receivers.size !== participantIds.length) {
       throw new Error('Invariante violada: el sorteo no es una biyección completa.');
+    }
+    if (!formsSingleCircle(drawResult.pairs)) {
+      throw new Error('Invariante violada: el sorteo no forma un solo círculo.');
     }
 
     // A poll left open while turned off closes with the draw (see above).

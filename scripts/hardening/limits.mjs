@@ -122,6 +122,29 @@ test('sorteo imposible: el error nombra el alias, nunca el identificador interno
   await assert.rejects(() => executeAndCommitDraw(exchangeId, 'al1', 0), (error) => /^Beto no tiene a quién regalar/.test(error.message) && !error.message.includes('al2'));
 });
 
+test('sorteo: un solo círculo con todo el grupo y, si no se puede, nada queda sorteado', async ({ query }) => {
+  const people = ['ci1', 'ci2', 'ci3', 'ci4'];
+  for (const id of people) await getOrCreateProfile(id, `${id}@example.com`, `Persona ${id}`);
+  const { exchangeId, inviteToken } = await ex.createExchangeWithInvitation('ci1', base);
+  for (const id of people.slice(1)) { await ex.acceptInvitationAtomic(inviteToken, id); await ex.manageMemberStatus(exchangeId, id, 'approved', 'ci1'); }
+  // Everyone can only gift the person across: before, this drew two mutual pairs.
+  const rules = people.flatMap((giver, i) => [1, 3].map((step) => ({ giverUserId: giver, excludedReceiverUserId: people[(i + step) % 4] })));
+  await ex.setExchangeExclusions(exchangeId, 'ci1', rules);
+  await assert.rejects(() => executeAndCommitDraw(exchangeId, 'ci1', 0), /un solo círculo.*Quitá alguna restricción/);
+  const saved = (await query(`SELECT e.status, e.current_draw_version AS version, (SELECT count(*)::int FROM assignments a WHERE a.exchange_id = e.id) AS pairs FROM exchanges e WHERE e.id = $1`, [exchangeId])).rows[0];
+  assert.deepEqual([saved.status, saved.version, saved.pairs], ['inscripcion_abierta', 0, 0]);
+
+  await ex.setExchangeExclusions(exchangeId, 'ci1', []);
+  for (let version = 0; version < 12; version++) {
+    await executeAndCommitDraw(exchangeId, 'ci1', version, version ? 'Repetir para comprobar el círculo' : undefined);
+    const rows = (await query(`SELECT a.giver_id, a.receiver_id FROM assignments a JOIN draw_versions d ON d.id = a.draw_version_id WHERE d.exchange_id = $1 AND d.version_number = $2`, [exchangeId, version + 1])).rows;
+    const receiverOf = new Map(rows.map((row) => [row.giver_id, row.receiver_id]));
+    const visited = new Set();
+    for (let id = 'ci1'; !visited.has(id); id = receiverOf.get(id)) visited.add(id);
+    assert.equal(visited.size, 4, 'la cadena pasa por las cuatro personas antes de cerrarse');
+  }
+});
+
 test('recursos: las mutaciones no invalidan una caché compartida que la app no usa', async () => {
   for (const file of ['src/lib/data/server-actions.ts', 'src/lib/data/selected-actions.ts', 'src/lib/data/social-actions.ts', 'src/lib/data/photo-actions.ts', 'src/lib/data/passkey-actions.ts']) {
     assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /revalidatePath|revalidateTag|updateTag/, file);
