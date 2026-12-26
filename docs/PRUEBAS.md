@@ -5,7 +5,7 @@ Todas las suites de esta tabla corren en `verify` (`.github/workflows/verify.yml
 | Comando | Qué cubre | Base de datos |
 | --- | --- | --- |
 | `npm run type-check`, `npm run lint` | Tipos estrictos y ESLint (sin avisos) | — |
-| `npm run test:draw` | Algoritmo de sorteo, exclusiones e imposibilidad | — |
+| `npm run test:draw` | Algoritmo de sorteo: un solo círculo con todo el grupo (sin parejas mutuas ni grupos cerrados), exclusiones, imposibilidad contrastada con fuerza bruta, azar parejo y tiempo acotado | — |
 | `npm run test:backend` | Repositorios, permisos, invitaciones, sorteo, deseos, privacidad | PGlite |
 | `npm run test:ux` | Mensajes de lectura y escritura; destinos de un deseo nuevo (elegibles marcados, ninguno agregado sin verse cuando cambia la membresía o la configuración, avisos y botón, reparto de a un grupo con pendientes); incluye `test:db:workers` (conexiones por petición, rollback y cierre con fallas) | Driver simulado |
 | `npm run test:pwa` | Service Worker: nada privado en caché, recuperación sin caché | — |

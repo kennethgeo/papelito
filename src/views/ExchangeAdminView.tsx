@@ -323,6 +323,7 @@ export function ExchangeAdminView() {
         Participan {approved.length} personas aprobadas.{" "}
         {pending.length > 0 && `${pending.length} solicitudes pendientes quedarán fuera.`} Cada persona verá únicamente a quien le corresponde.
       </p>
+      <p>El sorteo arma un solo círculo con todo el grupo: dos personas nunca se regalan entre sí.</p>
       {!redrawing && registrationOpen && (
         <p>
           La inscripción sigue abierta hasta el {formatEventDate(ex.registrationDeadline)}. Si sorteás ahora, nadie más podrá unirse con el enlace.

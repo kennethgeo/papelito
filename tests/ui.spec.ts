@@ -844,6 +844,7 @@ test("intercambio: una acción destacada por etapa lleva al control correcto", a
   await expect(page.locator(".admin-section")).toContainText("3 solicitudes pendientes quedarán fuera");
   // Antes del primer sorteo, la confirmación avisa que no hay restricciones y lleva a agregarlas.
   await expect(page.locator(".draw-check")).toContainText("Sin restricciones: a cualquier persona le puede tocar cualquier otra");
+  await expect(page.locator(".admin-section")).toContainText("El sorteo arma un solo círculo con todo el grupo: dos personas nunca se regalan entre sí.");
   await page.getByRole("button", { name: "Agregar restricciones antes de sortear", exact: true }).click();
   await expect(page.locator("#restricciones-sorteo")).toBeFocused();
   await expect(page.locator("#restricciones-sorteo").getByRole("heading", { name: "Quiénes no se pueden tocar" })).toBeInViewport();
